@@ -251,40 +251,54 @@ function AppContent() {
   // Loading screen during logout
   if (isLoggingOut) {
     return (
-      <LoadingScreen
-        message="Signing Out..."
-        subMessage="Securing session & clearing credentials..."
-      />
+      <>
+        <LoadingScreen
+          message="Signing Out..."
+          subMessage="Securing session & clearing credentials..."
+        />
+        <ScreenAnimationsOverlay suppressed={true} />
+      </>
     );
   }
 
   // Loading screen on initial load (strictly adjusted to real loading time)
   if (!isInitialReady) {
     return (
-      <LoadingScreen
-        message="Loading Overtime Claim Engine..."
-        subMessage="Authenticating session & verifying roles..."
-        isFadingOut={isInitialFadingOut}
-      />
+      <>
+        <LoadingScreen
+          message="Loading Overtime Claim Engine..."
+          subMessage="Authenticating session & verifying roles..."
+          isFadingOut={isInitialFadingOut}
+        />
+        <ScreenAnimationsOverlay suppressed={true} />
+      </>
     );
   }
 
   // If not logged in, show Auth screen
   if (!currentUser) {
-    return <AuthScreen />;
+    return (
+      <>
+        <AuthScreen />
+        <ScreenAnimationsOverlay />
+      </>
+    );
   }
 
   // Force Password Reset Screen if password matches PF number or first-time setup
   if (userProfile?.mustChangePassword || userProfile?.isFirstLogin || userProfile?.passwordMatchesPf) {
     return (
-      <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-4">
-        <PasswordResetModal
-          isOpen={true}
-          onPasswordChanged={async () => {
-            await refreshUserProfile();
-          }}
-        />
-      </div>
+      <>
+        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-4">
+          <PasswordResetModal
+            isOpen={true}
+            onPasswordChanged={async () => {
+              await refreshUserProfile();
+            }}
+          />
+        </div>
+        <ScreenAnimationsOverlay />
+      </>
     );
   }
 
@@ -400,6 +414,9 @@ function AppContent() {
 
       {/* Offline Status Toast */}
       <OfflineIndicator />
+
+      {/* Screen Animations Overlay */}
+      <ScreenAnimationsOverlay />
     </div>
   );
 }
@@ -419,7 +436,6 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <AppContent />
-          <ScreenAnimationsOverlay />
           <OTAUpdateBanner />
         </AuthProvider>
       </ThemeProvider>

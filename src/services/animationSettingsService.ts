@@ -14,6 +14,7 @@ const CONFIG_COLLECTION = 'systemConfig';
 const CONFIG_DOC_ID = 'animationSettings';
 const LOCAL_STORAGE_KEY = 'ot_screen_animation_settings_v1';
 const PREVIEW_EVENT_NAME = 'ot-screen-animations-preview';
+const PERSISTED_EVENT_NAME = 'ot-screen-animations-persisted';
 
 enum OperationType {
   CREATE = 'create',
@@ -70,7 +71,7 @@ function handleFirestoreError(
 export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
   id: CONFIG_DOC_ID,
   snow: {
-    enabled: true,
+    enabled: false,
     speed: 1.0,
     size: 11,
     style: 'snowflake',
@@ -78,7 +79,7 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     intervalSeconds: 0,
   },
   fireworks: {
-    enabled: true,
+    enabled: false,
     speed: 1.0,
     size: 1.0,
     style: 'chrysanthemum',
@@ -87,7 +88,7 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     intervalSeconds: 4,
   },
   lamp: {
-    enabled: true,
+    enabled: false,
     brightness: 1.1,
     size: 1.0,
     style: 'pahana',
@@ -210,7 +211,11 @@ function writeCache(settings: ScreenAnimationSettings): void {
   inMemoryAnimationSettings = settings;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
+      if (settings.updatedAt) {
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
+      } else {
+        window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+      }
     }
   } catch {
     // ignore storage limits
@@ -224,9 +229,13 @@ export function getCachedAnimationSettings(): ScreenAnimationSettings {
       const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ScreenAnimationSettings>;
-        const normalized = normalizeScreenAnimationSettings(parsed);
-        inMemoryAnimationSettings = normalized;
-        return normalized;
+        // Ignore unpersisted legacy default snapshots so disabled-by-default takes precedence
+        if (typeof parsed?.updatedAt === 'string' && parsed.updatedAt.trim().length > 0) {
+          const normalized = normalizeScreenAnimationSettings(parsed);
+          inMemoryAnimationSettings = normalized;
+          return normalized;
+        }
+        window.localStorage.removeItem(LOCAL_STORAGE_KEY);
       }
     }
   } catch {
@@ -299,8 +308,25 @@ export function subscribeToScreenAnimationSettings(
     emit();
   };
 
+  const handlePersistedEvent = (event: Event) => {
+    const custom = event as CustomEvent<ScreenAnimationSettings>;
+    if (custom.detail) {
+      latestPersisted = custom.detail;
+      emit();
+    }
+  };
+
+  const handleStorageEvent = (event: StorageEvent) => {
+    if (event.key !== LOCAL_STORAGE_KEY) return;
+    inMemoryAnimationSettings = null;
+    latestPersisted = getCachedAnimationSettings();
+    emit();
+  };
+
   if (typeof window !== 'undefined') {
     window.addEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+    window.addEventListener(PERSISTED_EVENT_NAME, handlePersistedEvent);
+    window.addEventListener('storage', handleStorageEvent);
   }
 
   const docPath = `${CONFIG_COLLECTION}/${CONFIG_DOC_ID}`;
@@ -333,6 +359,8 @@ export function subscribeToScreenAnimationSettings(
     unsubFirestore();
     if (typeof window !== 'undefined') {
       window.removeEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+      window.removeEventListener(PERSISTED_EVENT_NAME, handlePersistedEvent);
+      window.removeEventListener('storage', handleStorageEvent);
     }
   };
 }
@@ -358,6 +386,13 @@ export async function saveScreenAnimationSettings(
   };
 
   writeCache(payload);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent<ScreenAnimationSettings>(PERSISTED_EVENT_NAME, {
+        detail: payload,
+      })
+    );
+  }
   broadcastAnimationPreview(null);
 
   try {

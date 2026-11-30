@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_SCREEN_ANIMATION_SETTINGS,
+  getCachedAnimationSettings,
   subscribeToScreenAnimationSettings,
 } from '../services/animationSettingsService';
 import { FireworksStyle, LampStyle, ScreenAnimationSettings, SnowStyle } from '../types';
@@ -340,12 +340,22 @@ const LampVectorGraphic: React.FC<{
   );
 };
 
-export const ScreenAnimationsOverlay: React.FC = () => {
-  const [config, setConfig] = useState<ScreenAnimationSettings>(DEFAULT_SCREEN_ANIMATION_SETTINGS);
+interface ScreenAnimationsOverlayProps {
+  suppressed?: boolean;
+}
+
+export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = ({
+  suppressed = false,
+}) => {
+  const [config, setConfig] = useState<ScreenAnimationSettings>(() =>
+    getCachedAnimationSettings()
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const configRef = useRef<ScreenAnimationSettings>(DEFAULT_SCREEN_ANIMATION_SETTINGS);
+  const configRef = useRef<ScreenAnimationSettings>(config);
   const [lampPulseBoost, setLampPulseBoost] = useState(false);
   const [lampIntervalActive, setLampIntervalActive] = useState(true);
+
+  const canvasActive = !suppressed && (config.snow.enabled || config.fireworks.enabled);
 
   useEffect(() => {
     return subscribeToScreenAnimationSettings((next) => {
@@ -357,7 +367,7 @@ export const ScreenAnimationsOverlay: React.FC = () => {
   // Lamp periodic interval controller
   useEffect(() => {
     const lamp = config.lamp;
-    if (!lamp.enabled) {
+    if (suppressed || !lamp.enabled) {
       setLampIntervalActive(false);
       return;
     }
@@ -385,12 +395,13 @@ export const ScreenAnimationsOverlay: React.FC = () => {
       clearInterval(intervalHandle);
       if (offTimer) clearTimeout(offTimer);
     };
-  }, [config.lamp.enabled, config.lamp.intervalSeconds]);
+  }, [suppressed, config.lamp.enabled, config.lamp.intervalSeconds]);
 
   // Manual Lamp Shine Pulse trigger from Settings
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onPulse = () => {
+      if (suppressed) return;
       setLampIntervalActive(true);
       setLampPulseBoost(true);
       if (timer) clearTimeout(timer);
@@ -403,10 +414,11 @@ export const ScreenAnimationsOverlay: React.FC = () => {
       window.removeEventListener('ot-lamp-pulse', onPulse);
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [suppressed]);
 
   // Unified Canvas Loop for Snow Raining & Fireworks Showing
   useEffect(() => {
+    if (!canvasActive) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -591,13 +603,19 @@ export const ScreenAnimationsOverlay: React.FC = () => {
       }
     };
 
+    const pendingSpawnTimers = new Set<ReturnType<typeof setTimeout>>();
+
     const handleManualBurst = () => {
       spawnRocket();
-      setTimeout(spawnRocket, 240);
+      const timer = setTimeout(() => {
+        pendingSpawnTimers.delete(timer);
+        spawnRocket();
+      }, 240);
+      pendingSpawnTimers.add(timer);
     };
     window.addEventListener('ot-fireworks-burst', handleManualBurst);
 
-    let lastFireworkSpawnAt = performance.now() - 3200; // burst shortly after initial mount
+    let lastFireworkSpawnAt = performance.now() - 3200; // burst shortly after enabling
     let lastTime = performance.now();
     const startTime = lastTime;
     let rafId = 0;
@@ -616,7 +634,12 @@ export const ScreenAnimationsOverlay: React.FC = () => {
       const snow = current.snow;
       const fw = current.fireworks;
 
-      if (!snow.enabled && !fw.enabled && rockets.length === 0 && particles.length === 0) {
+      if (!fw.enabled) {
+        rockets.length = 0;
+        particles.length = 0;
+      }
+
+      if (!snow.enabled && !fw.enabled) {
         ctx.clearRect(0, 0, width, height);
         return;
       }
@@ -684,7 +707,11 @@ export const ScreenAnimationsOverlay: React.FC = () => {
           lastFireworkSpawnAt = now;
           spawnRocket();
           if (intervalMs >= 3000 && Math.random() > 0.45) {
-            setTimeout(spawnRocket, 260);
+            const timer = setTimeout(() => {
+              pendingSpawnTimers.delete(timer);
+              spawnRocket();
+            }, 260);
+            pendingSpawnTimers.add(timer);
           }
         }
       }
@@ -784,35 +811,45 @@ export const ScreenAnimationsOverlay: React.FC = () => {
 
     return () => {
       cancelAnimationFrame(rafId);
+      pendingSpawnTimers.forEach((timer) => clearTimeout(timer));
+      pendingSpawnTimers.clear();
       window.removeEventListener('resize', resize);
       window.removeEventListener('ot-fireworks-burst', handleManualBurst);
+      ctx.clearRect(0, 0, width, height);
     };
-  }, []);
+  }, [canvasActive]);
 
   const lamp = config.lamp;
+  const lampActive = !suppressed && lamp.enabled;
   const effectiveLampOpacity = useMemo(() => {
-    if (!lamp.enabled) return 0;
+    if (!lampActive) return 0;
     if (lampPulseBoost) return Math.min(1, lamp.transparency + 0.12);
     if (lamp.intervalSeconds > 0 && !lampIntervalActive) {
       return Math.max(0.14, lamp.transparency * 0.22);
     }
     return lamp.transparency;
-  }, [lamp.enabled, lamp.transparency, lamp.intervalSeconds, lampIntervalActive, lampPulseBoost]);
+  }, [lampActive, lamp.transparency, lamp.intervalSeconds, lampIntervalActive, lampPulseBoost]);
 
   const effectiveBrightness = lampPulseBoost ? Math.min(2.0, lamp.brightness * 1.35) : lamp.brightness;
   const haloSizePx = Math.round(136 * lamp.size * (0.75 + effectiveBrightness * 0.35));
 
+  if (!canvasActive && !lampActive) {
+    return null;
+  }
+
   return (
     <>
       {/* Full-Screen Snow & Fireworks Canvas Overlay */}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none select-none z-40"
-      />
+      {canvasActive && (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none select-none z-40"
+        />
+      )}
 
       {/* Corner Lamp Shining Overlay */}
-      {lamp.enabled && (
+      {lampActive && (
         <div
           aria-hidden="true"
           className="fixed bottom-24 md:bottom-6 right-4 md:right-6 z-40 pointer-events-none select-none transition-opacity duration-700"

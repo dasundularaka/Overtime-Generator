@@ -438,13 +438,51 @@ export const SettingsPage: React.FC = () => {
     setAnimationFeedback(null);
   };
 
+  const commitAnimationToggle = async (
+    updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings,
+    statusLabel?: string
+  ) => {
+    const next = updater(animationSettings);
+    setAnimationSettings(next);
+    broadcastAnimationPreview(next);
+    if (!isSuperAdmin) return;
+
+    setIsSavingAnimations(true);
+    setAnimationFeedback(null);
+    try {
+      const saved = await saveScreenAnimationSettings(
+        next,
+        userProfile?.name || currentUser?.email || 'Super Admin'
+      );
+      setAnimationSettings(saved);
+      setSavedAnimationSnapshot(saved);
+      isAnimationDirtyRef.current = false;
+      if (statusLabel) {
+        setAnimationFeedback({
+          type: 'success',
+          text: statusLabel,
+        });
+      }
+    } catch (err: any) {
+      setAnimationFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to save screen animation settings.',
+      });
+    } finally {
+      setIsSavingAnimations(false);
+    }
+  };
+
   const handleTurnOffAllAnimations = () => {
-    updateAnimationDraft((prev) => ({
-      ...prev,
-      snow: { ...prev.snow, enabled: false },
-      fireworks: { ...prev.fireworks, enabled: false },
-      lamp: { ...prev.lamp, enabled: false },
-    }));
+    void commitAnimationToggle(
+      (prev) => ({
+        ...prev,
+        snow: { ...prev.snow, enabled: false },
+        fireworks: { ...prev.fireworks, enabled: false },
+        lamp: { ...prev.lamp, enabled: false },
+      }),
+      'All screen animations turned off and published.'
+    );
   };
 
   useEffect(() => {
@@ -4184,12 +4222,16 @@ export const SettingsPage: React.FC = () => {
                     role="switch"
                     aria-checked={animationSettings.snow.enabled}
                     aria-label="Enable snow raining animation"
-                    onClick={() =>
-                      updateAnimationDraft((prev) => ({
-                        ...prev,
-                        snow: { ...prev.snow, enabled: !prev.snow.enabled },
-                      }))
-                    }
+                    onClick={() => {
+                      const nextEnabled = !animationSettings.snow.enabled;
+                      void commitAnimationToggle(
+                        (prev) => ({
+                          ...prev,
+                          snow: { ...prev.snow, enabled: nextEnabled },
+                        }),
+                        `Snow raining animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
+                      );
+                    }}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
                       animationSettings.snow.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
@@ -4452,12 +4494,16 @@ export const SettingsPage: React.FC = () => {
                       role="switch"
                       aria-checked={animationSettings.fireworks.enabled}
                       aria-label="Enable fireworks showing animation"
-                      onClick={() =>
-                        updateAnimationDraft((prev) => ({
-                          ...prev,
-                          fireworks: { ...prev.fireworks, enabled: !prev.fireworks.enabled },
-                        }))
-                      }
+                      onClick={() => {
+                        const nextEnabled = !animationSettings.fireworks.enabled;
+                        void commitAnimationToggle(
+                          (prev) => ({
+                            ...prev,
+                            fireworks: { ...prev.fireworks, enabled: nextEnabled },
+                          }),
+                          `Fireworks showing animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
+                        );
+                      }}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
                         animationSettings.fireworks.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
@@ -4814,12 +4860,16 @@ export const SettingsPage: React.FC = () => {
                       role="switch"
                       aria-checked={animationSettings.lamp.enabled}
                       aria-label="Enable lamp shining animation"
-                      onClick={() =>
-                        updateAnimationDraft((prev) => ({
-                          ...prev,
-                          lamp: { ...prev.lamp, enabled: !prev.lamp.enabled },
-                        }))
-                      }
+                      onClick={() => {
+                        const nextEnabled = !animationSettings.lamp.enabled;
+                        void commitAnimationToggle(
+                          (prev) => ({
+                            ...prev,
+                            lamp: { ...prev.lamp, enabled: nextEnabled },
+                          }),
+                          `Lamp shining animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
+                        );
+                      }}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
                         animationSettings.lamp.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
