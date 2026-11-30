@@ -14,7 +14,7 @@ export const THEME_STORAGE_KEY = 'ot_theme_preferences_v1';
 export type ResolvedTheme = 'light' | 'dark' | 'hc-dark' | 'hc-light' | 'hc-amber';
 
 export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
-  mode: 'system',
+  mode: 'light',
   highContrastVariant: 'hc-dark',
   highContrastAccent: '#FFD60A',
   borderStrength: 'strong',

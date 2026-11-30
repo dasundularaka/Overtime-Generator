@@ -1866,6 +1866,25 @@ export const SettingsPage: React.FC = () => {
                     {(
                       [
                         {
+                          id: 'light' as ThemeMode,
+                          label: 'Light Mode',
+                          subtitle: 'Default crisp daylight workspace',
+                          desc: 'Neutral off-white canvas with high-clarity slate typography.',
+                          icon: Sun,
+                          preview: (
+                            <div className="h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 p-2.5 flex flex-col justify-between">
+                              <div className="flex items-center justify-between">
+                                <div className="h-1.5 w-12 rounded bg-slate-400" />
+                                <div className="h-2 w-2 rounded-full bg-indigo-600" />
+                              </div>
+                              <div className="h-7 rounded bg-white border border-slate-200 px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-slate-300" />
+                                <div className="h-3 w-8 rounded bg-slate-900" />
+                              </div>
+                            </div>
+                          ),
+                        },
+                        {
                           id: 'system' as ThemeMode,
                           label: 'System Defined',
                           subtitle: `Syncs with device (${systemPrefersDark ? 'Dark' : 'Light'} active)`,
@@ -1886,25 +1905,6 @@ export const SettingsPage: React.FC = () => {
                                   <div className="h-2 w-full rounded bg-slate-900 border border-slate-700" />
                                   <div className="h-1.5 w-6 rounded bg-indigo-400" />
                                 </div>
-                              </div>
-                            </div>
-                          ),
-                        },
-                        {
-                          id: 'light' as ThemeMode,
-                          label: 'Light Mode',
-                          subtitle: 'Crisp daylight workspace',
-                          desc: 'Neutral off-white canvas with high-clarity slate typography.',
-                          icon: Sun,
-                          preview: (
-                            <div className="h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 p-2.5 flex flex-col justify-between">
-                              <div className="flex items-center justify-between">
-                                <div className="h-1.5 w-12 rounded bg-slate-400" />
-                                <div className="h-2 w-2 rounded-full bg-indigo-600" />
-                              </div>
-                              <div className="h-7 rounded bg-white border border-slate-200 px-2 flex items-center justify-between">
-                                <div className="h-1.5 w-16 rounded bg-slate-300" />
-                                <div className="h-3 w-8 rounded bg-slate-900" />
                               </div>
                             </div>
                           ),
@@ -2388,7 +2388,7 @@ export const SettingsPage: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset to System Default</span>
+                    <span>Reset to Default (Light)</span>
                   </button>
                 </div>
               </div>

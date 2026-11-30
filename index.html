@@ -26,7 +26,7 @@
         try {
           var raw = localStorage.getItem('ot_theme_preferences_v1');
           var prefs = raw ? JSON.parse(raw) : {};
-          var mode = prefs && prefs.mode ? prefs.mode : 'system';
+          var mode = prefs && prefs.mode ? prefs.mode : 'light';
           var prefersDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var resolved =
