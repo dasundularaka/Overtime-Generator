@@ -315,4 +315,39 @@ textarea {
   }
 }
 
+@keyframes lampFlameFlicker {
+  0%, 100% {
+    transform: translateY(0) scaleY(1) scaleX(1) rotate(-1deg);
+  }
+  25% {
+    transform: translateY(-1.5px) scaleY(1.07) scaleX(0.95) rotate(2deg);
+  }
+  50% {
+    transform: translateY(0.5px) scaleY(0.94) scaleX(1.04) rotate(-2deg);
+  }
+  75% {
+    transform: translateY(-1px) scaleY(1.05) scaleX(0.97) rotate(1.5deg);
+  }
+}
+
+@keyframes lampHaloPulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-lamp-flame {
+  transform-origin: center bottom;
+  animation: lampFlameFlicker 1.8s ease-in-out infinite;
+}
+
+.animate-lamp-halo {
+  animation: lampHaloPulse 3.2s ease-in-out infinite;
+}
+
 

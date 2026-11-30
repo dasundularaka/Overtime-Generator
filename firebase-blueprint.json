@@ -404,6 +404,20 @@
         "readBy",
         "createdAt"
       ]
+    },
+    "AnimationSettings": {
+      "title": "Screen Animation Settings",
+      "description": "Global screen animation controls for Snow Raining, Fireworks Showing, and Lamp Shining managed by Super Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "snow": { "type": "object" },
+        "fireworks": { "type": "object" },
+        "lamp": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "snow", "fireworks", "lamp", "updatedAt"]
     }
   },
   "firestore": {
@@ -459,7 +473,7 @@
       "schema": {
         "$ref": "#/entities/AppRelease"
       },
-      "description": "Global system metadata documents including OTA release version signals and emailActivitySettings notification preferences"
+      "description": "Global system metadata documents including OTA release version signals, emailActivitySettings, and animationSettings"
     },
     "/notifications/{notificationId}": {
       "schema": {

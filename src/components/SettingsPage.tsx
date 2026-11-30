@@ -37,17 +37,26 @@ import {
   Send,
   Crosshair,
   Building2,
+  Snowflake,
+  Flame,
+  Sun,
+  Play,
+  Power,
 } from 'lucide-react';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { PasswordResetModal } from './PasswordResetModal';
 import {
   AppSettings,
+  FireworksStyle,
   FirstDayOfWeek,
   FontFamily,
   HolidayCategory,
   HolidayCategoryColorKey,
+  LampStyle,
   OTDisplayFormat,
+  ScreenAnimationSettings,
+  SnowStyle,
   TemplateConfig,
   TimeFormat,
 } from '../types';
@@ -103,6 +112,15 @@ import {
   saveEmailActivitySettings,
   subscribeToEmailActivitySettings,
 } from '../services/emailActivityService';
+import {
+  broadcastAnimationPreview,
+  DEFAULT_SCREEN_ANIMATION_SETTINGS,
+  getCachedAnimationSettings,
+  saveScreenAnimationSettings,
+  subscribeToScreenAnimationSettings,
+  triggerFireworksTestBurst,
+  triggerLampShinePulse,
+} from '../services/animationSettingsService';
 import { getCallingName } from '../utils/userNameHelper';
 
 type AdminSettingsCategoryId =
@@ -111,6 +129,7 @@ type AdminSettingsCategoryId =
   | 'printer'
   | 'calendar'
   | 'ota'
+  | 'animations'
   | 'email_automation'
   | 'workspace'
   | 'privacy';
@@ -240,6 +259,7 @@ export const SettingsPage: React.FC = () => {
     calendar: true,
     email_automation: true,
     ota: true,
+    animations: true,
     privacy: true,
     protection: true,
   });
@@ -299,6 +319,119 @@ export const SettingsPage: React.FC = () => {
     text: string;
   } | null>(null);
 
+  // Super Admin Only: Screen Animations (Snow Raining, Fireworks Showing, Lamp Shining)
+  const [animationSettings, setAnimationSettings] = useState<ScreenAnimationSettings>(() =>
+    getCachedAnimationSettings()
+  );
+  const [savedAnimationSnapshot, setSavedAnimationSnapshot] = useState<ScreenAnimationSettings>(() =>
+    getCachedAnimationSettings()
+  );
+  const [isSavingAnimations, setIsSavingAnimations] = useState(false);
+  const [animationFeedback, setAnimationFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const isAnimationDirtyRef = useRef(false);
+
+  const hasUnsavedAnimations = useMemo(() => {
+    return (
+      JSON.stringify({
+        snow: animationSettings.snow,
+        fireworks: animationSettings.fireworks,
+        lamp: animationSettings.lamp,
+      }) !==
+      JSON.stringify({
+        snow: savedAnimationSnapshot.snow,
+        fireworks: savedAnimationSnapshot.fireworks,
+        lamp: savedAnimationSnapshot.lamp,
+      })
+    );
+  }, [animationSettings, savedAnimationSnapshot]);
+
+  useEffect(() => {
+    isAnimationDirtyRef.current = hasUnsavedAnimations;
+  }, [hasUnsavedAnimations]);
+
+  const updateAnimationDraft = (
+    updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings
+  ) => {
+    setAnimationFeedback(null);
+    setAnimationSettings((prev) => {
+      const next = updater(prev);
+      broadcastAnimationPreview(next);
+      return next;
+    });
+  };
+
+  const handleSaveAnimations = async () => {
+    if (!isSuperAdmin || isSavingAnimations) return;
+    setIsSavingAnimations(true);
+    setAnimationFeedback(null);
+    try {
+      const saved = await saveScreenAnimationSettings(
+        animationSettings,
+        userProfile?.name || currentUser?.email || 'Super Admin'
+      );
+      setAnimationSettings(saved);
+      setSavedAnimationSnapshot(saved);
+      isAnimationDirtyRef.current = false;
+      setAnimationFeedback({
+        type: 'success',
+        text: 'Screen animations saved and published to all connected users.',
+      });
+      recordAuditLog({
+        action: 'ANIMATION_SETTINGS_UPDATE',
+        actionLabel: 'Updated Global Screen Animations Settings',
+        targetType: 'settings',
+        targetDescription: `Snow (${saved.snow.enabled ? 'On' : 'Off'}), Fireworks (${saved.fireworks.enabled ? 'On' : 'Off'}), Lamp (${saved.lamp.enabled ? 'On' : 'Off'})`,
+        beforeState: {
+          snow: savedAnimationSnapshot.snow,
+          fireworks: savedAnimationSnapshot.fireworks,
+          lamp: savedAnimationSnapshot.lamp,
+        },
+        afterState: {
+          snow: saved.snow,
+          fireworks: saved.fireworks,
+          lamp: saved.lamp,
+        },
+      });
+    } catch (err: any) {
+      setAnimationFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to save screen animation settings.',
+      });
+    } finally {
+      setIsSavingAnimations(false);
+    }
+  };
+
+  const handleDiscardAnimations = () => {
+    setAnimationSettings(savedAnimationSnapshot);
+    broadcastAnimationPreview(null);
+    setAnimationFeedback(null);
+  };
+
+  const handleResetAnimationDefaults = () => {
+    const resetCopy: ScreenAnimationSettings = {
+      ...DEFAULT_SCREEN_ANIMATION_SETTINGS,
+      snow: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.snow },
+      fireworks: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.fireworks },
+      lamp: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.lamp },
+    };
+    setAnimationSettings(resetCopy);
+    broadcastAnimationPreview(resetCopy);
+    setAnimationFeedback(null);
+  };
+
+  const handleTurnOffAllAnimations = () => {
+    updateAnimationDraft((prev) => ({
+      ...prev,
+      snow: { ...prev.snow, enabled: false },
+      fireworks: { ...prev.fireworks, enabled: false },
+      lamp: { ...prev.lamp, enabled: false },
+    }));
+  };
+
   useEffect(() => {
     setIsGoogleConnected(hasGoogleWorkspaceToken());
   }, []);
@@ -317,6 +450,20 @@ export const SettingsPage: React.FC = () => {
   useEffect(() => {
     return subscribeToEmailActivitySettings(setActivityEmailSettings);
   }, []);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    const unsubAnim = subscribeToScreenAnimationSettings((cfg) => {
+      setSavedAnimationSnapshot(cfg);
+      if (!isAnimationDirtyRef.current) {
+        setAnimationSettings(cfg);
+      }
+    });
+    return () => {
+      unsubAnim();
+      broadcastAnimationPreview(null);
+    };
+  }, [isSuperAdmin]);
 
   // Subscribe to Calendar Settings & Holiday Categories for Super Admin
   useEffect(() => {
@@ -998,6 +1145,43 @@ export const SettingsPage: React.FC = () => {
                 },
               ],
             },
+            {
+              id: 'animations' as const,
+              group: 'workspace' as const,
+              title: 'Screen Animations',
+              subtitle: 'Snow, fireworks & shining lamp',
+              description:
+                'Configure global ambient snow rainfall, celebratory fireworks, and shining oil lamp effects.',
+              icon: Sparkles,
+              iconAccentClass: 'text-amber-600',
+              metaText: `${
+                [
+                  animationSettings.snow.enabled,
+                  animationSettings.fireworks.enabled,
+                  animationSettings.lamp.enabled,
+                ].filter(Boolean).length
+              } of 3 effects active`,
+              submenus: [
+                {
+                  id: 'animations_snow',
+                  title: 'Snow Raining',
+                  description:
+                    'Control falling snow speed, flake size, crystal style, transparency, and interval.',
+                },
+                {
+                  id: 'animations_fireworks',
+                  title: 'Fireworks Showing',
+                  description:
+                    'Customize burst speed, scale, pattern style, color palette, transparency, and interval.',
+                },
+                {
+                  id: 'animations_lamp',
+                  title: 'Lamp Shining',
+                  description:
+                    'Tune lamp brightness, size, silhouette style, glow color, transparency, and interval.',
+                },
+              ],
+            },
           ]
         : []),
       {
@@ -1035,6 +1219,9 @@ export const SettingsPage: React.FC = () => {
       firstDayOfWeek,
       makeWebhookInfo.host,
       isGoogleConnected,
+      animationSettings.snow.enabled,
+      animationSettings.fireworks.enabled,
+      animationSettings.lamp.enabled,
     ]
   );
 
@@ -1386,6 +1573,35 @@ export const SettingsPage: React.FC = () => {
             >
               <Save className="w-3.5 h-3.5" />
               <span>Save Changes</span>
+            </button>
+          </div>
+        )}
+
+        {isSuperAdmin && activeCategoryMeta.id === 'animations' && (
+          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
+            {hasUnsavedAnimations && (
+              <>
+                <span className="text-xs font-medium text-amber-700 hidden sm:inline">
+                  Live preview active
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDiscardAnimations}
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Discard</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              disabled={isSavingAnimations}
+              onClick={handleSaveAnimations}
+              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{isSavingAnimations ? 'Publishing...' : 'Save & Publish'}</span>
             </button>
           </div>
         )}
@@ -3232,6 +3448,996 @@ export const SettingsPage: React.FC = () => {
                     <code className="font-mono text-slate-900">FIREBASE_SERVICE_ACCOUNT_JSON</code>{' '}
                     to automatically notify Firestore as soon as Vercel production deploys finish.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {/* ================= SCREEN ANIMATIONS SUBMENUS (SUPER ADMIN) ================= */}
+            {isSuperAdmin && activeCategoryMeta.id === 'animations' && (
+              <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-slate-600 leading-relaxed">
+                  Changes preview live on your screen right away. Click{' '}
+                  <span className="font-semibold text-slate-900">Save &amp; Publish</span> to apply
+                  across all users.
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleTurnOffAllAnimations}
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Power className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Turn Off All</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetAnimationDefaults}
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Reset Defaults</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isSuperAdmin && activeCategoryMeta.id === 'animations' && animationFeedback && (
+              <div className="px-5 pt-4 sm:px-6">
+                <div
+                  className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                    animationFeedback.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{animationFeedback.text}</span>
+                </div>
+              </div>
+            )}
+
+            {/* 1. SNOW RAINING */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_snow' && (
+              <div className="divide-y divide-slate-100 animate-fade-in">
+                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200/80 text-sky-600 shrink-0">
+                      <Snowflake className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        Enable Snow Raining
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Display ambient snowfall gently across the application viewport.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={animationSettings.snow.enabled}
+                    aria-label="Enable snow raining animation"
+                    onClick={() =>
+                      updateAnimationDraft((prev) => ({
+                        ...prev,
+                        snow: { ...prev.snow, enabled: !prev.snow.enabled },
+                      }))
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
+                      animationSettings.snow.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                        animationSettings.snow.enabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Snow Style */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800">Snow Style</div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Choose the snowflake geometry rendered on the canvas.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: 'snowflake',
+                          label: '6-Point Snowflake',
+                          desc: 'Crisp ice-rimmed crystal arms',
+                        },
+                        {
+                          id: 'soft',
+                          label: 'Soft Snowfall',
+                          desc: 'Gentle diffused glowing orbs',
+                        },
+                        {
+                          id: 'crystal',
+                          label: 'Star Crystal',
+                          desc: 'Faceted 4-point winter glints',
+                        },
+                        {
+                          id: 'mixed',
+                          label: 'Mixed Variety',
+                          desc: 'Blends crystals, stars & soft flakes',
+                        },
+                      ] as Array<{ id: SnowStyle; label: string; desc: string }>
+                    ).map((opt) => {
+                      const selected = animationSettings.snow.style === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateAnimationDraft((prev) => ({
+                              ...prev,
+                              snow: { ...prev.snow, style: opt.id },
+                            }))
+                          }
+                          className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                            selected
+                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-900">
+                              {opt.label}
+                            </span>
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Snow Raining Speed */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="snow-speed-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Raining Speed
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Fall velocity &amp; gentle lateral wind drift.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="snow-speed-range"
+                      type="range"
+                      min={0.2}
+                      max={3.0}
+                      step={0.1}
+                      value={animationSettings.snow.speed}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          snow: { ...prev.snow, speed: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.snow.speed.toFixed(1)}x
+                    </span>
+                  </div>
+                </div>
+
+                {/* Snow Size */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="snow-size-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Snow Size
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Base flake radius from fine flurry to large flakes.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="snow-size-range"
+                      type="range"
+                      min={4}
+                      max={24}
+                      step={1}
+                      value={animationSettings.snow.size}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          snow: { ...prev.snow, size: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.snow.size} px
+                    </span>
+                  </div>
+                </div>
+
+                {/* Snow Transparency */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="snow-alpha-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Animation Transparency
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Opacity of falling snow over application forms.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="snow-alpha-range"
+                      type="range"
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={animationSettings.snow.transparency}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          snow: { ...prev.snow, transparency: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {Math.round(animationSettings.snow.transparency * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Snow Interval */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="snow-interval-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Snow Interval
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Set to 0s for continuous rain, or schedule periodic 12s snow flurries.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="snow-interval-range"
+                      type="range"
+                      min={0}
+                      max={120}
+                      step={5}
+                      value={animationSettings.snow.intervalSeconds}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          snow: { ...prev.snow, intervalSeconds: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.snow.intervalSeconds === 0
+                        ? 'Continuous'
+                        : `Every ${animationSettings.snow.intervalSeconds}s`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 2. FIREWORKS SHOWING */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_fireworks' && (
+              <div className="divide-y divide-slate-100 animate-fade-in">
+                <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        Enable Fireworks Showing
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Launch celebratory particle fireworks smoothly above the workspace.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!animationSettings.fireworks.enabled) {
+                          updateAnimationDraft((prev) => ({
+                            ...prev,
+                            fireworks: { ...prev.fireworks, enabled: true },
+                          }));
+                        }
+                        triggerFireworksTestBurst();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Play className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Launch Test Burst</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={animationSettings.fireworks.enabled}
+                      aria-label="Enable fireworks showing animation"
+                      onClick={() =>
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, enabled: !prev.fireworks.enabled },
+                        }))
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
+                        animationSettings.fireworks.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                          animationSettings.fireworks.enabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Fireworks Style */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800">Fireworks Style</div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Select the aerial explosion geometry and trail behavior.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: 'chrysanthemum',
+                          label: 'Chrysanthemum',
+                          desc: 'Classic spherical bloom with trailing sparks',
+                        },
+                        {
+                          id: 'willow',
+                          label: 'Golden Willow',
+                          desc: 'Long cascading arcs with gentle gravity',
+                        },
+                        {
+                          id: 'ring',
+                          label: 'Dual Halo Ring',
+                          desc: 'Crisp concentric inner and outer rings',
+                        },
+                        {
+                          id: 'starburst',
+                          label: 'Starburst Multi',
+                          desc: 'High-energy rays with twinkling glints',
+                        },
+                      ] as Array<{ id: FireworksStyle; label: string; desc: string }>
+                    ).map((opt) => {
+                      const selected = animationSettings.fireworks.style === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateAnimationDraft((prev) => ({
+                              ...prev,
+                              fireworks: { ...prev.fireworks, style: opt.id },
+                            }))
+                          }
+                          className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                            selected
+                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-900">
+                              {opt.label}
+                            </span>
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Fireworks Colour */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800">Fireworks Colour</div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Pick Multi-Color celebration palette or lock a custom single color.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, color: 'multicolor' },
+                        }))
+                      }
+                      className={`inline-flex items-center gap-2 px-3 min-h-[38px] rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                        animationSettings.fireworks.color === 'multicolor'
+                          ? 'border-indigo-600 bg-indigo-50/60 text-indigo-700 ring-1 ring-indigo-600'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                      }`}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-full shrink-0"
+                        style={{
+                          background:
+                            'conic-gradient(#EF4444, #F59E0B, #10B981, #2563EB, #8B5CF6, #EC4899, #EF4444)',
+                        }}
+                      />
+                      <span>Multi-Color</span>
+                    </button>
+
+                    {[
+                      { hex: '#F59E0B', name: 'Royal Gold' },
+                      { hex: '#EF4444', name: 'Ruby Red' },
+                      { hex: '#2563EB', name: 'Sapphire' },
+                      { hex: '#10B981', name: 'Emerald' },
+                      { hex: '#8B5CF6', name: 'Violet' },
+                      { hex: '#EC4899', name: 'Rose' },
+                    ].map((swatch) => {
+                      const active =
+                        animationSettings.fireworks.color.toLowerCase() ===
+                        swatch.hex.toLowerCase();
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.name}
+                          aria-label={`Select ${swatch.name} firework color`}
+                          onClick={() =>
+                            updateAnimationDraft((prev) => ({
+                              ...prev,
+                              fireworks: { ...prev.fireworks, color: swatch.hex },
+                            }))
+                          }
+                          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                            active
+                              ? 'border-slate-900 ring-2 ring-indigo-500 ring-offset-1'
+                              : 'border-slate-200 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        >
+                          {active && <Check className="w-4 h-4 text-white drop-shadow-xs" />}
+                        </button>
+                      );
+                    })}
+
+                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer hover:border-slate-300">
+                      <input
+                        type="color"
+                        aria-label="Custom fireworks color"
+                        value={
+                          animationSettings.fireworks.color === 'multicolor'
+                            ? '#F59E0B'
+                            : animationSettings.fireworks.color
+                        }
+                        onChange={(e) => {
+                          const hex = e.target.value;
+                          updateAnimationDraft((prev) => ({
+                            ...prev,
+                            fireworks: { ...prev.fireworks, color: hex },
+                          }));
+                        }}
+                        className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span className="font-mono text-xs tabular-nums">
+                        {animationSettings.fireworks.color === 'multicolor'
+                          ? 'Custom'
+                          : animationSettings.fireworks.color.toUpperCase()}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Fireworks Speed */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="fw-speed-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Fireworks Speed
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Rocket ascent velocity and particle expansion pace.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="fw-speed-range"
+                      type="range"
+                      min={0.3}
+                      max={2.5}
+                      step={0.1}
+                      value={animationSettings.fireworks.speed}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, speed: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.fireworks.speed.toFixed(1)}x
+                    </span>
+                  </div>
+                </div>
+
+                {/* Fireworks Size */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="fw-size-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Fireworks Size
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Spread radius and spark thickness of each burst.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="fw-size-range"
+                      type="range"
+                      min={0.5}
+                      max={2.0}
+                      step={0.1}
+                      value={animationSettings.fireworks.size}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, size: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.fireworks.size.toFixed(1)}x
+                    </span>
+                  </div>
+                </div>
+
+                {/* Fireworks Transparency */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="fw-alpha-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Animation Transparency
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Master canvas alpha applied across fireworks trails.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="fw-alpha-range"
+                      type="range"
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={animationSettings.fireworks.transparency}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, transparency: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {Math.round(animationSettings.fireworks.transparency * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Fireworks Showing Interval */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="fw-interval-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Fireworks Showing Interval
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Delay in seconds between automatic celebratory rocket launches.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="fw-interval-range"
+                      type="range"
+                      min={1}
+                      max={60}
+                      step={1}
+                      value={animationSettings.fireworks.intervalSeconds}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          fireworks: { ...prev.fireworks, intervalSeconds: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-20 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      Every {animationSettings.fireworks.intervalSeconds}s
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 3. LAMP SHINING */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_lamp' && (
+              <div className="divide-y divide-slate-100 animate-fade-in">
+                <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 shrink-0">
+                      <Flame className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        Enable Lamp Shining
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Illuminate a corner ceremonial lamp with a warm flickering aura.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!animationSettings.lamp.enabled) {
+                          updateAnimationDraft((prev) => ({
+                            ...prev,
+                            lamp: { ...prev.lamp, enabled: true },
+                          }));
+                        }
+                        triggerLampShinePulse();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Sun className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Shine Pulse Now</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={animationSettings.lamp.enabled}
+                      aria-label="Enable lamp shining animation"
+                      onClick={() =>
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          lamp: { ...prev.lamp, enabled: !prev.lamp.enabled },
+                        }))
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
+                        animationSettings.lamp.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                          animationSettings.lamp.enabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lamp Style */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800">Lamp Style</div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Pick the ceremonial lamp silhouette displayed on screen.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: 'pahana',
+                          label: 'Traditional Pahana',
+                          desc: 'Classic Sri Lankan brass oil lamp',
+                        },
+                        {
+                          id: 'lantern',
+                          label: 'Festive Lantern',
+                          desc: 'Warm glowing architectural lantern',
+                        },
+                        {
+                          id: 'diya',
+                          label: 'Sacred Diya',
+                          desc: 'Terracotta curved vessel flame',
+                        },
+                        {
+                          id: 'beacon',
+                          label: 'Radial Beacon',
+                          desc: 'Minimalist radiant light orb',
+                        },
+                      ] as Array<{ id: LampStyle; label: string; desc: string }>
+                    ).map((opt) => {
+                      const selected = animationSettings.lamp.style === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateAnimationDraft((prev) => ({
+                              ...prev,
+                              lamp: { ...prev.lamp, style: opt.id },
+                            }))
+                          }
+                          className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                            selected
+                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-900">
+                              {opt.label}
+                            </span>
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Lamp Colour */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800">Lamp Colour</div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Control flame tint and ambient light halo hue.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 flex flex-wrap items-center gap-2">
+                    {[
+                      { hex: '#F59E0B', name: 'Amber Gold' },
+                      { hex: '#FB923C', name: 'Warm Flame' },
+                      { hex: '#F43F5E', name: 'Crimson Glow' },
+                      { hex: '#10B981', name: 'Emerald Light' },
+                      { hex: '#38BDF8', name: 'Sky Azure' },
+                      { hex: '#A855F7', name: 'Royal Violet' },
+                    ].map((swatch) => {
+                      const active =
+                        animationSettings.lamp.color.toLowerCase() === swatch.hex.toLowerCase();
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.name}
+                          aria-label={`Select ${swatch.name} lamp glow color`}
+                          onClick={() =>
+                            updateAnimationDraft((prev) => ({
+                              ...prev,
+                              lamp: { ...prev.lamp, color: swatch.hex },
+                            }))
+                          }
+                          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                            active
+                              ? 'border-slate-900 ring-2 ring-indigo-500 ring-offset-1'
+                              : 'border-slate-200 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        >
+                          {active && <Check className="w-4 h-4 text-white drop-shadow-xs" />}
+                        </button>
+                      );
+                    })}
+
+                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer hover:border-slate-300">
+                      <input
+                        type="color"
+                        aria-label="Custom lamp glow color"
+                        value={animationSettings.lamp.color}
+                        onChange={(e) => {
+                          const hex = e.target.value;
+                          updateAnimationDraft((prev) => ({
+                            ...prev,
+                            lamp: { ...prev.lamp, color: hex },
+                          }));
+                        }}
+                        className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span className="font-mono text-xs tabular-nums">
+                        {animationSettings.lamp.color.toUpperCase()}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Lamp Brightness */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="lamp-brightness-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Lamp Brightness
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Radiant halo reach and rotating light ray intensity.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="lamp-brightness-range"
+                      type="range"
+                      min={0.2}
+                      max={2.0}
+                      step={0.1}
+                      value={animationSettings.lamp.brightness}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          lamp: { ...prev.lamp, brightness: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {Math.round(animationSettings.lamp.brightness * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Lamp Size */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="lamp-size-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Lamp Size
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Visual scale factor of the shining lamp overlay.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="lamp-size-range"
+                      type="range"
+                      min={0.5}
+                      max={2.0}
+                      step={0.05}
+                      value={animationSettings.lamp.size}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          lamp: { ...prev.lamp, size: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.lamp.size.toFixed(2)}x
+                    </span>
+                  </div>
+                </div>
+
+                {/* Lamp Transparency */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="lamp-alpha-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Animation Transparency
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Overall opacity of the lamp body and outer glow.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="lamp-alpha-range"
+                      type="range"
+                      min={0.1}
+                      max={1.0}
+                      step={0.05}
+                      value={animationSettings.lamp.transparency}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          lamp: { ...prev.lamp, transparency: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {Math.round(animationSettings.lamp.transparency * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Lamp Showing Interval */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <label
+                      htmlFor="lamp-interval-range"
+                      className="text-xs font-semibold text-slate-800 block"
+                    >
+                      Lamp Showing Interval
+                    </label>
+                    <span className="text-xs text-slate-500">
+                      Set to 0s to keep glowing continuously, or cycle a 10s shine every N seconds.
+                    </span>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-4">
+                    <input
+                      id="lamp-interval-range"
+                      type="range"
+                      min={0}
+                      max={120}
+                      step={5}
+                      value={animationSettings.lamp.intervalSeconds}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        updateAnimationDraft((prev) => ({
+                          ...prev,
+                          lamp: { ...prev.lamp, intervalSeconds: val },
+                        }));
+                      }}
+                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                    />
+                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                      {animationSettings.lamp.intervalSeconds === 0
+                        ? 'Continuous'
+                        : `Every ${animationSettings.lamp.intervalSeconds}s`}
+                    </span>
+                  </div>
                 </div>
               </div>
             )}

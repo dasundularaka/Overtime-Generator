@@ -137,13 +137,63 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
     }
 
-    // Global system metadata (OTA release signal & email activity toggles)
+    function isValidSnowConfig(s) {
+      return s is map
+        && s.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
+        && s.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
+        && s.enabled is bool
+        && (s.speed is int || s.speed is float) && s.speed >= 0.2 && s.speed <= 3.0
+        && (s.size is int || s.size is float) && s.size >= 4 && s.size <= 24
+        && s.style in ['snowflake', 'soft', 'crystal', 'mixed']
+        && (s.transparency is int || s.transparency is float) && s.transparency >= 0.1 && s.transparency <= 1.0
+        && (s.intervalSeconds is int || s.intervalSeconds is float) && s.intervalSeconds >= 0 && s.intervalSeconds <= 120;
+    }
+
+    function isValidFireworksConfig(f) {
+      return f is map
+        && f.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && f.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && f.enabled is bool
+        && (f.speed is int || f.speed is float) && f.speed >= 0.3 && f.speed <= 2.5
+        && (f.size is int || f.size is float) && f.size >= 0.5 && f.size <= 2.0
+        && f.style in ['chrysanthemum', 'willow', 'ring', 'starburst']
+        && (f.transparency is int || f.transparency is float) && f.transparency >= 0.1 && f.transparency <= 1.0
+        && f.color is string && f.color.size() > 0 && f.color.size() <= 32
+        && (f.intervalSeconds is int || f.intervalSeconds is float) && f.intervalSeconds >= 1 && f.intervalSeconds <= 60;
+    }
+
+    function isValidLampConfig(l) {
+      return l is map
+        && l.keys().hasAll(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && l.keys().hasOnly(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && l.enabled is bool
+        && (l.brightness is int || l.brightness is float) && l.brightness >= 0.2 && l.brightness <= 2.0
+        && (l.size is int || l.size is float) && l.size >= 0.5 && l.size <= 2.0
+        && l.style in ['pahana', 'lantern', 'diya', 'beacon']
+        && (l.transparency is int || l.transparency is float) && l.transparency >= 0.1 && l.transparency <= 1.0
+        && l.color is string && l.color.size() > 0 && l.color.size() <= 32
+        && (l.intervalSeconds is int || l.intervalSeconds is float) && l.intervalSeconds >= 0 && l.intervalSeconds <= 120;
+    }
+
+    function isValidAnimationSettings(data) {
+      return data.keys().hasAll(['id', 'snow', 'fireworks', 'lamp', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'snow', 'fireworks', 'lamp', 'updatedAt', 'updatedBy'])
+        && data.id == 'animationSettings'
+        && isValidSnowConfig(data.snow)
+        && isValidFireworksConfig(data.fireworks)
+        && isValidLampConfig(data.lamp)
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+    }
+
+    // Global system metadata (OTA release signal, email activity toggles & screen animations)
     match /systemConfig/{configId} {
       allow get: if isValidConfigId(configId);
       allow list: if false;
       allow create, update: if isValidConfigId(configId) && (
         (configId == 'emailActivitySettings' && isValidEmailActivitySettings(request.resource.data)) ||
-        (configId != 'emailActivitySettings' && isValidAppRelease(request.resource.data))
+        (configId == 'animationSettings' && isValidAnimationSettings(request.resource.data)) ||
+        (configId != 'emailActivitySettings' && configId != 'animationSettings' && isValidAppRelease(request.resource.data))
       );
       allow delete: if false;
     }

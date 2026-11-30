@@ -29,6 +29,8 @@ import {
   registerOtaTabProvider,
 } from './services/otaUpdateService';
 import { getCallingName } from './utils/userNameHelper';
+import { ScreenAnimationsOverlay } from './components/ScreenAnimationsOverlay';
+import { testFirestoreAnimationConnection } from './services/animationSettingsService';
 
 const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }> = {
   dashboard: { message: 'Loading Dashboard...', subMessage: 'Summarizing claims and monthly statistics...' },
@@ -398,6 +400,7 @@ function AppContent() {
 
 export default function App() {
   useEffect(() => {
+    testFirestoreAnimationConnection();
     return initOtaUpdater();
   }, []);
 
@@ -409,6 +412,7 @@ export default function App() {
     >
       <AuthProvider>
         <AppContent />
+        <ScreenAnimationsOverlay />
         <OTAUpdateBanner />
       </AuthProvider>
     </ErrorBoundary>

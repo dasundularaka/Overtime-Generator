@@ -370,6 +370,7 @@ export type AuditActionType =
   // Settings & System Data
   | 'SETTINGS_UPDATE'
   | 'CALENDAR_SETTINGS_UPDATE'
+  | 'ANIMATION_SETTINGS_UPDATE'
   | 'DATA_BACKUP_EXPORT'
   | 'DATA_BACKUP_RESTORE'
   | 'DATA_FACTORY_RESET'
@@ -449,3 +450,48 @@ export interface AppNotification {
   readReceipts?: Record<string, NotificationReadReceipt>;
   createdAt: string;
 }
+
+// ---------------- Screen Ambient & Festive Animations ----------------
+
+export type SnowStyle = 'snowflake' | 'soft' | 'crystal' | 'mixed';
+export type FireworksStyle = 'chrysanthemum' | 'willow' | 'ring' | 'starburst';
+export type LampStyle = 'pahana' | 'lantern' | 'diya' | 'beacon';
+
+export interface SnowAnimationConfig {
+  enabled: boolean;
+  speed: number;
+  size: number;
+  style: SnowStyle;
+  transparency: number;
+  intervalSeconds: number;
+}
+
+export interface FireworksAnimationConfig {
+  enabled: boolean;
+  speed: number;
+  size: number;
+  style: FireworksStyle;
+  transparency: number;
+  color: string;
+  intervalSeconds: number;
+}
+
+export interface LampAnimationConfig {
+  enabled: boolean;
+  brightness: number;
+  size: number;
+  style: LampStyle;
+  transparency: number;
+  color: string;
+  intervalSeconds: number;
+}
+
+export interface ScreenAnimationSettings {
+  id: 'animationSettings';
+  snow: SnowAnimationConfig;
+  fireworks: FireworksAnimationConfig;
+  lamp: LampAnimationConfig;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
