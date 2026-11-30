@@ -42,6 +42,9 @@ import {
   Sun,
   Play,
   Power,
+  Monitor,
+  Moon,
+  Contrast,
 } from 'lucide-react';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -51,6 +54,7 @@ import {
   FireworksStyle,
   FirstDayOfWeek,
   FontFamily,
+  HighContrastVariant,
   HolidayCategory,
   HolidayCategoryColorKey,
   LampStyle,
@@ -58,6 +62,7 @@ import {
   ScreenAnimationSettings,
   SnowStyle,
   TemplateConfig,
+  ThemeMode,
   TimeFormat,
 } from '../types';
 import {
@@ -122,6 +127,7 @@ import {
   triggerLampShinePulse,
 } from '../services/animationSettingsService';
 import { getCallingName } from '../utils/userNameHelper';
+import { HIGH_CONTRAST_ACCENTS, useTheme } from '../context/ThemeContext';
 
 type AdminSettingsCategoryId =
   | 'defaults'
@@ -132,9 +138,10 @@ type AdminSettingsCategoryId =
   | 'animations'
   | 'email_automation'
   | 'workspace'
-  | 'privacy';
+  | 'privacy'
+  | 'appearance';
 
-type UserSettingsCategoryId = 'protection' | 'security' | 'export';
+type UserSettingsCategoryId = 'appearance' | 'protection' | 'security' | 'export';
 
 type AnySettingsCategoryId = AdminSettingsCategoryId | UserSettingsCategoryId;
 
@@ -234,6 +241,13 @@ const EMAIL_TEMPLATE_OPTIONS: Array<{
 
 export const SettingsPage: React.FC = () => {
   const { currentUser, userProfile, isAdmin, isSuperAdmin, refreshUserProfile } = useAuth();
+  const {
+    preferences: themePreferences,
+    systemPrefersDark,
+    resolvedTheme,
+    updateThemePreferences,
+    resetThemePreferences,
+  } = useTheme();
   const [employees, setEmployees] = useState(getEmployees());
   const [settings, setSettings] = useState<AppSettings>(getSettings());
   const [savedSnapshot, setSavedSnapshot] = useState<AppSettings>(getSettings());
@@ -248,10 +262,10 @@ export const SettingsPage: React.FC = () => {
 
   // Vertical Main Menu + Submenu Navigation State
   const [activeCategory, setActiveCategory] = useState<AnySettingsCategoryId>(() =>
-    isAdmin ? 'defaults' : 'protection'
+    isAdmin ? 'defaults' : 'appearance'
   );
   const [activeSubmenu, setActiveSubmenu] = useState<string>(() =>
-    isAdmin ? 'defaults_staff' : 'protection_policy'
+    isAdmin ? 'defaults_staff' : 'appearance_mode'
   );
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
     defaults: true,
@@ -261,6 +275,7 @@ export const SettingsPage: React.FC = () => {
     ota: true,
     animations: true,
     privacy: true,
+    appearance: true,
     protection: true,
   });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -1192,7 +1207,7 @@ export const SettingsPage: React.FC = () => {
         description:
           'Export system JSON backups, restore saved snapshots, or execute a full local storage reset.',
         icon: Shield,
-        iconAccentClass: 'text-emerald-600',
+        iconAccentClass: 'text-emerald-600 dark:text-emerald-400',
         metaText: 'Cloud Firestore · Encrypted Local Cache',
         submenus: [
           {
@@ -1204,6 +1219,44 @@ export const SettingsPage: React.FC = () => {
             id: 'privacy_reset',
             title: 'Factory Reset',
             description: 'Clear cached local storage and return preferences to defaults.',
+          },
+        ],
+      },
+      {
+        id: 'appearance',
+        group: 'account',
+        title: 'Appearance & Theme',
+        subtitle: 'Light, dark, system & high-contrast',
+        description:
+          'Toggle between system-defined light/dark modes and customize high-contrast accessibility palettes.',
+        icon: Contrast,
+        iconAccentClass: 'text-indigo-600 dark:text-indigo-400',
+        metaText:
+          themePreferences.mode === 'high-contrast'
+            ? `High Contrast (${
+                themePreferences.highContrastVariant === 'hc-light'
+                  ? 'Chalk Light'
+                  : themePreferences.highContrastVariant === 'hc-amber'
+                  ? 'Night Amber'
+                  : 'Obsidian Dark'
+              })`
+            : themePreferences.mode === 'system'
+            ? `System (${systemPrefersDark ? 'Dark' : 'Light'})`
+            : themePreferences.mode === 'dark'
+            ? 'Dark Mode'
+            : 'Light Mode',
+        submenus: [
+          {
+            id: 'appearance_mode',
+            title: 'Theme & Color Mode',
+            description:
+              'Choose System Auto, Light, Dark, or High-Contrast accessibility display mode.',
+          },
+          {
+            id: 'appearance_accessibility',
+            title: 'High-Contrast Customization',
+            description:
+              'Configure high-contrast color palettes, bold borders, focus outlines, and link cues.',
           },
         ],
       },
@@ -1222,11 +1275,52 @@ export const SettingsPage: React.FC = () => {
       animationSettings.snow.enabled,
       animationSettings.fireworks.enabled,
       animationSettings.lamp.enabled,
+      themePreferences.mode,
+      themePreferences.highContrastVariant,
+      systemPrefersDark,
     ]
   );
 
   const userCategories: SettingsCategoryItem[] = useMemo(
     () => [
+      {
+        id: 'appearance',
+        group: 'account',
+        title: 'Appearance & Theme',
+        subtitle: 'Light, dark, system & high-contrast',
+        description:
+          'Toggle between system-defined light/dark modes and customize high-contrast accessibility palettes.',
+        icon: Contrast,
+        iconAccentClass: 'text-indigo-600 dark:text-indigo-400',
+        metaText:
+          themePreferences.mode === 'high-contrast'
+            ? `High Contrast (${
+                themePreferences.highContrastVariant === 'hc-light'
+                  ? 'Chalk Light'
+                  : themePreferences.highContrastVariant === 'hc-amber'
+                  ? 'Night Amber'
+                  : 'Obsidian Dark'
+              })`
+            : themePreferences.mode === 'system'
+            ? `System (${systemPrefersDark ? 'Dark' : 'Light'})`
+            : themePreferences.mode === 'dark'
+            ? 'Dark Mode'
+            : 'Light Mode',
+        submenus: [
+          {
+            id: 'appearance_mode',
+            title: 'Theme & Color Mode',
+            description:
+              'Choose System Auto, Light, Dark, or High-Contrast accessibility display mode.',
+          },
+          {
+            id: 'appearance_accessibility',
+            title: 'High-Contrast Customization',
+            description:
+              'Configure high-contrast color palettes, bold borders, focus outlines, and link cues.',
+          },
+        ],
+      },
       {
         id: 'protection',
         group: 'account',
@@ -1235,7 +1329,7 @@ export const SettingsPage: React.FC = () => {
         description:
           'Review your verified PF details, branch assignment, and strict personal claim isolation policies.',
         icon: ShieldCheck,
-        iconAccentClass: 'text-emerald-600',
+        iconAccentClass: 'text-emerald-600 dark:text-emerald-400',
         metaText: `${userProfile?.employeeNumber || userProfile?.pfNumber || 'Staff'} · ${
           userProfile?.branch || 'Head Office'
         }`,
@@ -1260,7 +1354,7 @@ export const SettingsPage: React.FC = () => {
         description:
           'Keep your overtime claim account secure by updating your personal sign-in password.',
         icon: KeyRound,
-        iconAccentClass: 'text-indigo-600',
+        iconAccentClass: 'text-indigo-600 dark:text-indigo-400',
         metaText: 'Account Credentials',
         submenus: [
           {
@@ -1278,7 +1372,7 @@ export const SettingsPage: React.FC = () => {
         description:
           'Export a private JSON archive containing exclusively your personal overtime claims and profile.',
         icon: HardDrive,
-        iconAccentClass: 'text-blue-600',
+        iconAccentClass: 'text-blue-600 dark:text-blue-400',
         metaText: 'JSON Personal Archive',
         submenus: [
           {
@@ -1289,7 +1383,12 @@ export const SettingsPage: React.FC = () => {
         ],
       },
     ],
-    [userProfile]
+    [
+      userProfile,
+      themePreferences.mode,
+      themePreferences.highContrastVariant,
+      systemPrefersDark,
+    ]
   );
 
   const availableCategories = isAdmin ? adminCategories : userCategories;
@@ -1324,7 +1423,9 @@ export const SettingsPage: React.FC = () => {
   }, [availableCategories, navQuery]);
 
   const groupedNav = useMemo(() => {
-    const order: NavGroupId[] = isAdmin ? ['claim', 'workspace', 'security'] : ['account'];
+    const order: NavGroupId[] = isAdmin
+      ? ['claim', 'workspace', 'security', 'account']
+      : ['account'];
     return order
       .map((group) => ({
         group,
@@ -1415,27 +1516,27 @@ export const SettingsPage: React.FC = () => {
     <div className="space-y-4">
       {availableCategories.length > 4 && (
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-dark:text-zinc-300 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={navQuery}
             onChange={(e) => setNavQuery(e.target.value)}
             placeholder="Filter settings & submenus..."
             aria-label="Filter settings sections"
-            className="w-full pl-8 pr-3 h-10 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+            className="w-full pl-8 pr-3 h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-light:text-black placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
           />
         </div>
       )}
 
       <nav aria-label="Settings vertical navigation" className="space-y-5">
         {groupedNav.length === 0 ? (
-          <div className="px-3 py-4 text-xs text-slate-500">
+          <div className="px-3 py-4 text-xs text-slate-500 dark:text-slate-400">
             No settings match &ldquo;{navQuery}&rdquo;.
           </div>
         ) : (
           groupedNav.map((section) => (
             <div key={section.group} className="space-y-1">
-              <div className="px-2.5 pb-1 text-xs font-medium text-slate-400">
+              <div className="px-2.5 pb-1 text-xs font-medium text-slate-400 dark:text-slate-500 hc-dark:text-zinc-300 hc-light:text-black">
                 {section.label}
               </div>
               <div className="space-y-1">
@@ -1453,20 +1554,22 @@ export const SettingsPage: React.FC = () => {
                         onClick={() => handleSelectMainCategory(cat)}
                         className={`w-full flex items-center justify-between gap-2 px-3 min-h-[42px] rounded-xl text-left text-[13px] transition cursor-pointer ${
                           isActiveCat
-                            ? 'bg-white text-slate-900 font-semibold border border-slate-200/90 shadow-2xs'
-                            : 'text-slate-600 font-medium border border-transparent hover:bg-slate-100/80 hover:text-slate-900'
+                            ? 'bg-white dark:bg-slate-900 hc-dark:bg-zinc-900 hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white hc-dark:text-white font-semibold border border-slate-200/90 dark:border-slate-700 hc-dark:border-white shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black font-medium border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hc-dark:hover:bg-zinc-900 hc-light:hover:bg-slate-100 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`w-4 h-4 shrink-0 ${
-                              isActiveCat ? cat.iconAccentClass : 'text-slate-400'
+                              isActiveCat
+                                ? `${cat.iconAccentClass} hc-light:text-white`
+                                : 'text-slate-400 dark:text-slate-500 hc-dark:text-zinc-300 hc-light:text-black'
                             }`}
                           />
                           <span className="truncate">{cat.title}</span>
                         </span>
                         {hasSubmenus && (
-                          <span className="text-slate-400 shrink-0">
+                          <span className="text-slate-400 dark:text-slate-500 hc-light:text-current shrink-0">
                             {isExpanded ? (
                               <ChevronDown className="w-3.5 h-3.5" />
                             ) : (
@@ -1478,7 +1581,7 @@ export const SettingsPage: React.FC = () => {
 
                       {/* Vertical Nested Submenu Items */}
                       {hasSubmenus && isExpanded && (
-                        <div className="ml-5 pl-3 border-l border-slate-200 space-y-0.5 py-0.5">
+                        <div className="ml-5 pl-3 border-l border-slate-200 dark:border-slate-800 hc-dark:border-white/50 hc-light:border-black space-y-0.5 py-0.5">
                           {cat.submenus.map((sub) => {
                             const isSubActive =
                               isActiveCat && activeSubmenuMeta.id === sub.id;
@@ -1489,13 +1592,13 @@ export const SettingsPage: React.FC = () => {
                                 onClick={() => handleSelectSubmenu(cat.id, sub.id)}
                                 className={`w-full flex items-center justify-between gap-2 px-2.5 min-h-[36px] rounded-lg text-left text-xs transition cursor-pointer ${
                                   isSubActive
-                                    ? 'bg-indigo-50/90 text-indigo-700 font-semibold'
-                                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 font-medium'
+                                    ? 'bg-indigo-50/90 dark:bg-indigo-950/70 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-700 dark:text-indigo-300 font-semibold'
+                                    : 'text-slate-600 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white font-medium'
                                 }`}
                               >
                                 <span className="truncate">{sub.title}</span>
                                 {isSubActive && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400 hc-dark:bg-black hc-light:bg-white shrink-0" />
                                 )}
                               </button>
                             );
@@ -1520,30 +1623,30 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="w-full max-w-6xl mx-auto pb-10 space-y-5">
       {/* Clean SaaS Top Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200/90">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200/90 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shrink-0 mt-0.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black hc-light:bg-black text-white shrink-0 mt-0.5">
             {isAdmin ? <SettingsIcon className="w-5 h-5" /> : <Shield className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black flex-wrap">
               <span>Settings</span>
               <span aria-hidden="true">/</span>
-              <span className="text-slate-700">{activeCategoryMeta.title}</span>
+              <span className="text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black">{activeCategoryMeta.title}</span>
               {activeCategoryMeta.submenus.length > 1 && (
                 <>
                   <span aria-hidden="true">/</span>
-                  <span className="text-indigo-700 font-semibold">{activeSubmenuMeta.title}</span>
+                  <span className="text-indigo-700 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-blue-800 font-semibold">{activeSubmenuMeta.title}</span>
                 </>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-light:text-black tracking-tight mt-0.5">
               {isAdmin ? 'Workspace Settings' : 'Account & Privacy Settings'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
               {isAdmin
-                ? 'Manage claim defaults, formatting, calendar rules, automated email triggers, and backups.'
-                : 'Manage personal access protection, password security, and private record exports.'}
+                ? 'Manage claim defaults, formatting, calendar rules, screen appearance, and backups.'
+                : 'Manage display theme, accessibility contrast, personal access protection, and exports.'}
             </p>
           </div>
         </div>
@@ -1553,13 +1656,13 @@ export const SettingsPage: React.FC = () => {
           <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
             {hasUnsavedSettings && (
               <>
-                <span className="text-xs font-medium text-amber-700 hidden sm:inline">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-400 hidden sm:inline">
                   Unsaved changes
                 </span>
                 <button
                   type="button"
                   onClick={handleDiscardSettings}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Discard</span>
@@ -1569,7 +1672,7 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => handleSave()}
-              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 hc-dark:bg-white hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Save className="w-3.5 h-3.5" />
               <span>Save Changes</span>
@@ -1581,13 +1684,13 @@ export const SettingsPage: React.FC = () => {
           <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
             {hasUnsavedAnimations && (
               <>
-                <span className="text-xs font-medium text-amber-700 hidden sm:inline">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-400 hidden sm:inline">
                   Live preview active
                 </span>
                 <button
                   type="button"
                   onClick={handleDiscardAnimations}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Discard</span>
@@ -1598,7 +1701,7 @@ export const SettingsPage: React.FC = () => {
               type="button"
               disabled={isSavingAnimations}
               onClick={handleSaveAnimations}
-              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 hc-dark:bg-white hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSavingAnimations ? 'Publishing...' : 'Save & Publish'}</span>
@@ -1608,28 +1711,28 @@ export const SettingsPage: React.FC = () => {
       </header>
 
       {saveSuccess && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-xs font-medium text-emerald-800 animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center gap-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200 animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>Settings saved and synchronized across your workspace.</span>
         </div>
       )}
 
       {/* Mobile & Tablet Vertical Accordion Navigation (Zero Horizontal Tabs) */}
-      <div className="lg:hidden rounded-2xl border border-slate-200/90 bg-slate-50/70 overflow-hidden">
+      <div className="lg:hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 hc-dark:bg-black hc-light:bg-white overflow-hidden">
         <button
           type="button"
           onClick={() => setIsMobileMenuOpen((prev) => !prev)}
           aria-expanded={isMobileMenuOpen}
-          className="w-full px-4 min-h-[48px] flex items-center justify-between gap-3 bg-white text-left cursor-pointer"
+          className="w-full px-4 min-h-[48px] flex items-center justify-between gap-3 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-left cursor-pointer"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             <ActiveIcon className={`w-4 h-4 shrink-0 ${activeCategoryMeta.iconAccentClass}`} />
-            <span className="text-xs font-semibold text-slate-900 truncate">
+            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black truncate">
               {activeCategoryMeta.title}
               {activeCategoryMeta.submenus.length > 1 ? ` · ${activeSubmenuMeta.title}` : ''}
             </span>
           </span>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 shrink-0">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black shrink-0">
             <span>{isMobileMenuOpen ? 'Hide menu' : 'Browse menu'}</span>
             <ChevronDown
               className={`w-4 h-4 transition-transform ${isMobileMenuOpen ? 'rotate-180' : ''}`}
@@ -1638,7 +1741,7 @@ export const SettingsPage: React.FC = () => {
         </button>
 
         {isMobileMenuOpen && (
-          <div className="p-3 border-t border-slate-200/80 animate-fade-in">
+          <div className="p-3 border-t border-slate-200/80 dark:border-slate-800 animate-fade-in">
             {renderVerticalNavTree()}
           </div>
         )}
@@ -1651,9 +1754,9 @@ export const SettingsPage: React.FC = () => {
           {renderVerticalNavTree()}
 
           {activeCategoryMeta.metaText && (
-            <div className="px-3 pt-4 border-t border-slate-200/80 space-y-1">
-              <div className="text-xs font-medium text-slate-400">Current preset</div>
-              <div className="text-xs font-medium text-slate-700 tabular-nums leading-snug">
+            <div className="px-3 pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
+              <div className="text-xs font-medium text-slate-400 dark:text-slate-500 hc-dark:text-zinc-300 hc-light:text-black">Current preset</div>
+              <div className="text-xs font-medium text-slate-700 dark:text-slate-300 hc-dark:text-white hc-light:text-black tabular-nums leading-snug">
                 {activeCategoryMeta.metaText}
               </div>
             </div>
@@ -1662,20 +1765,20 @@ export const SettingsPage: React.FC = () => {
 
         {/* Right-Hand Modern Submenu Configuration Canvas */}
         <main className="min-w-0">
-          <div className="rounded-2xl bg-white border border-slate-200/90 shadow-2xs overflow-hidden">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-slate-200/90 dark:border-slate-800 hc-dark:border-white hc-light:border-black shadow-2xs overflow-hidden">
             {/* Active Submenu Header */}
-            <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/60 hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 border border-slate-200/80 shrink-0 mt-0.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-900 hc-light:bg-slate-100 border border-slate-200/80 dark:border-slate-700 shrink-0 mt-0.5">
                   <ActiveIcon className={`w-4 h-4 ${activeCategoryMeta.iconAccentClass}`} />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white hc-light:text-black tracking-tight">
                     {activeCategoryMeta.submenus.length > 1
                       ? activeSubmenuMeta.title
                       : activeCategoryMeta.title}
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5 leading-relaxed">
                     {activeCategoryMeta.submenus.length > 1
                       ? activeSubmenuMeta.description
                       : activeCategoryMeta.description}
@@ -1684,22 +1787,585 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {activeCategoryMeta.submenus.length > 1 && (
-                <div className="text-xs font-medium text-slate-500 tabular-nums shrink-0">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black tabular-nums shrink-0">
                   Section {activeSubIndex + 1} of {activeCategoryMeta.submenus.length}
                 </div>
               )}
             </div>
 
+            {/* ================= APPEARANCE & THEME SUBMENUS (ALL USERS) ================= */}
+            {activeSubmenuMeta.id === 'appearance_mode' && (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
+                        Interface Theme Mode
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                        Select automatic OS matching, daylight, dark mode, or high-contrast accessibility mode.
+                      </p>
+                    </div>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300 hc-dark:text-amber-300 hc-light:text-black tabular-nums shrink-0">
+                      Active:{' '}
+                      {resolvedTheme === 'hc-dark'
+                        ? 'High Contrast Obsidian'
+                        : resolvedTheme === 'hc-light'
+                        ? 'High Contrast Chalk'
+                        : resolvedTheme === 'hc-amber'
+                        ? 'High Contrast Amber'
+                        : resolvedTheme === 'dark'
+                        ? 'Dark'
+                        : 'Light'}
+                    </span>
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-label="Color theme mode"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  >
+                    {(
+                      [
+                        {
+                          id: 'system' as ThemeMode,
+                          label: 'System Defined',
+                          subtitle: `Syncs with device (${systemPrefersDark ? 'Dark' : 'Light'} active)`,
+                          desc: 'Automatically switches between Light and Dark to follow OS settings.',
+                          icon: Monitor,
+                          preview: (
+                            <div className="h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 grid grid-cols-2">
+                              <div className="bg-slate-50 p-2 flex flex-col justify-between">
+                                <div className="h-1.5 w-8 rounded bg-slate-300" />
+                                <div className="space-y-1">
+                                  <div className="h-2 w-full rounded bg-white border border-slate-200" />
+                                  <div className="h-1.5 w-6 rounded bg-indigo-600" />
+                                </div>
+                              </div>
+                              <div className="bg-slate-950 p-2 flex flex-col justify-between">
+                                <div className="h-1.5 w-8 rounded bg-slate-700" />
+                                <div className="space-y-1">
+                                  <div className="h-2 w-full rounded bg-slate-900 border border-slate-700" />
+                                  <div className="h-1.5 w-6 rounded bg-indigo-400" />
+                                </div>
+                              </div>
+                            </div>
+                          ),
+                        },
+                        {
+                          id: 'light' as ThemeMode,
+                          label: 'Light Mode',
+                          subtitle: 'Crisp daylight workspace',
+                          desc: 'Neutral off-white canvas with high-clarity slate typography.',
+                          icon: Sun,
+                          preview: (
+                            <div className="h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 p-2.5 flex flex-col justify-between">
+                              <div className="flex items-center justify-between">
+                                <div className="h-1.5 w-12 rounded bg-slate-400" />
+                                <div className="h-2 w-2 rounded-full bg-indigo-600" />
+                              </div>
+                              <div className="h-7 rounded bg-white border border-slate-200 px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-slate-300" />
+                                <div className="h-3 w-8 rounded bg-slate-900" />
+                              </div>
+                            </div>
+                          ),
+                        },
+                        {
+                          id: 'dark' as ThemeMode,
+                          label: 'Dark Mode',
+                          subtitle: 'Low-glare slate surfaces',
+                          desc: 'Deep slate background engineered for dim environments.',
+                          icon: Moon,
+                          preview: (
+                            <div className="h-16 rounded-lg overflow-hidden border border-slate-700 bg-slate-950 p-2.5 flex flex-col justify-between">
+                              <div className="flex items-center justify-between">
+                                <div className="h-1.5 w-12 rounded bg-slate-600" />
+                                <div className="h-2 w-2 rounded-full bg-indigo-400" />
+                              </div>
+                              <div className="h-7 rounded bg-slate-900 border border-slate-800 px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-slate-500" />
+                                <div className="h-3 w-8 rounded bg-indigo-500" />
+                              </div>
+                            </div>
+                          ),
+                        },
+                        {
+                          id: 'high-contrast' as ThemeMode,
+                          label: 'Custom High Contrast',
+                          subtitle: 'WCAG AAA accessibility preset',
+                          desc: 'Maximum legibility with crisp borders, bold focus rings & custom palettes.',
+                          icon: Contrast,
+                          preview: (
+                            <div className="h-16 rounded-lg overflow-hidden border-2 border-white bg-black p-2.5 flex flex-col justify-between">
+                              <div className="flex items-center justify-between">
+                                <div className="h-1.5 w-14 rounded bg-white" />
+                                <div className="h-2 w-2 rounded-full bg-amber-300" />
+                              </div>
+                              <div className="h-7 rounded bg-black border-2 border-amber-300 px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-white" />
+                                <div className="h-3 w-8 rounded bg-amber-300" />
+                              </div>
+                            </div>
+                          ),
+                        },
+                      ] as const
+                    ).map((card) => {
+                      const CardIcon = card.icon;
+                      const isSelected = themePreferences.mode === card.id;
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => updateThemePreferences({ mode: card.id })}
+                          className={`text-left p-3.5 rounded-xl border transition cursor-pointer flex flex-col gap-3 ${
+                            isSelected
+                              ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 hc-dark:border-amber-300 hc-dark:bg-zinc-900 hc-light:border-black hc-light:bg-slate-100 ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white hover:border-slate-300 dark:hover:border-slate-700'
+                          }`}
+                        >
+                          {card.preview}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white hc-light:text-black">
+                                <CardIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />
+                                <span>{card.label}</span>
+                              </span>
+                              {isSelected && (
+                                <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />
+                              )}
+                            </div>
+                            <div className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-200 hc-light:text-blue-900">
+                              {card.subtitle}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
+                              {card.desc}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Contrast Specimen Strip */}
+                <div className="p-5 sm:p-6 space-y-3 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-zinc-950 hc-light:bg-slate-50">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                        Live Accessibility Readability Specimen
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
+                        Preview how forms, action buttons, and tabular figures appear under your active selection.
+                      </p>
+                    </div>
+                    {themePreferences.mode !== 'high-contrast' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSubmenu(activeCategoryMeta.id, 'appearance_accessibility')}
+                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer shrink-0"
+                      >
+                        Customize High-Contrast &rarr;
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="text-sm font-bold text-slate-900 dark:text-white hc-light:text-black">
+                        Monthly Overtime Claim Summary
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black font-mono tabular-nums">
+                        Total Approved: 18.50 hrs &middot; Payable: Rs. 14,800.00
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => updateThemePreferences({ mode: 'high-contrast' })}
+                        className="px-3 min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer whitespace-nowrap"
+                      >
+                        {themePreferences.mode === 'high-contrast'
+                          ? 'High-Contrast Active'
+                          : 'Test High-Contrast'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectSubmenu(activeCategoryMeta.id, 'appearance_accessibility')
+                        }
+                        className="px-3.5 min-h-[38px] rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      >
+                        Customize Options
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeSubmenuMeta.id === 'appearance_accessibility' && (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
+                {themePreferences.mode !== 'high-contrast' && (
+                  <div className="px-5 py-4 sm:px-6 bg-amber-50/70 dark:bg-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                      You are currently using{' '}
+                      <span className="font-semibold capitalize">{themePreferences.mode}</span> mode.
+                      Selecting a palette below or clicking Activate enables Custom High-Contrast mode immediately.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateThemePreferences({ mode: 'high-contrast' })}
+                      className="px-3.5 min-h-[38px] rounded-xl bg-slate-900 dark:bg-amber-400 dark:text-slate-950 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Activate High-Contrast
+                    </button>
+                  </div>
+                )}
+
+                {/* Custom High-Contrast Palette */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      High-Contrast Color Preset
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                      Choose the high-contrast foreground and background scheme tuned for your visual needs.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        {
+                          id: 'hc-dark' as HighContrastVariant,
+                          label: 'Obsidian Dark',
+                          ratio: '21:1 AAA',
+                          desc: 'Pure black & crisp white ink',
+                          defaultAccent: '#FFD60A',
+                          bgSwatch: '#000000',
+                          fgSwatch: '#FFFFFF',
+                        },
+                        {
+                          id: 'hc-light' as HighContrastVariant,
+                          label: 'Chalk White',
+                          ratio: '21:1 AAA',
+                          desc: 'Pure white & jet black borders',
+                          defaultAccent: '#0033CC',
+                          bgSwatch: '#FFFFFF',
+                          fgSwatch: '#000000',
+                        },
+                        {
+                          id: 'hc-amber' as HighContrastVariant,
+                          label: 'Night Amber',
+                          ratio: '18:1 AAA',
+                          desc: 'Black canvas & warm amber glare-free text',
+                          defaultAccent: '#FFE066',
+                          bgSwatch: '#000000',
+                          fgSwatch: '#FFE066',
+                        },
+                      ] as const
+                    ).map((variant) => {
+                      const active =
+                        themePreferences.mode === 'high-contrast' &&
+                        themePreferences.highContrastVariant === variant.id;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() =>
+                            updateThemePreferences({
+                              mode: 'high-contrast',
+                              highContrastVariant: variant.id,
+                              highContrastAccent: variant.defaultAccent,
+                            })
+                          }
+                          className={`text-left p-3 rounded-xl border transition cursor-pointer space-y-2 ${
+                            active
+                              ? 'border-indigo-600 bg-indigo-50/50 dark:bg-zinc-900 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div
+                              className="w-7 h-7 rounded-lg border border-slate-300 flex items-center justify-center text-[10px] font-bold"
+                              style={{
+                                backgroundColor: variant.bgSwatch,
+                                color: variant.fgSwatch,
+                              }}
+                            >
+                              Aa
+                            </div>
+                            {active && (
+                              <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white hc-light:text-black">
+                              {variant.label}
+                            </div>
+                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 hc-dark:text-amber-200 hc-light:text-black">
+                              {variant.ratio}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5 leading-snug">
+                              {variant.desc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Custom Focus & Accent Color */}
+                <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      Focus Ring &amp; Highlight Color
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                      Customize the keyboard focus outline and interactive highlight accent in high-contrast mode.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 flex flex-wrap items-center gap-2">
+                    {HIGH_CONTRAST_ACCENTS.map((swatch) => {
+                      const isActive =
+                        themePreferences.highContrastAccent.toUpperCase() === swatch.hex.toUpperCase();
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={`Select ${swatch.label} focus color`}
+                          onClick={() =>
+                            updateThemePreferences({
+                              mode: 'high-contrast',
+                              highContrastAccent: swatch.hex,
+                            })
+                          }
+                          className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                            isActive
+                              ? 'border-slate-900 dark:border-white ring-2 ring-indigo-500 ring-offset-1'
+                              : 'border-slate-300 dark:border-slate-700 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        >
+                          {isActive && (
+                            <Check
+                              className={`w-4 h-4 ${
+                                swatch.hex === '#FFFFFF' ||
+                                swatch.hex === '#FFD60A' ||
+                                swatch.hex === '#FFE066' ||
+                                swatch.hex === '#4ADE80'
+                                  ? 'text-black'
+                                  : 'text-white'
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:border-slate-300">
+                      <input
+                        type="color"
+                        aria-label="Custom high-contrast accent color"
+                        value={themePreferences.highContrastAccent}
+                        onChange={(e) =>
+                          updateThemePreferences({
+                            mode: 'high-contrast',
+                            highContrastAccent: e.target.value,
+                          })
+                        }
+                        className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span className="font-mono text-xs tabular-nums">
+                        {themePreferences.highContrastAccent.toUpperCase()}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Border Emphasis */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      Container Border Emphasis
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
+                      Define clear 2px outlines around cards, inputs, and panels.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-2">
+                    {(
+                      [
+                        { id: 'standard', label: 'Standard (1px)' },
+                        { id: 'strong', label: 'Bold Outlines (2px)' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = themePreferences.borderStrength === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateThemePreferences({
+                              mode: 'high-contrast',
+                              borderStrength: opt.id,
+                            })
+                          }
+                          className={`px-3.5 min-h-[40px] rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-light:bg-black hc-light:text-white text-indigo-700 dark:text-indigo-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Keyboard Focus Outline Thickness */}
+                <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
+                  <div className="md:col-span-5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      Keyboard Focus Indicator
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
+                      Enhance visibility of the active focus ring while tabbing through forms.
+                    </p>
+                  </div>
+                  <div className="md:col-span-7 flex items-center gap-2">
+                    {(
+                      [
+                        { id: 'standard', label: 'Standard (2px)' },
+                        { id: 'thick', label: 'Enhanced (3px)' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = themePreferences.focusRingStyle === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            updateThemePreferences({
+                              mode: 'high-contrast',
+                              focusRingStyle: opt.id,
+                            })
+                          }
+                          className={`px-3.5 min-h-[40px] rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-light:bg-black hc-light:text-white text-indigo-700 dark:text-indigo-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Solid Surfaces (Reduce Transparency) */}
+                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      Solid Surfaces (Reduce Transparency)
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                      Removes frosted glass and translucent blurs over modals and navigation drawers.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={themePreferences.reduceTransparency}
+                    aria-label="Reduce surface transparency"
+                    onClick={() =>
+                      updateThemePreferences({
+                        mode: 'high-contrast',
+                        reduceTransparency: !themePreferences.reduceTransparency,
+                      })
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
+                      themePreferences.reduceTransparency
+                        ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white hc-dark:bg-black shadow-2xs transition ${
+                        themePreferences.reduceTransparency ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Underline Interactive Links */}
+                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      Underline Interactive Navigation &amp; Links
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                      Adds persistent underlines to links and nav controls so interactive targets never rely on color alone.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={themePreferences.underlineLinks}
+                    aria-label="Underline interactive navigation and links"
+                    onClick={() =>
+                      updateThemePreferences({
+                        mode: 'high-contrast',
+                        underlineLinks: !themePreferences.underlineLinks,
+                      })
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
+                      themePreferences.underlineLinks
+                        ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white hc-dark:bg-black shadow-2xs transition ${
+                        themePreferences.underlineLinks ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Reset Footer */}
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-zinc-950 hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
+                    Theme preferences save automatically to your browser and account profile.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetThemePreferences}
+                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset to System Default</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* ================= STANDARD USER SUBMENUS ================= */}
             {!isAdmin && activeSubmenuMeta.id === 'protection_policy' && (
               <div className="p-5 sm:p-6 space-y-5 animate-fade-in">
-                <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/50 border border-emerald-200/80 flex items-start gap-3.5">
-                  <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/30 hc-dark:bg-black hc-light:bg-white border border-emerald-200/80 dark:border-emerald-800/60 flex items-start gap-3.5">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div className="space-y-1.5">
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Strict Personal Access Isolation
                     </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       In compliance with corporate data protection standards, all timesheet
                       submissions and overtime calculations are strictly private to your account.
                       Regular staff members cannot access, view, or search other employees&apos;
@@ -1709,16 +2375,16 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-                    <div className="text-xs font-semibold text-slate-800">Private Claim Scope</div>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                  <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 space-y-1">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black">Private Claim Scope</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Queries and exports are scoped directly to your verified account ID and PF
                       number.
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-                    <div className="text-xs font-semibold text-slate-800">Audit Logged Access</div>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                  <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 space-y-1">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black">Audit Logged Access</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Personal exports and credential updates are securely logged for account
                       protection.
                     </p>
@@ -1728,37 +2394,37 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {!isAdmin && activeSubmenuMeta.id === 'protection_profile' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Staff Name</div>
-                    <div className="text-xs text-slate-500">Registered account display name</div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Staff Name</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Registered account display name</div>
                   </div>
-                  <div className="md:col-span-7 text-sm font-semibold text-slate-900">
+                  <div className="md:col-span-7 text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                     {getCallingName(userProfile, 'Staff Member')}
                   </div>
                 </div>
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       PF Number (Username)
                     </div>
-                    <div className="text-xs text-slate-500">Unique staff login identifier</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Unique staff login identifier</div>
                   </div>
-                  <div className="md:col-span-7 text-sm font-semibold text-indigo-700 font-mono tabular-nums">
+                  <div className="md:col-span-7 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-blue-900 font-mono tabular-nums">
                     {userProfile?.employeeNumber || userProfile?.pfNumber || 'PF Number'}
                   </div>
                 </div>
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Designation &amp; Department
                     </div>
-                    <div className="text-xs text-slate-500">Assigned operational unit</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Assigned operational unit</div>
                   </div>
-                  <div className="md:col-span-7 text-sm font-medium text-slate-700">
+                  <div className="md:col-span-7 text-sm font-medium text-slate-700 dark:text-slate-200 hc-light:text-black">
                     {userProfile?.designation || 'Staff Member'} &middot;{' '}
                     {userProfile?.department || 'Operations'}
                   </div>
@@ -1766,10 +2432,10 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Branch / Office</div>
-                    <div className="text-xs text-slate-500">Primary reporting branch</div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Branch / Office</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Primary reporting branch</div>
                   </div>
-                  <div className="md:col-span-7 text-sm font-medium text-slate-700">
+                  <div className="md:col-span-7 text-sm font-medium text-slate-700 dark:text-slate-200 hc-light:text-black">
                     {userProfile?.branch || 'Head Office'}
                   </div>
                 </div>
@@ -1778,12 +2444,12 @@ export const SettingsPage: React.FC = () => {
 
             {!isAdmin && activeSubmenuMeta.id === 'security_password' && (
               <div className="p-5 sm:p-6 animate-fade-in">
-                <div className="p-5 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-lg">
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Personal Password Management
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Update your personal sign-in password at any time to keep your overtime claim
                       submissions protected.
                     </p>
@@ -1791,7 +2457,7 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsPasswordModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     <span>Change Password</span>
@@ -1802,12 +2468,12 @@ export const SettingsPage: React.FC = () => {
 
             {!isAdmin && activeSubmenuMeta.id === 'export_archive' && (
               <div className="p-5 sm:p-6 space-y-4 animate-fade-in">
-                <div className="p-5 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-lg">
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Export My Personal Claims Archive
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Downloads a JSON archive containing exclusively your personal profile and
                       overtime claims created by {getCallingName(userProfile, 'you')}. No other
                       staff records are included.
@@ -1816,7 +2482,7 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportMyPersonalData}
-                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export My Data</span>
@@ -1824,8 +2490,8 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {personalBackupStatus && (
-                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{personalBackupStatus}</span>
                   </div>
                 )}
@@ -1834,16 +2500,16 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= ADMIN SUBMENU 1: FORM DEFAULTS ================= */}
             {isAdmin && activeSubmenuMeta.id === 'defaults_staff' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
                   <div className="md:col-span-5">
                     <label
                       htmlFor="defaultEmployeeId"
-                      className="block text-xs font-semibold text-slate-800"
+                      className="block text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black"
                     >
                       Default Claimant Employee
                     </label>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Pre-selected staff member when opening a new claim draft.
                     </p>
                   </div>
@@ -1854,7 +2520,7 @@ export const SettingsPage: React.FC = () => {
                       onChange={(e) =>
                         setSettings({ ...settings, defaultEmployeeId: e.target.value || undefined })
                       }
-                      className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     >
                       <option value="">-- None (Choose per claim) --</option>
                       {employees.map((emp) => (
@@ -1868,17 +2534,17 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                       <span>Organization Unit &amp; Branch</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Default department and branch header printed on generated overtime forms.
                     </p>
                   </div>
                   <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Department
                       </label>
                       <input
@@ -1887,11 +2553,11 @@ export const SettingsPage: React.FC = () => {
                         onChange={(e) =>
                           setSettings({ ...settings, defaultDepartment: e.target.value })
                         }
-                        className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Branch / Office
                       </label>
                       <input
@@ -1900,19 +2566,19 @@ export const SettingsPage: React.FC = () => {
                         onChange={(e) =>
                           setSettings({ ...settings, defaultBranch: e.target.value })
                         }
-                        className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Defaults</span>
@@ -1922,16 +2588,16 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isAdmin && activeSubmenuMeta.id === 'defaults_template' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 {/* Interactive Font Specimen Cards */}
                 <div className="px-5 py-5 sm:px-6 space-y-3">
                   <div className="flex items-center gap-2">
-                    <Type className="w-4 h-4 text-indigo-600" />
+                    <Type className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     <div>
-                      <h3 className="text-xs font-semibold text-slate-900">
+                      <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         Default PDF Font Family
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         Choose how claim headers, duty reasons, and tables render inside PDFs.
                       </p>
                     </div>
@@ -1947,26 +2613,26 @@ export const SettingsPage: React.FC = () => {
                           onClick={() => setSettings({ ...settings, defaultFont: font.id })}
                           className={`text-left p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-3 ${
                             selected
-                              ? 'bg-indigo-50/60 border-indigo-600 ring-1 ring-indigo-600'
-                              : 'bg-slate-50/50 border-slate-200 hover:bg-white hover:border-slate-300'
+                              ? 'bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 border-indigo-600 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'bg-slate-50/50 dark:bg-slate-800/50 hc-dark:bg-black hc-light:bg-white border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span
-                              className={`text-lg font-bold text-slate-900 tabular-nums ${font.sampleClass}`}
+                              className={`text-lg font-bold text-slate-900 dark:text-white hc-light:text-black tabular-nums ${font.sampleClass}`}
                             >
                               Aa 02:30
                             </span>
                             {selected && (
-                              <Check className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                              <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0 mt-0.5" />
                             )}
                           </div>
                           <div>
-                            <div className="text-xs font-semibold text-slate-900">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {font.label}{' '}
-                              <span className="font-normal text-slate-500">&middot; {font.badge}</span>
+                              <span className="font-normal text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">&middot; {font.badge}</span>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-1 leading-snug">
                               {font.desc}
                             </p>
                           </div>
@@ -1979,15 +2645,15 @@ export const SettingsPage: React.FC = () => {
                 {/* Interactive Cloud Template Cards */}
                 <div className="px-5 py-5 sm:px-6 space-y-3">
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900">
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Default Form Template (Cloud)
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Select the organization template loaded by default on new overtime claims.
                     </p>
                   </div>
 
-                  <div className="divide-y divide-slate-100 border border-slate-200/90 rounded-xl overflow-hidden">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-xl overflow-hidden">
                     {templates.map((t) => {
                       const isSelected = settings.activeTemplateId === t.id;
                       return (
@@ -1999,29 +2665,29 @@ export const SettingsPage: React.FC = () => {
                             if (t.id) setDefaultTemplateInFirestore(t.id).catch(console.error);
                           }}
                           className={`w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                            isSelected ? 'bg-indigo-50/50' : 'bg-white hover:bg-slate-50/80'
+                            isSelected ? 'bg-indigo-50/50 dark:bg-indigo-950/40 hc-dark:bg-zinc-900' : 'bg-white dark:bg-slate-900 hc-dark:bg-black hover:bg-slate-50/80 dark:hover:bg-slate-800'
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-semibold text-slate-900">
+                              <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                                 {t.name}
                               </span>
                               {t.isDefault && (
-                                <span className="text-xs font-medium text-indigo-700">
+                                <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-blue-900">
                                   &middot; Organization Default
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                               Page calibration layout &middot; {t.fields?.length ?? 0} mapped fields
                             </div>
                           </div>
                           <span
                             className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
                               isSelected
-                                ? 'bg-indigo-600 border-indigo-600 text-white'
-                                : 'border-slate-300 bg-white'
+                                ? 'bg-indigo-600 border-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
                             }`}
                           >
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -2032,13 +2698,13 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Defaults</span>
@@ -2048,14 +2714,14 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isAdmin && activeSubmenuMeta.id === 'defaults_reasons' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <Tag className="w-3.5 h-3.5 text-indigo-600" />
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+                      <Tag className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                       <span>Weekdays (Mon - Fri)</span>
                     </label>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Pre-filled on standard working days when adding entries.
                     </p>
                   </div>
@@ -2067,17 +2733,17 @@ export const SettingsPage: React.FC = () => {
                         setSettings({ ...settings, defaultWeekdayReason: e.target.value })
                       }
                       placeholder="e.g. Regular Overtime"
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <label className="block text-xs font-semibold text-slate-800">
+                    <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Saturdays Reason
                     </label>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Applied automatically across all Saturday duty entries.
                     </p>
                   </div>
@@ -2089,17 +2755,17 @@ export const SettingsPage: React.FC = () => {
                         setSettings({ ...settings, defaultSaturdayReason: e.target.value })
                       }
                       placeholder="e.g. Saturday Duty"
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center">
                   <div className="md:col-span-5">
-                    <label className="block text-xs font-semibold text-slate-800">
+                    <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Holidays &amp; Sundays Reason
                     </label>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Leave blank to automatically insert the official Calendar holiday name.
                     </p>
                   </div>
@@ -2111,18 +2777,18 @@ export const SettingsPage: React.FC = () => {
                         setSettings({ ...settings, defaultHolidayReason: e.target.value })
                       }
                       placeholder="Leave blank to use official Holiday name"
-                      className="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     />
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Defaults</span>
@@ -2133,14 +2799,14 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= ADMIN SUBMENU 2: FORMATTING & OUTPUT ================= */}
             {isAdmin && activeSubmenuMeta.id === 'formatting_time' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 {/* Interactive Time Format Cards */}
                 <div className="px-5 py-5 sm:px-6 space-y-3">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-sky-600" />
+                    <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                     <div>
-                      <h3 className="text-xs font-semibold text-slate-900">Time Input Format</h3>
-                      <p className="text-xs text-slate-500">
+                      <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">Time Input Format</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         Select how In/Out timestamps appear on claim forms and generated PDFs.
                       </p>
                     </div>
@@ -2171,20 +2837,20 @@ export const SettingsPage: React.FC = () => {
                           onClick={() => setSettings({ ...settings, timeFormat: opt.id })}
                           className={`text-left p-4 rounded-xl border transition cursor-pointer space-y-2 ${
                             selected
-                              ? 'bg-indigo-50/60 border-indigo-600 ring-1 ring-indigo-600'
-                              : 'bg-slate-50/50 border-slate-200 hover:bg-white hover:border-slate-300'
+                              ? 'bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 border-indigo-600 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'bg-slate-50/50 dark:bg-slate-800/50 hc-dark:bg-black hc-light:bg-white border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {opt.title}
                             </span>
-                            {selected && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
+                            {selected && <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />}
                           </div>
-                          <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                             {opt.sample}
                           </div>
-                          <p className="text-[11px] text-slate-500 leading-snug">{opt.desc}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-snug">{opt.desc}</p>
                         </button>
                       );
                     })}
@@ -2194,10 +2860,10 @@ export const SettingsPage: React.FC = () => {
                 {/* Interactive Overtime Duration Display Cards */}
                 <div className="px-5 py-5 sm:px-6 space-y-3">
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900">
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Overtime Duration Display
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Choose how calculated overtime hours are summarized across totals and PDFs.
                     </p>
                   </div>
@@ -2227,33 +2893,33 @@ export const SettingsPage: React.FC = () => {
                           onClick={() => setSettings({ ...settings, otDisplayFormat: opt.id })}
                           className={`text-left p-4 rounded-xl border transition cursor-pointer space-y-2 ${
                             selected
-                              ? 'bg-indigo-50/60 border-indigo-600 ring-1 ring-indigo-600'
-                              : 'bg-slate-50/50 border-slate-200 hover:bg-white hover:border-slate-300'
+                              ? 'bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 border-indigo-600 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'bg-slate-50/50 dark:bg-slate-800/50 hc-dark:bg-black hc-light:bg-white border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {opt.title}
                             </span>
-                            {selected && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
+                            {selected && <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />}
                           </div>
-                          <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                             {opt.sample}
                           </div>
-                          <p className="text-[11px] text-slate-500 leading-snug">{opt.desc}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-snug">{opt.desc}</p>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All formatting saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Formatting</span>
@@ -2263,16 +2929,16 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isAdmin && activeSubmenuMeta.id === 'formatting_filename' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-5 sm:px-6 space-y-4">
                   <div className="space-y-1">
                     <label
                       htmlFor="pdfFilenamePattern"
-                      className="block text-xs font-semibold text-slate-900"
+                      className="block text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black"
                     >
                       PDF Generated Filename Pattern
                     </label>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Customize automatic file naming when downloading or exporting overtime claim
                       PDFs.
                     </p>
@@ -2285,17 +2951,17 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setSettings({ ...settings, pdfFilenamePattern: e.target.value })
                     }
-                    className="w-full h-11 rounded-xl border border-slate-200 px-3.5 text-xs text-slate-900 font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                    className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 text-xs text-slate-900 dark:text-white font-mono focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                   />
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-slate-500">Insert token:</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Insert token:</span>
                     {['[EmployeeName]', '[Month]', '[Year]'].map((token) => (
                       <button
                         key={token}
                         type="button"
                         onClick={() => appendFilenameToken(token)}
-                        className="inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 text-xs font-mono text-slate-700 hover:text-indigo-700 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:border-indigo-200 text-xs font-mono text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 transition cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>{token}</span>
@@ -2303,12 +2969,12 @@ export const SettingsPage: React.FC = () => {
                     ))}
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-slate-400">
+                      <div className="text-[11px] font-medium text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
                         Live sample output
                       </div>
-                      <div className="font-mono text-xs font-semibold text-slate-900 truncate mt-0.5">
+                      <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black truncate mt-0.5">
                         {sampleFilenamePreview}
                       </div>
                     </div>
@@ -2316,13 +2982,13 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All formatting saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Formatting</span>
@@ -2333,18 +2999,18 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= ADMIN SUBMENU 3: PRINTER CALIBRATION ================= */}
             {isAdmin && activeSubmenuMeta.id === 'printer_calibration' && (
-              <form onSubmit={handleSave} className="divide-y divide-slate-100 animate-fade-in">
+              <form onSubmit={handleSave} className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="p-5 sm:p-6 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                   {/* Steppers */}
                   <div className="xl:col-span-7 space-y-5">
                     <div className="space-y-2">
                       <label
                         htmlFor="globalPrinterOffsetX"
-                        className="block text-xs font-semibold text-slate-900"
+                        className="block text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black"
                       >
                         Horizontal Offset (X mm)
                       </label>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         Shift printed output right (+) or left (-) across the A4 width.
                       </p>
                       <div className="flex items-center gap-2">
@@ -2359,7 +3025,7 @@ export const SettingsPage: React.FC = () => {
                             })
                           }
                           aria-label="Decrease horizontal offset by 0.5 mm"
-                          className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition cursor-pointer shrink-0"
+                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition cursor-pointer shrink-0"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -2374,7 +3040,7 @@ export const SettingsPage: React.FC = () => {
                               globalPrinterOffsetX: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="flex-1 h-10 rounded-xl border border-slate-200 px-3 font-mono tabular-nums text-center text-xs font-semibold text-slate-900 bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                          className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 px-3 font-mono tabular-nums text-center text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                         />
                         <button
                           type="button"
@@ -2387,7 +3053,7 @@ export const SettingsPage: React.FC = () => {
                             })
                           }
                           aria-label="Increase horizontal offset by 0.5 mm"
-                          className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition cursor-pointer shrink-0"
+                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition cursor-pointer shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -2397,11 +3063,11 @@ export const SettingsPage: React.FC = () => {
                     <div className="space-y-2">
                       <label
                         htmlFor="globalPrinterOffsetY"
-                        className="block text-xs font-semibold text-slate-900"
+                        className="block text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black"
                       >
                         Vertical Offset (Y mm)
                       </label>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         Shift printed output down (+) or up (-) along the A4 height.
                       </p>
                       <div className="flex items-center gap-2">
@@ -2416,7 +3082,7 @@ export const SettingsPage: React.FC = () => {
                             })
                           }
                           aria-label="Decrease vertical offset by 0.5 mm"
-                          className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition cursor-pointer shrink-0"
+                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition cursor-pointer shrink-0"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -2431,7 +3097,7 @@ export const SettingsPage: React.FC = () => {
                               globalPrinterOffsetY: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="flex-1 h-10 rounded-xl border border-slate-200 px-3 font-mono tabular-nums text-center text-xs font-semibold text-slate-900 bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                          className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 px-3 font-mono tabular-nums text-center text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                         />
                         <button
                           type="button"
@@ -2444,7 +3110,7 @@ export const SettingsPage: React.FC = () => {
                             })
                           }
                           aria-label="Increase vertical offset by 0.5 mm"
-                          className="h-10 w-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition cursor-pointer shrink-0"
+                          className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition cursor-pointer shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -2462,7 +3128,7 @@ export const SettingsPage: React.FC = () => {
                             globalPrinterOffsetY: 0,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 transition cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reset both offsets to 0.0 mm</span>
@@ -2470,14 +3136,14 @@ export const SettingsPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Live A4 Sheet Alignment Preview */}
-                  <div className="xl:col-span-5 p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col items-center gap-3">
+                  {/* Live A4 Sheet Alignment Preview (keep A4 paper preview crisp white) */}
+                  <div className="xl:col-span-5 p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex flex-col items-center gap-3">
                     <div className="w-full flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                        <Crosshair className="w-3.5 h-3.5 text-violet-600" />
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black flex items-center gap-1.5">
+                        <Crosshair className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                         <span>Live A4 Sheet Preview</span>
                       </span>
-                      <span className="font-mono tabular-nums text-slate-500">
+                      <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         X {settings.globalPrinterOffsetX} · Y {settings.globalPrinterOffsetY}
                       </span>
                     </div>
@@ -2507,19 +3173,19 @@ export const SettingsPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-500 text-center">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black text-center">
                       210 &times; 297 mm A4 reference overlay
                     </p>
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All offsets saved.'}
                   </span>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Printer Offsets</span>
@@ -2534,8 +3200,8 @@ export const SettingsPage: React.FC = () => {
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                     categoryStatusMsg.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -2548,12 +3214,12 @@ export const SettingsPage: React.FC = () => {
               <div className="p-5 sm:p-6 space-y-5 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CalendarDays className="w-4 h-4 text-amber-600" />
-                    <span className="text-xs font-semibold text-slate-900">
+                    <CalendarDays className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Select Calendar Week Start Day
                     </span>
                   </div>
-                  <span className="text-xs font-medium text-indigo-700">
+                  <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-blue-900">
                     Active: {getFirstDayOfWeekLabel(firstDayOfWeek)}
                   </span>
                 </div>
@@ -2573,12 +3239,12 @@ export const SettingsPage: React.FC = () => {
                         onClick={() => handleChangeFirstDayOfWeek(dayIndex)}
                         className={`px-3.5 min-h-[44px] rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center justify-between gap-2 disabled:opacity-60 ${
                           isSelected
-                            ? 'bg-slate-900 border-slate-900 text-white'
+                            ? 'bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black border-slate-900 dark:border-indigo-500 text-white'
                             : isSunday
-                            ? 'bg-rose-50/70 border-rose-200 text-rose-700 hover:bg-rose-100/70'
+                            ? 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-950/70'
                             : isSaturday
-                            ? 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                            ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span>{dayName}</span>
@@ -2588,8 +3254,8 @@ export const SettingsPage: React.FC = () => {
                   })}
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
-                  <span className="block text-xs font-medium text-slate-600">
+                <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+                  <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black">
                     Weekly Column Order Preview
                   </span>
                   <div className="grid grid-cols-7 gap-1.5 text-center">
@@ -2598,10 +3264,10 @@ export const SettingsPage: React.FC = () => {
                         key={col.short}
                         className={`py-2 rounded-lg text-xs font-semibold border ${
                           col.isSunday
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                             : col.isSaturday
-                            ? 'bg-slate-100 text-slate-700 border-slate-200'
-                            : 'bg-white text-slate-600 border-slate-200'
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         {col.short}
@@ -2614,7 +3280,7 @@ export const SettingsPage: React.FC = () => {
 
             {isSuperAdmin && activeSubmenuMeta.id === 'calendar_categories' && (
               <div className="p-5 sm:p-6 space-y-5 animate-fade-in">
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                   {holidayCategories.map((cat) => {
                     const theme = getHolidayColorTheme(cat.color);
                     const draftName = categoryNameEdits[cat.id] ?? cat.name;
@@ -2622,7 +3288,7 @@ export const SettingsPage: React.FC = () => {
                       draftName.trim() !== '' && draftName.trim() !== cat.name;
 
                     return (
-                      <div key={cat.id} className="p-4 bg-white space-y-3">
+                      <div key={cat.id} className="p-4 bg-white dark:bg-slate-900 hc-dark:bg-black space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 flex-1 min-w-0">
                             <span
@@ -2639,7 +3305,7 @@ export const SettingsPage: React.FC = () => {
                                 }))
                               }
                               aria-label={`Category name for ${cat.name}`}
-                              className="flex-1 min-w-0 h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                              className="flex-1 min-w-0 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-hidden"
                             />
                             {hasNameChanged && (
                               <button
@@ -2654,7 +3320,7 @@ export const SettingsPage: React.FC = () => {
                           </div>
 
                           <div className="flex items-center justify-between sm:justify-end gap-2.5">
-                            <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+                            <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                               <span>Preview:</span>
                               <span
                                 className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-white text-xs font-bold tabular-nums ${theme.swatchClass}`}
@@ -2666,7 +3332,7 @@ export const SettingsPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setCategoryToDelete(cat)}
-                                className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                                 title={`Delete ${cat.name}`}
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -2676,7 +3342,7 @@ export const SettingsPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs text-slate-500 mr-1">Color:</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Color:</span>
                           {HOLIDAY_COLOR_PALETTE.map((option) => {
                             const isSelected = cat.color === option.key;
                             return (
@@ -2689,7 +3355,7 @@ export const SettingsPage: React.FC = () => {
                                 aria-label={`Set ${cat.name} color to ${option.label}`}
                                 className={`w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition cursor-pointer ${option.swatchClass} ${
                                   isSelected
-                                    ? 'ring-2 ring-offset-2 ring-slate-900 scale-110'
+                                    ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110'
                                     : 'opacity-80 hover:opacity-100'
                                 }`}
                               >
@@ -2708,16 +3374,16 @@ export const SettingsPage: React.FC = () => {
                 {/* Add Custom Category */}
                 <form
                   onSubmit={handleAddHolidayCategory}
-                  className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3"
+                  className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 space-y-3"
                 >
-                  <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                    <Palette className="w-4 h-4 text-indigo-600" />
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black flex items-center gap-1.5">
+                    <Palette className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                     <span>Add Custom Holiday Category</span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     <div className="md:col-span-5">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Category Name
                       </label>
                       <input
@@ -2725,12 +3391,12 @@ export const SettingsPage: React.FC = () => {
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
                         placeholder="e.g. Company Holiday, Regional"
-                        className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-hidden"
                       />
                     </div>
 
                     <div className="md:col-span-5">
-                      <span className="block text-xs font-medium text-slate-600 mb-1.5">
+                      <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1.5">
                         Category Color
                       </span>
                       <div className="flex flex-wrap items-center gap-2 min-h-[32px]">
@@ -2744,7 +3410,7 @@ export const SettingsPage: React.FC = () => {
                               title={option.label}
                               className={`w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition cursor-pointer ${option.swatchClass} ${
                                 isSelected
-                                  ? 'ring-2 ring-offset-1 ring-slate-900 scale-110'
+                                  ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white scale-110'
                                   : 'opacity-75 hover:opacity-100'
                               }`}
                             >
@@ -2761,7 +3427,7 @@ export const SettingsPage: React.FC = () => {
                       <button
                         type="submit"
                         disabled={isSavingCategory}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add</span>
@@ -2776,21 +3442,21 @@ export const SettingsPage: React.FC = () => {
               <div className="p-5 sm:p-6 space-y-5 animate-fade-in">
                 <form
                   onSubmit={handleQuickAddHoliday}
-                  className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3"
+                  className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 space-y-3"
                 >
-                  <div className="text-xs font-semibold text-slate-900">Quick Add Calendar Date</div>
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">Quick Add Calendar Date</div>
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     <div className="md:col-span-3">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Date</label>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">Date</label>
                       <input
                         type="date"
                         value={quickHolidayDate}
                         onChange={(e) => setQuickHolidayDate(e.target.value)}
-                        className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 tabular-nums"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white tabular-nums"
                       />
                     </div>
                     <div className="md:col-span-4">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Holiday Name
                       </label>
                       <input
@@ -2798,17 +3464,17 @@ export const SettingsPage: React.FC = () => {
                         value={quickHolidayName}
                         onChange={(e) => setQuickHolidayName(e.target.value)}
                         placeholder="e.g. Company Anniversary"
-                        className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
                       />
                     </div>
                     <div className="md:col-span-3">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Category
                       </label>
                       <select
                         value={quickHolidayCategory}
                         onChange={(e) => setQuickHolidayCategory(e.target.value)}
-                        className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900"
+                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
                       >
                         {holidayCategories.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -2821,7 +3487,7 @@ export const SettingsPage: React.FC = () => {
                       <button
                         type="submit"
                         disabled={isAddingQuickHoliday}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>{isAddingQuickHoliday ? 'Adding...' : 'Add Date'}</span>
@@ -2830,12 +3496,12 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </form>
 
-                <div className="p-4 rounded-xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="text-xs font-semibold text-slate-900">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       2026 Sri Lanka Standard Holiday Seed
                     </div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Automatically populate official Public, Poya, and Bank holidays into the
                       Integrated Calendar.
                     </p>
@@ -2843,9 +3509,9 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSeedHolidaysModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     <span>Import 2026 Holidays</span>
                   </button>
                 </div>
@@ -2858,14 +3524,14 @@ export const SettingsPage: React.FC = () => {
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                     makeEmailFeedback.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
                   {makeEmailFeedback.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   )}
                   <span>{makeEmailFeedback.text}</span>
                 </div>
@@ -2874,7 +3540,7 @@ export const SettingsPage: React.FC = () => {
 
             {isAdmin && activeSubmenuMeta.id === 'email_triggers' && (
               <div className="p-5 sm:p-6 space-y-4 animate-fade-in">
-                <div className="divide-y divide-slate-100 border border-slate-200/90 rounded-xl overflow-hidden">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-xl overflow-hidden">
                   {(
                     [
                       {
@@ -2908,20 +3574,20 @@ export const SettingsPage: React.FC = () => {
                     return (
                       <div
                         key={item.key}
-                        className={`px-4 py-4 bg-white flex items-center justify-between gap-4 ${
+                        className={`px-4 py-4 bg-white dark:bg-slate-900 hc-dark:bg-black flex items-center justify-between gap-4 ${
                           isSavingThis ? 'opacity-60' : ''
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {item.title}
                             </span>
-                            <span className="text-xs font-mono text-slate-400">
+                            <span className="text-xs font-mono text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
                               &middot; {item.eventKey}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-500 mt-0.5 leading-snug">{item.desc}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5 leading-snug">{item.desc}</p>
                         </div>
 
                         <button
@@ -2967,11 +3633,11 @@ export const SettingsPage: React.FC = () => {
                             }
                           }}
                           className={`shrink-0 inline-flex items-center w-10 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${
-                            enabled ? 'bg-emerald-500' : 'bg-slate-300'
+                            enabled ? 'bg-emerald-500 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-300 dark:bg-slate-700'
                           }`}
                         >
                           <span
-                            className={`w-5 h-5 rounded-full bg-white shadow-xs transform transition-transform ${
+                            className={`w-5 h-5 rounded-full bg-white hc-dark:bg-black shadow-xs transform transition-transform ${
                               enabled ? 'translate-x-4' : 'translate-x-0'
                             }`}
                           />
@@ -3048,16 +3714,16 @@ export const SettingsPage: React.FC = () => {
                 className="p-5 sm:p-6 space-y-4 animate-fade-in"
               >
                 <div className="space-y-1">
-                  <div className="text-xs font-semibold text-slate-900">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                     Choose Email Template (Vertical List)
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     Select any automated template below and send a live HTML preview.
                   </p>
                 </div>
 
                 {/* Vertical Template Selector List */}
-                <div className="divide-y divide-slate-100 border border-slate-200/90 rounded-xl overflow-hidden">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-xl overflow-hidden">
                   {EMAIL_TEMPLATE_OPTIONS.map((tpl) => {
                     const selected = testEmailTemplateMode === tpl.id;
                     return (
@@ -3066,18 +3732,18 @@ export const SettingsPage: React.FC = () => {
                         type="button"
                         onClick={() => setTestEmailTemplateMode(tpl.id)}
                         className={`w-full px-4 py-3 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                          selected ? 'bg-indigo-50/50' : 'bg-white hover:bg-slate-50/80'
+                          selected ? 'bg-indigo-50/50 dark:bg-indigo-950/40 hc-dark:bg-zinc-900' : 'bg-white dark:bg-slate-900 hc-dark:bg-black hover:bg-slate-50/80 dark:hover:bg-slate-800'
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900">{tpl.label}</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">{tpl.desc}</div>
+                          <div className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">{tpl.label}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">{tpl.desc}</div>
                         </div>
                         <span
                           className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
                             selected
-                              ? 'bg-indigo-600 border-indigo-600 text-white'
-                              : 'border-slate-300 bg-white'
+                              ? 'bg-indigo-600 border-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white'
+                              : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
                           }`}
                         >
                           {selected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -3094,12 +3760,12 @@ export const SettingsPage: React.FC = () => {
                     value={testEmailRecipient}
                     onChange={(e) => setTestEmailRecipient(e.target.value)}
                     placeholder="recipient@company.com"
-                    className="flex-1 h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                    className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                   />
                   <button
                     type="submit"
                     disabled={isSendingTestEmail}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{isSendingTestEmail ? 'Sending Preview...' : 'Send Test Email'}</span>
@@ -3109,17 +3775,17 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isAdmin && activeSubmenuMeta.id === 'email_webhook' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Active Endpoint</div>
-                    <div className="text-xs text-slate-500">Make webhook integration URL</div>
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Active Endpoint</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Make webhook integration URL</div>
                   </div>
                   <div className="md:col-span-7 space-y-1">
-                    <div className="text-xs font-semibold text-emerald-700">
+                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                       Active &middot; {makeWebhookInfo.host} &middot; No Gmail Required
                     </div>
-                    <div className="font-mono text-xs font-semibold text-slate-900 break-all tabular-nums">
+                    <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black break-all tabular-nums">
                       {makeWebhookInfo.maskedUrl}
                     </div>
                   </div>
@@ -3127,23 +3793,23 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Recommended Field Mapping
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Preserve responsive cards and diff tables in Make&apos;s email module.
                     </div>
                   </div>
-                  <div className="md:col-span-7 text-xs text-slate-700 space-y-1.5">
+                  <div className="md:col-span-7 text-xs text-slate-700 dark:text-slate-300 hc-light:text-black space-y-1.5">
                     <div>
-                      <strong>To:</strong> <code className="font-mono text-slate-900">to</code>{' '}
+                      <strong>To:</strong> <code className="font-mono text-slate-900 dark:text-white hc-light:text-black">to</code>{' '}
                       &middot; <strong>Subject:</strong>{' '}
-                      <code className="font-mono text-slate-900">subject</code>
+                      <code className="font-mono text-slate-900 dark:text-white hc-light:text-black">subject</code>
                     </div>
                     <div>
                       <strong>Content Type:</strong>{' '}
-                      <span className="font-semibold text-indigo-700">HTML</span> &middot;{' '}
-                      <strong>Body:</strong> <code className="font-mono text-slate-900">html</code>
+                      <span className="font-semibold text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-blue-900">HTML</span> &middot;{' '}
+                      <strong>Body:</strong> <code className="font-mono text-slate-900 dark:text-white hc-light:text-black">html</code>
                     </div>
                   </div>
                 </div>
@@ -3152,7 +3818,7 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= GOOGLE DRIVE PREVIEW ================= */}
             {isAdmin && activeSubmenuMeta.id === 'workspace_drive' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3 max-w-xl">
                     <svg className="w-6 h-6 shrink-0 mt-0.5" viewBox="0 0 87.3 78" fill="currentColor">
@@ -3182,10 +3848,10 @@ export const SettingsPage: React.FC = () => {
                       />
                     </svg>
                     <div className="space-y-1">
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         Google Drive PDF Viewer
                       </div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                         Uploads generated A4 PDF claim forms to Google Drive for interactive in-site
                         zoom, print, and export previews. Scope:{' '}
                         <code className="font-mono">drive.file</code>.
@@ -3193,7 +3859,7 @@ export const SettingsPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="text-xs font-semibold shrink-0">
-                    <span className={isGoogleConnected ? 'text-emerald-700' : 'text-slate-500'}>
+                    <span className={isGoogleConnected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400 hc-light:text-black'}>
                       {isGoogleConnected ? 'Connected' : 'Not connected'}
                     </span>
                   </div>
@@ -3201,16 +3867,16 @@ export const SettingsPage: React.FC = () => {
 
                 {googleWorkspaceMessage && (
                   <div className="px-5 py-3.5 sm:px-6">
-                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                    <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-200">
                       {googleWorkspaceMessage}
                     </div>
                   </div>
                 )}
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 flex items-center justify-between flex-wrap gap-3">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between flex-wrap gap-3">
                   {!isGoogleConnected ? (
                     <>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                         Authorize a Google account to enable Drive PDF previews.
                       </span>
                       <button
@@ -3250,7 +3916,7 @@ export const SettingsPage: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
+                      <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
                         <span>Active session authorized for Google Drive preview</span>
                       </span>
@@ -3271,7 +3937,7 @@ export const SettingsPage: React.FC = () => {
                             afterState: { googleConnected: false },
                           });
                         }}
-                        className="px-3.5 min-h-[38px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                        className="px-3.5 min-h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                       >
                         Disconnect
                       </button>
@@ -3287,8 +3953,8 @@ export const SettingsPage: React.FC = () => {
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                     otaFeedback.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -3298,24 +3964,24 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isSuperAdmin && activeSubmenuMeta.id === 'ota_status' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Running In This Tab
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Verifies <code className="font-mono">/version.json</code> &amp; Service Worker
                       cache.
                     </div>
                   </div>
                   <div className="md:col-span-7 space-y-1">
-                    <div className="font-mono text-sm font-bold text-slate-900 tabular-nums">
+                    <div className="font-mono text-sm font-bold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       v{otaState.currentVersion}
                     </div>
-                    <div className="text-xs text-slate-500 tabular-nums">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black tabular-nums">
                       Commit{' '}
-                      <span className="font-mono font-medium text-slate-700">
+                      <span className="font-mono font-medium text-slate-700 dark:text-slate-200 hc-light:text-black">
                         {otaState.currentCommitSha}
                       </span>{' '}
                       &middot; Built {new Date(otaState.currentBuildTime).toLocaleString()}
@@ -3325,18 +3991,18 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Latest Firestore Broadcast Signal
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Real-time release manifest listened to by open browser tabs.
                     </div>
                   </div>
                   <div className="md:col-span-7 space-y-1">
-                    <div className="font-mono text-sm font-bold text-indigo-700 tabular-nums">
+                    <div className="font-mono text-sm font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-blue-900 tabular-nums">
                       {otaState.remoteRelease?.version || 'Not published yet'}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       {otaState.remoteRelease?.updatedAt
                         ? `Published ${new Date(
                             otaState.remoteRelease.updatedAt
@@ -3346,8 +4012,8 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
+                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     Check live CDN version manifest on demand.
                   </span>
                   <button
@@ -3373,7 +4039,7 @@ export const SettingsPage: React.FC = () => {
                         setIsCheckingOta(false);
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isCheckingOta ? 'animate-spin' : ''}`} />
                     <span>{isCheckingOta ? 'Checking...' : 'Check Now'}</span>
@@ -3383,13 +4049,13 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {isSuperAdmin && activeSubmenuMeta.id === 'ota_broadcast' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="p-5 sm:p-6 space-y-3">
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900">
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Broadcast Instant Update Signal
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Idle tabs update automatically without refreshing, while active claim drafts
                       remain safely preserved.
                     </p>
@@ -3402,7 +4068,7 @@ export const SettingsPage: React.FC = () => {
                       onChange={(e) => setOtaReleaseNotesInput(e.target.value)}
                       placeholder="Optional release note (e.g. Updated OT calculation rules)"
                       maxLength={200}
-                      className="flex-1 h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     />
                     <button
                       type="button"
@@ -3431,7 +4097,7 @@ export const SettingsPage: React.FC = () => {
                           setIsBroadcastingOta(false);
                         }
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
                     >
                       <Radio className="w-3.5 h-3.5" />
                       <span>{isBroadcastingOta ? 'Broadcasting...' : 'Broadcast Update'}</span>
@@ -3439,13 +4105,13 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 text-xs text-slate-600 space-y-1 bg-slate-50/50">
-                  <div className="font-semibold text-slate-800">
+                <div className="px-5 py-4 sm:px-6 text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black space-y-1 bg-slate-50/50 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black">
                     Automatic GitHub + Vercel Push Setup
                   </div>
                   <p className="leading-relaxed">
                     Add a repository secret named{' '}
-                    <code className="font-mono text-slate-900">FIREBASE_SERVICE_ACCOUNT_JSON</code>{' '}
+                    <code className="font-mono text-slate-900 dark:text-white hc-light:text-black">FIREBASE_SERVICE_ACCOUNT_JSON</code>{' '}
                     to automatically notify Firestore as soon as Vercel production deploys finish.
                   </p>
                 </div>
@@ -3454,27 +4120,27 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= SCREEN ANIMATIONS SUBMENUS (SUPER ADMIN) ================= */}
             {isSuperAdmin && activeCategoryMeta.id === 'animations' && (
-              <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-slate-600 leading-relaxed">
+              <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                   Changes preview live on your screen right away. Click{' '}
-                  <span className="font-semibold text-slate-900">Save &amp; Publish</span> to apply
+                  <span className="font-semibold text-slate-900 dark:text-white hc-light:text-black">Save &amp; Publish</span> to apply
                   across all users.
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleTurnOffAllAnimations}
-                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
-                    <Power className="w-3.5 h-3.5 text-slate-500" />
+                    <Power className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                     <span>Turn Off All</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleResetAnimationDefaults}
-                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                     <span>Reset Defaults</span>
                   </button>
                 </div>
@@ -3486,8 +4152,8 @@ export const SettingsPage: React.FC = () => {
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
                     animationFeedback.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -3498,17 +4164,17 @@ export const SettingsPage: React.FC = () => {
 
             {/* 1. SNOW RAINING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_snow' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 border border-sky-200/80 text-sky-600 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200/80 dark:border-sky-800 text-sky-600 dark:text-sky-400 shrink-0">
                       <Snowflake className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         Enable Snow Raining
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                         Display ambient snowfall gently across the application viewport.
                       </p>
                     </div>
@@ -3525,11 +4191,11 @@ export const SettingsPage: React.FC = () => {
                       }))
                     }
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
-                      animationSettings.snow.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                      animationSettings.snow.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white hc-dark:bg-black shadow-2xs transition ${
                         animationSettings.snow.enabled ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
@@ -3539,8 +4205,8 @@ export const SettingsPage: React.FC = () => {
                 {/* Snow Style */}
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Snow Style</div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Snow Style</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Choose the snowflake geometry rendered on the canvas.
                     </p>
                   </div>
@@ -3582,17 +4248,17 @@ export const SettingsPage: React.FC = () => {
                           }
                           className={`text-left p-3 rounded-xl border transition cursor-pointer ${
                             selected
-                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                              ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {opt.label}
                             </span>
-                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />}
                           </div>
-                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">{opt.desc}</div>
                         </button>
                       );
                     })}
@@ -3604,11 +4270,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="snow-speed-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Raining Speed
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Fall velocity &amp; gentle lateral wind drift.
                     </span>
                   </div>
@@ -3627,9 +4293,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, speed: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.speed.toFixed(1)}x
                     </span>
                   </div>
@@ -3640,11 +4306,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="snow-size-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Snow Size
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Base flake radius from fine flurry to large flakes.
                     </span>
                   </div>
@@ -3663,9 +4329,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.size} px
                     </span>
                   </div>
@@ -3676,11 +4342,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="snow-alpha-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Animation Transparency
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Opacity of falling snow over application forms.
                     </span>
                   </div>
@@ -3699,9 +4365,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.snow.transparency * 100)}%
                     </span>
                   </div>
@@ -3712,11 +4378,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="snow-interval-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Snow Interval
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Set to 0s for continuous rain, or schedule periodic 12s snow flurries.
                     </span>
                   </div>
@@ -3735,9 +4401,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.intervalSeconds === 0
                         ? 'Continuous'
                         : `Every ${animationSettings.snow.intervalSeconds}s`}
@@ -3749,17 +4415,17 @@ export const SettingsPage: React.FC = () => {
 
             {/* 2. FIREWORKS SHOWING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_fireworks' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800 text-rose-600 dark:text-rose-400 shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         Enable Fireworks Showing
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                         Launch celebratory particle fireworks smoothly above the workspace.
                       </p>
                     </div>
@@ -3776,9 +4442,9 @@ export const SettingsPage: React.FC = () => {
                         }
                         triggerFireworksTestBurst();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
-                      <Play className="w-3.5 h-3.5 text-rose-600" />
+                      <Play className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       <span>Launch Test Burst</span>
                     </button>
                     <button
@@ -3793,11 +4459,11 @@ export const SettingsPage: React.FC = () => {
                         }))
                       }
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
-                        animationSettings.fireworks.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                        animationSettings.fireworks.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white hc-dark:bg-black shadow-2xs transition ${
                           animationSettings.fireworks.enabled ? 'translate-x-5' : 'translate-x-0'
                         }`}
                       />
@@ -3808,8 +4474,8 @@ export const SettingsPage: React.FC = () => {
                 {/* Fireworks Style */}
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Fireworks Style</div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Fireworks Style</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Select the aerial explosion geometry and trail behavior.
                     </p>
                   </div>
@@ -3851,17 +4517,17 @@ export const SettingsPage: React.FC = () => {
                           }
                           className={`text-left p-3 rounded-xl border transition cursor-pointer ${
                             selected
-                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                              ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {opt.label}
                             </span>
-                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />}
                           </div>
-                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">{opt.desc}</div>
                         </button>
                       );
                     })}
@@ -3871,8 +4537,8 @@ export const SettingsPage: React.FC = () => {
                 {/* Fireworks Colour */}
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Fireworks Colour</div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Fireworks Colour</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Pick Multi-Color celebration palette or lock a custom single color.
                     </p>
                   </div>
@@ -3887,8 +4553,8 @@ export const SettingsPage: React.FC = () => {
                       }
                       className={`inline-flex items-center gap-2 px-3 min-h-[38px] rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         animationSettings.fireworks.color === 'multicolor'
-                          ? 'border-indigo-600 bg-indigo-50/60 text-indigo-700 ring-1 ring-indigo-600'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                          ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hc-dark:border-amber-300 hc-dark:text-amber-300 ring-1 ring-indigo-600'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-300'
                       }`}
                     >
                       <span
@@ -3926,8 +4592,8 @@ export const SettingsPage: React.FC = () => {
                           }
                           className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
                             active
-                              ? 'border-slate-900 ring-2 ring-indigo-500 ring-offset-1'
-                              : 'border-slate-200 hover:scale-105'
+                              ? 'border-slate-900 dark:border-white ring-2 ring-indigo-500 ring-offset-1'
+                              : 'border-slate-200 dark:border-slate-700 hover:scale-105'
                           }`}
                           style={{ backgroundColor: swatch.hex }}
                         >
@@ -3936,7 +4602,7 @@ export const SettingsPage: React.FC = () => {
                       );
                     })}
 
-                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer hover:border-slate-300">
+                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:border-slate-300">
                       <input
                         type="color"
                         aria-label="Custom fireworks color"
@@ -3968,11 +4634,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="fw-speed-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Fireworks Speed
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Rocket ascent velocity and particle expansion pace.
                     </span>
                   </div>
@@ -3991,9 +4657,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, speed: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.fireworks.speed.toFixed(1)}x
                     </span>
                   </div>
@@ -4004,11 +4670,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="fw-size-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Fireworks Size
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Spread radius and spark thickness of each burst.
                     </span>
                   </div>
@@ -4027,9 +4693,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.fireworks.size.toFixed(1)}x
                     </span>
                   </div>
@@ -4040,11 +4706,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="fw-alpha-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Animation Transparency
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Master canvas alpha applied across fireworks trails.
                     </span>
                   </div>
@@ -4063,9 +4729,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.fireworks.transparency * 100)}%
                     </span>
                   </div>
@@ -4076,11 +4742,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="fw-interval-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Fireworks Showing Interval
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Delay in seconds between automatic celebratory rocket launches.
                     </span>
                   </div>
@@ -4099,9 +4765,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-20 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-20 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       Every {animationSettings.fireworks.intervalSeconds}s
                     </span>
                   </div>
@@ -4111,17 +4777,17 @@ export const SettingsPage: React.FC = () => {
 
             {/* 3. LAMP SHINING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_lamp' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 shrink-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800 text-amber-600 dark:text-amber-400 shrink-0">
                       <Flame className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         Enable Lamp Shining
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                         Illuminate a corner ceremonial lamp with a warm flickering aura.
                       </p>
                     </div>
@@ -4138,9 +4804,9 @@ export const SettingsPage: React.FC = () => {
                         }
                         triggerLampShinePulse();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
-                      <Sun className="w-3.5 h-3.5 text-amber-600" />
+                      <Sun className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       <span>Shine Pulse Now</span>
                     </button>
                     <button
@@ -4155,11 +4821,11 @@ export const SettingsPage: React.FC = () => {
                         }))
                       }
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-hidden ${
-                        animationSettings.lamp.enabled ? 'bg-indigo-600' : 'bg-slate-200'
+                        animationSettings.lamp.enabled ? 'bg-indigo-600 hc-dark:bg-amber-300 hc-light:bg-black' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs transition ${
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white hc-dark:bg-black shadow-2xs transition ${
                           animationSettings.lamp.enabled ? 'translate-x-5' : 'translate-x-0'
                         }`}
                       />
@@ -4170,8 +4836,8 @@ export const SettingsPage: React.FC = () => {
                 {/* Lamp Style */}
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Lamp Style</div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Lamp Style</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Pick the ceremonial lamp silhouette displayed on screen.
                     </p>
                   </div>
@@ -4213,17 +4879,17 @@ export const SettingsPage: React.FC = () => {
                           }
                           className={`text-left p-3 rounded-xl border transition cursor-pointer ${
                             selected
-                              ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
+                              ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-zinc-900 hc-dark:border-amber-300 hc-light:border-black ring-1 ring-indigo-600 hc-dark:ring-amber-300 hc-light:ring-black'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {opt.label}
                             </span>
-                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                            {selected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-black shrink-0" />}
                           </div>
-                          <div className="text-xs text-slate-500 mt-0.5">{opt.desc}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">{opt.desc}</div>
                         </button>
                       );
                     })}
@@ -4233,8 +4899,8 @@ export const SettingsPage: React.FC = () => {
                 {/* Lamp Colour */}
                 <div className="px-5 py-5 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
                   <div className="md:col-span-5">
-                    <div className="text-xs font-semibold text-slate-800">Lamp Colour</div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">Lamp Colour</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Control flame tint and ambient light halo hue.
                     </p>
                   </div>
@@ -4263,8 +4929,8 @@ export const SettingsPage: React.FC = () => {
                           }
                           className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
                             active
-                              ? 'border-slate-900 ring-2 ring-indigo-500 ring-offset-1'
-                              : 'border-slate-200 hover:scale-105'
+                              ? 'border-slate-900 dark:border-white ring-2 ring-indigo-500 ring-offset-1'
+                              : 'border-slate-200 dark:border-slate-700 hover:scale-105'
                           }`}
                           style={{ backgroundColor: swatch.hex }}
                         >
@@ -4273,7 +4939,7 @@ export const SettingsPage: React.FC = () => {
                       );
                     })}
 
-                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 cursor-pointer hover:border-slate-300">
+                    <label className="inline-flex items-center gap-2 px-2.5 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:border-slate-300">
                       <input
                         type="color"
                         aria-label="Custom lamp glow color"
@@ -4299,11 +4965,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="lamp-brightness-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Lamp Brightness
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Radiant halo reach and rotating light ray intensity.
                     </span>
                   </div>
@@ -4322,9 +4988,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, brightness: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.lamp.brightness * 100)}%
                     </span>
                   </div>
@@ -4335,11 +5001,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="lamp-size-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Lamp Size
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Visual scale factor of the shining lamp overlay.
                     </span>
                   </div>
@@ -4358,9 +5024,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.lamp.size.toFixed(2)}x
                     </span>
                   </div>
@@ -4371,11 +5037,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="lamp-alpha-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Animation Transparency
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Overall opacity of the lamp body and outer glow.
                     </span>
                   </div>
@@ -4394,9 +5060,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.lamp.transparency * 100)}%
                     </span>
                   </div>
@@ -4407,11 +5073,11 @@ export const SettingsPage: React.FC = () => {
                   <div className="md:col-span-5">
                     <label
                       htmlFor="lamp-interval-range"
-                      className="text-xs font-semibold text-slate-800 block"
+                      className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black block"
                     >
                       Lamp Showing Interval
                     </label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                       Set to 0s to keep glowing continuously, or cycle a 10s shine every N seconds.
                     </span>
                   </div>
@@ -4430,9 +5096,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.lamp.intervalSeconds === 0
                         ? 'Continuous'
                         : `Every ${animationSettings.lamp.intervalSeconds}s`}
@@ -4445,20 +5111,20 @@ export const SettingsPage: React.FC = () => {
             {/* ================= PRIVACY VERTICAL SUBMENUS ================= */}
             {isAdmin && activeCategoryMeta.id === 'privacy' && backupStatus && (
               <div className="px-5 pt-4 sm:px-6">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-200">
                   {backupStatus}
                 </div>
               </div>
             )}
 
             {isAdmin && activeSubmenuMeta.id === 'privacy_backup' && (
-              <div className="divide-y divide-slate-100 animate-fade-in">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
                 <div className="px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-lg">
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                       Export System JSON Backup
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Downloads a full JSON archive containing employee profiles, claim history, and
                       template calibrations.
                     </p>
@@ -4466,7 +5132,7 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportBackup}
-                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export JSON Backup</span>
@@ -4475,8 +5141,8 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-lg">
-                    <h3 className="text-sm font-semibold text-slate-900">Restore Data Backup</h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">Restore Data Backup</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Restore claims, employee profiles, and calibrated templates from a saved JSON
                       snapshot.
                     </p>
@@ -4485,7 +5151,7 @@ export const SettingsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Select Backup File</span>
@@ -4504,13 +5170,13 @@ export const SettingsPage: React.FC = () => {
 
             {isAdmin && activeSubmenuMeta.id === 'privacy_reset' && (
               <div className="p-5 sm:p-6 animate-fade-in">
-                <div className="p-5 rounded-xl bg-rose-50/50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="p-5 rounded-xl bg-rose-50/50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1 max-w-lg">
-                    <h3 className="text-sm font-semibold text-rose-800 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <h3 className="text-sm font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                       <span>Factory Reset Local Workspace</span>
                     </h3>
-                    <p className="text-xs text-rose-700/80 leading-relaxed">
+                    <p className="text-xs text-rose-700/80 dark:text-rose-300/90 leading-relaxed">
                       Clears local storage and reverts local application preferences to first-run
                       defaults.
                     </p>
@@ -4528,12 +5194,12 @@ export const SettingsPage: React.FC = () => {
 
             {/* Sequential Submenu Stepper Footer when category has multiple vertical submenus */}
             {activeCategoryMeta.submenus.length > 1 && (prevSubmenu || nextSubmenu) && (
-              <div className="px-5 py-3.5 sm:px-6 border-t border-slate-100 bg-slate-50/40 flex items-center justify-between gap-3">
+              <div className="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
                 {prevSubmenu ? (
                   <button
                     type="button"
                     onClick={() => handleSelectSubmenu(activeCategoryMeta.id, prevSubmenu.id)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hc-dark:text-white hc-light:text-black hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>{prevSubmenu.title}</span>
@@ -4546,7 +5212,7 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleSelectSubmenu(activeCategoryMeta.id, nextSubmenu.id)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-blue-900 hover:text-indigo-700 transition cursor-pointer"
                   >
                     <span>Next: {nextSubmenu.title}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

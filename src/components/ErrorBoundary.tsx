@@ -50,15 +50,15 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="max-w-2xl mx-auto my-8 p-6 sm:p-8 rounded-3xl bg-white border border-rose-200 shadow-lg text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto text-rose-600">
+        <div className="max-w-2xl mx-auto my-8 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-rose-200 dark:border-rose-800 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-lg text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-rose-200 dark:border-rose-800 hc-dark:border-rose-400 hc-amber:border-amber-400 hc-light:border-black flex items-center justify-center mx-auto text-rose-600 dark:text-rose-400 hc-amber:text-amber-300 hc-light:text-black">
             <AlertTriangle className="w-7 h-7" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">
               {this.props.fallbackTitle || 'Unable to display this view'}
             </h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-white/85 hc-amber:text-amber-300/90 hc-light:text-black max-w-md mx-auto leading-relaxed">
               {this.state.errorMessage || 'A temporary issue prevented this page from rendering cleanly.'}
             </p>
           </div>
@@ -66,7 +66,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.handleRetry}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold shadow-xs transition cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Retry View</span>
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   this.setState({ hasError: false, errorMessage: '' });
                   this.props.onBackHome?.();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-bold border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black transition cursor-pointer"
               >
                 <Home className="w-3.5 h-3.5" />
                 <span>{this.props.backHomeLabel || 'Return to Dashboard'}</span>

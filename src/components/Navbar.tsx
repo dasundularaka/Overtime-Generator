@@ -34,6 +34,7 @@ import {
   subscribeToNotifications,
 } from '../services/notificationService';
 import { getCallingName } from '../utils/userNameHelper';
+import { useTheme } from '../context/ThemeContext';
 
 export type NavigationTab =
   | 'dashboard'
@@ -181,6 +182,18 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
     `A ${r} ${r} 0 0 0 ${x1} ${topY} ` +
     `L ${totalW} ${topY}`;
 
+  const { resolvedTheme } = useTheme();
+  const isHcLight = resolvedTheme === 'hc-light';
+  const isHcDarkOrAmber = resolvedTheme === 'hc-dark' || resolvedTheme === 'hc-amber';
+  const navFill = isHcLight ? '#ffffff' : isHcDarkOrAmber ? '#000000' : '#0f172a';
+  const navStroke = isHcLight
+    ? '#000000'
+    : resolvedTheme === 'hc-amber'
+    ? '#ffe066'
+    : isHcDarkOrAmber
+    ? '#ffffff'
+    : '#475569';
+
   return (
     <nav
       ref={navRef}
@@ -189,15 +202,17 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
       {/* Safe-area base backing for iOS/Android gesture bars */}
       <div
         aria-hidden="true"
-        className="absolute bottom-0 left-0 right-0 h-[env(safe-area-inset-bottom,0px)] bg-[#0f172a] pointer-events-none"
+        className={`absolute bottom-0 left-0 right-0 h-[env(safe-area-inset-bottom,0px)] pointer-events-none ${
+          isHcLight ? 'bg-white' : isHcDarkOrAmber ? 'bg-black' : 'bg-[#0f172a]'
+        }`}
       />
       {/* 1:1 True-Pixel SVG Half-Circle Notch Background (never distorted across any screen size) */}
       <svg
         viewBox={`0 0 ${totalW} 76`}
-        className="absolute bottom-[env(safe-area-inset-bottom,0px)] left-0 right-0 w-full h-[76px] pointer-events-none drop-shadow-[0_-8px_25px_rgba(0,0,0,0.65)]"
+        className="absolute bottom-[env(safe-area-inset-bottom,0px)] left-0 right-0 w-full h-[76px] pointer-events-none drop-shadow-[0_-8px_25px_rgba(0,0,0,0.45)]"
       >
-        <path d={fillPath} fill="#0f172a" />
-        <path d={borderPath} fill="none" stroke="#475569" strokeWidth="1.5" />
+        <path d={fillPath} fill={navFill} />
+        <path d={borderPath} fill="none" stroke={navStroke} strokeWidth={isHcLight || isHcDarkOrAmber ? '2' : '1.5'} />
       </svg>
 
       {items.map((item) => {
@@ -214,25 +229,25 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
             <div
               className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
                 isSelected
-                  ? '-translate-y-7 scale-105 w-12 h-12 rounded-full bg-[#1d194b] text-white shadow-xl shadow-[#0c0a22]/90 border border-[#352e82]/80'
-                  : 'translate-y-0 w-9 h-9 rounded-xl text-slate-400 group-hover:text-slate-200 group-hover:bg-[#1d194b]/30'
+                  ? '-translate-y-7 scale-105 w-12 h-12 rounded-full bg-[#1d194b] hc-light:bg-black hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black text-white shadow-xl shadow-[#0c0a22]/90 border border-[#352e82]/80 hc-light:border-black'
+                  : 'translate-y-0 w-9 h-9 rounded-xl text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 group-hover:bg-[#1d194b]/30'
               }`}
             >
               <Icon
                 className={`w-5 h-5 relative z-10 transition-transform ${
-                  isSelected ? 'stroke-[2.5] text-white' : 'stroke-2'
+                  isSelected ? 'stroke-[2.5]' : 'stroke-2'
                 }`}
               />
 
               {/* Subtitle notification dot for Admin if not selected */}
               {item.badge && !isSelected && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-purple-500 ring-2 ring-slate-900" />
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-purple-500 ring-2 ring-slate-900 hc-light:ring-white" />
               )}
             </div>
 
             {/* Selected button label is hidden; unselected button displays label */}
             {!isSelected && (
-              <span className="text-[10px] mt-1 font-medium text-slate-400 group-hover:text-slate-200 tracking-tight transition-opacity">
+              <span className="text-[10px] mt-1 font-medium text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 tracking-tight transition-opacity">
                 {item.label}
               </span>
             )}
@@ -430,7 +445,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-    <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md border-b border-slate-800">
+    <header className="sticky top-0 z-40 bg-slate-900 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md border-b border-slate-800 hc-dark:border-white/80 hc-light:border-black">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo & Branding */}
@@ -447,11 +462,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white whitespace-nowrap truncate">
+                <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white hc-light:text-black whitespace-nowrap truncate">
                   Overtime Claim Manager
                 </span>
               </div>
-              <p className="text-xs text-slate-400 hidden xl:block">
+              <p className="text-xs text-slate-400 hc-light:text-slate-700 hidden xl:block">
                 Official A4 Claim &amp; Overtime Management
               </p>
             </div>
@@ -472,8 +487,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }}
                   className={`flex items-center gap-1.5 px-2 lg:px-3 py-1.5 lg:py-2 rounded-xl text-xs lg:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-xs ring-1 ring-indigo-400/30'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-indigo-600 text-white hc-light:bg-black hc-light:text-white shadow-xs ring-1 ring-indigo-400/30'
+                      : 'text-slate-300 hc-light:text-black hover:bg-slate-800 hc-light:hover:bg-slate-100 hover:text-white hc-light:hover:text-black'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -493,11 +508,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={`flex items-center gap-1.5 px-2 lg:px-3 py-1.5 lg:py-2 rounded-xl text-xs lg:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   isDropdownActive
                     ? isAdmin
-                      ? 'bg-purple-900/50 text-purple-200 border border-purple-500/50 shadow-xs ring-1 ring-purple-500/30'
-                      : 'bg-indigo-600 text-white shadow-xs ring-1 ring-indigo-400/30'
+                      ? 'bg-purple-900/50 text-purple-200 hc-light:bg-black hc-light:text-white border border-purple-500/50 shadow-xs ring-1 ring-purple-500/30'
+                      : 'bg-indigo-600 text-white hc-light:bg-black hc-light:text-white shadow-xs ring-1 ring-indigo-400/30'
                     : isAdminDropdownOpen
-                    ? 'bg-slate-800 text-white border border-slate-700'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-slate-800 text-white hc-light:bg-slate-200 hc-light:text-black border border-slate-700'
+                    : 'text-slate-300 hc-light:text-black hover:bg-slate-800 hc-light:hover:bg-slate-100 hover:text-white hc-light:hover:text-black'
                 }`}
               >
                 {isAdmin ? (
@@ -535,13 +550,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div
                   className={`absolute left-0 mt-2 ${
                     isAdmin ? 'w-80' : 'w-72'
-                  } rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl py-2 z-50 animate-scale-in`}
+                  } rounded-2xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-2 z-50 animate-scale-in`}
                 >
-                  <div className="px-3.5 py-2 border-b border-slate-800/80 flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-300">
+                  <div className="px-3.5 py-2 border-b border-slate-800/80 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-300 hc-light:text-black hc-amber:text-amber-300">
                       {isAdmin ? 'Admin & System Controls' : 'Additional Tools'}
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 hc-light:bg-zinc-200 text-purple-300 hc-light:text-black hc-amber:text-amber-300 border border-purple-500/30 hc-light:border-black font-bold">
                       {dropdownItems.length} Sections
                     </span>
                   </div>
@@ -559,13 +574,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                           className={`w-full flex items-start gap-3 p-2.5 rounded-xl transition text-left cursor-pointer group ${
                             isSelected
-                              ? 'bg-purple-950/60 border border-purple-500/50 text-white shadow-xs'
-                              : 'hover:bg-slate-800/90 text-slate-300 hover:text-white'
+                              ? 'bg-purple-950/60 hc-light:bg-black hc-dark:bg-white/15 hc-amber:bg-amber-400/20 border border-purple-500/50 hc-light:border-black hc-dark:border-white text-white shadow-xs'
+                              : 'hover:bg-slate-800/90 hc-light:hover:bg-zinc-100 text-slate-300 hc-light:text-black hover:text-white hc-light:hover:text-black'
                           }`}
                         >
                           <div
                             className={`p-2 rounded-lg shrink-0 border transition ${item.color} ${
-                              isSelected ? 'ring-1 ring-purple-400' : 'group-hover:scale-105'
+                              isSelected ? 'ring-1 ring-purple-400 hc-light:ring-white' : 'group-hover:scale-105'
                             }`}
                           >
                             <Icon className="w-4 h-4" />
@@ -573,11 +588,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-xs truncate">{item.label}</span>
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-slate-800 text-slate-400 border border-slate-700">
+                              <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md border ${
+                                isSelected
+                                  ? 'bg-slate-800 hc-light:bg-white hc-light:text-black text-slate-300 border-slate-700'
+                                  : 'bg-slate-800 hc-light:bg-zinc-100 text-slate-400 hc-light:text-black border-slate-700 hc-light:border-black'
+                              }`}>
                                 {item.badge}
                               </span>
                             </div>
-                            <p className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">
+                            <p className={`text-[10px] line-clamp-1 mt-0.5 ${
+                              isSelected ? 'text-slate-300 hc-light:text-zinc-200' : 'text-slate-400 hc-light:text-slate-700'
+                            }`}>
                               {item.description}
                             </p>
                           </div>
@@ -600,10 +621,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setIsAdminDropdownOpen(false);
                     setIsProfileMenuOpen(!isProfileMenuOpen);
                   }}
-                  className={`flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 border px-1.5 sm:px-2.5 py-1.5 rounded-xl transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 hc-light:bg-slate-100 hc-dark:bg-black hc-amber:bg-black border px-1.5 sm:px-2.5 py-1.5 rounded-xl transition cursor-pointer ${
                     isProfileMenuOpen
-                      ? 'border-indigo-500 bg-slate-800 ring-1 ring-indigo-500/30'
-                      : 'border-slate-700/80 hover:bg-slate-800 hover:border-slate-600'
+                      ? 'border-indigo-500 bg-slate-800 hc-light:bg-slate-200 ring-1 ring-indigo-500/30'
+                      : 'border-slate-700/80 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/50 hover:bg-slate-800 hc-light:hover:bg-slate-200 hover:border-slate-600'
                   }`}
                   title="View Profile & Account"
                 >
@@ -615,34 +636,34 @@ export const Navbar: React.FC<NavbarProps> = ({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white text-[11px] shrink-0">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 hc-light:bg-black font-bold text-white text-[11px] shrink-0">
                       {getCallingName(userProfile, 'U').slice(0, 2).toUpperCase()}
                     </div>
                   )}
                   <div className="text-left hidden md:block">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-200 truncate max-w-[70px] lg:max-w-[120px]">
+                      <span className="text-xs font-bold text-slate-200 hc-light:text-black hc-dark:text-white hc-amber:text-amber-300 truncate max-w-[70px] lg:max-w-[120px]">
                         {userProfile.employeeNumber || userProfile.pfNumber || getCallingName(userProfile, 'User')}
                       </span>
                       <span
                         className={`text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded hidden sm:inline-block ${
                           isSuperAdmin
-                            ? 'bg-amber-500/30 text-amber-300 border border-amber-500/40'
+                            ? 'bg-amber-500/30 text-amber-300 hc-light:bg-amber-200 hc-light:text-black border border-amber-500/40 hc-light:border-black'
                             : isAdmin
-                            ? 'bg-purple-500/30 text-purple-300 border border-purple-500/40'
-                            : 'bg-blue-500/30 text-blue-300 border border-blue-500/40'
+                            ? 'bg-purple-500/30 text-purple-300 hc-light:bg-purple-200 hc-light:text-black border border-purple-500/40 hc-light:border-black'
+                            : 'bg-blue-500/30 text-blue-300 hc-light:bg-blue-200 hc-light:text-black border border-blue-500/40 hc-light:border-black'
                         }`}
                       >
                         {isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'}
                       </span>
                     </div>
-                    <div className="text-[10px] text-slate-400 font-mono hidden xl:block">
+                    <div className="text-[10px] text-slate-400 hc-light:text-slate-800 hc-amber:text-amber-200/80 font-mono hidden xl:block">
                       Cap: {userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay}h` : '2h'} &bull; {userProfile.claimType || 'OT'}
                     </div>
                   </div>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform hidden sm:block ${
-                      isProfileMenuOpen ? 'rotate-180 text-white' : ''
+                    className={`w-3.5 h-3.5 text-slate-400 hc-light:text-black transition-transform hidden sm:block ${
+                      isProfileMenuOpen ? 'rotate-180 text-white hc-light:text-black' : ''
                     }`}
                   />
                 </button>
@@ -656,7 +677,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Direct Logout Button */}
             <button
               onClick={() => setIsLogoutConfirmOpen(true)}
-              className="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-xl transition cursor-pointer"
+              className="p-2 text-slate-400 hc-light:text-black hover:text-rose-400 hc-light:hover:text-rose-700 hover:bg-slate-800 hc-light:hover:bg-slate-100 rounded-xl transition cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -675,56 +696,56 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setIsProfileMenuOpen(false)}
           />
 
-          <div className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 border border-slate-700/90 shadow-2xl py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto">
+          <div className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto">
             {/* Card Title & Close Button */}
-            <div className="px-5 pb-3 border-b border-slate-800 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <div className="px-5 pb-3 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-400 hc-light:text-black hc-amber:text-amber-300 uppercase tracking-wider">
                 Employee Profile &amp; Account
               </span>
               <button
                 type="button"
                 onClick={() => setIsProfileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hc-light:text-black hover:text-white hc-light:hover:text-black hover:bg-slate-800 hc-light:hover:bg-zinc-100 transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* User Info Header */}
-            <div className="px-5 py-4 border-b border-slate-800">
+            <div className="px-5 py-4 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40">
               <div className="flex items-center gap-3.5">
                 {userProfile.photoURL ? (
                   <img
                     src={userProfile.photoURL}
                     alt={getCallingName(userProfile, 'User')}
-                    className="h-12 w-12 rounded-2xl object-cover border border-slate-600 shrink-0 shadow-md"
+                    className="h-12 w-12 rounded-2xl object-cover border border-slate-600 hc-light:border-black shrink-0 shadow-md"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 font-bold text-white text-base shrink-0 shadow-md">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 hc-light:bg-black font-bold text-white text-base shrink-0 shadow-md">
                     {getCallingName(userProfile, 'U').slice(0, 2).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-bold text-sm sm:text-base text-white truncate">
+                  <h4 className="font-bold text-sm sm:text-base text-white hc-light:text-black hc-amber:text-amber-300 truncate">
                     {getCallingName(userProfile, 'User')}
                   </h4>
                   {userProfile.callingName && userProfile.callingName.trim() !== userProfile.name && (
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 truncate">
                       Sheet Name: {userProfile.name}
                     </p>
                   )}
-                  <p className="text-xs text-slate-400 truncate">{userProfile.email}</p>
+                  <p className="text-xs text-slate-400 hc-light:text-slate-800 hc-amber:text-amber-200/80 truncate">{userProfile.email}</p>
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                    <span className="font-mono text-[10px] font-bold text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-md border border-indigo-500/30">
+                    <span className="font-mono text-[10px] font-bold text-indigo-300 hc-light:text-black bg-indigo-500/20 hc-light:bg-zinc-100 px-2 py-0.5 rounded-md border border-indigo-500/30 hc-light:border-black">
                       {userProfile.employeeNumber || userProfile.pfNumber}
                     </span>
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${
                       isSuperAdmin
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        ? 'bg-amber-500/20 text-amber-300 hc-light:bg-amber-100 hc-light:text-black border-amber-500/40 hc-light:border-black'
                         : isAdmin
-                        ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                        : 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                        ? 'bg-purple-500/20 text-purple-300 hc-light:bg-purple-100 hc-light:text-black border-purple-500/30 hc-light:border-black'
+                        : 'bg-blue-500/20 text-blue-300 hc-light:bg-blue-100 hc-light:text-black border-blue-500/30 hc-light:border-black'
                     }`}>
                       {isSuperAdmin ? 'Super Admin' : isAdmin ? 'Administrator' : 'Standard User'}
                     </span>
@@ -734,22 +755,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Profile Specifics Matrix */}
-            <div className="px-5 py-3.5 text-xs border-b border-slate-800 space-y-2 text-slate-300">
+            <div className="px-5 py-3.5 text-xs border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 space-y-2 text-slate-300 hc-light:text-black hc-amber:text-amber-200">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-slate-400 shrink-0">Branch Office:</span>
-                <span className="font-semibold text-slate-100 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.branch}</span>
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Branch Office:</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.branch}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-slate-400 shrink-0">Designation:</span>
-                <span className="font-semibold text-slate-100 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.designation || 'Staff'}</span>
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Designation:</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.designation || 'Staff'}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-slate-400 shrink-0">Department:</span>
-                <span className="font-semibold text-slate-100 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.department}</span>
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Department:</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.department}</span>
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">Daily OT Limit:</span>
-                <span className="font-semibold text-emerald-400">
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80">Daily OT Limit:</span>
+                <span className="font-semibold text-emerald-400 hc-light:text-emerald-800">
                   {userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay} hrs max/day` : '2.0 hrs max/day'} &bull; {userProfile.claimType || 'OT'} Sheet
                 </span>
               </div>
@@ -762,9 +783,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setIsProfileMenuOpen(false);
                   onSelectTab('settings');
                 }}
-                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-slate-800/80 transition text-left cursor-pointer border border-transparent hover:border-slate-700"
+                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hc-light:text-black hc-amber:text-amber-200 hover:text-white hc-light:hover:text-black hover:bg-slate-800/80 hc-light:hover:bg-zinc-100 transition text-left cursor-pointer border border-transparent hover:border-slate-700 hc-light:hover:border-black"
               >
-                <Settings className="w-4 h-4 text-slate-400" />
+                <Settings className="w-4 h-4 text-slate-400 hc-light:text-black" />
                 <span>Preferences &amp; Printer Offsets</span>
               </button>
 
@@ -773,9 +794,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setIsProfileMenuOpen(false);
                   setIsLogoutConfirmOpen(true);
                 }}
-                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-rose-300 hover:text-rose-200 hover:bg-rose-950/40 border border-transparent hover:border-rose-900/50 transition text-left cursor-pointer"
+                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-rose-300 hc-light:text-rose-800 hover:text-rose-200 hc-light:hover:text-rose-950 hover:bg-rose-950/40 hc-light:hover:bg-rose-50 border border-transparent hover:border-rose-900/50 hc-light:hover:border-rose-700 transition text-left cursor-pointer"
               >
-                <LogOut className="w-4 h-4 text-rose-400" />
+                <LogOut className="w-4 h-4 text-rose-400 hc-light:text-rose-700" />
                 <span>Sign Out</span>
               </button>
             </div>
@@ -790,34 +811,34 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="fixed inset-0"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="relative w-full max-w-lg mx-auto bg-slate-900 border border-slate-700/80 rounded-3xl p-5 pb-6 shadow-2xl space-y-3 z-10 animate-slide-up modal-panel-safe overflow-y-auto">
+          <div className="relative w-full max-w-lg mx-auto bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/80 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 rounded-3xl p-5 pb-6 shadow-2xl space-y-3 z-10 animate-slide-up modal-panel-safe overflow-y-auto">
             {/* Grab handle */}
-            <div className="w-12 h-1.5 bg-slate-700 rounded-full mx-auto mb-2" />
+            <div className="w-12 h-1.5 bg-slate-700 hc-light:bg-black/30 rounded-full mx-auto mb-2" />
 
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40">
               <div className="flex items-center gap-2.5">
                 {userProfile?.photoURL ? (
                   <img
                     src={userProfile.photoURL}
                     alt={getCallingName(userProfile, 'User')}
-                    className="w-8 h-8 rounded-xl object-cover border border-slate-600 shrink-0"
+                    className="w-8 h-8 rounded-xl object-cover border border-slate-600 hc-light:border-black shrink-0"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="p-1.5 rounded-lg bg-indigo-500/20 text-indigo-400">
+                  <div className="p-1.5 rounded-lg bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-400 hc-light:text-black">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                 )}
                 <div>
-                  <h3 className="font-bold text-sm text-white">Application Sections</h3>
-                  <p className="text-[10px] text-slate-400">
+                  <h3 className="font-bold text-sm text-white hc-light:text-black hc-amber:text-amber-300">Application Sections</h3>
+                  <p className="text-[10px] text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80">
                     Logged in as {getCallingName(userProfile, 'User')} ({userProfile?.employeeNumber || userProfile?.pfNumber})
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
+                className="p-1 rounded-lg text-slate-400 hc-light:text-black hover:text-white hc-light:hover:text-black"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -834,24 +855,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                           label: 'User Admin',
                           desc: 'OT limits & roles',
                           icon: UserCheck,
-                          color: 'text-purple-400',
-                          activeBg: 'bg-purple-900/40 border-purple-500 text-purple-200',
+                          color: 'text-purple-400 hc-light:text-black',
+                          activeBg: 'bg-purple-900/40 hc-light:bg-black hc-light:text-white border-purple-500 text-purple-200',
                         },
                         {
                           id: 'roles' as NavigationTab,
                           label: 'Roles & Rates',
                           desc: 'Overtime Rates',
                           icon: Briefcase,
-                          color: 'text-amber-400',
-                          activeBg: 'bg-amber-900/40 border-amber-500 text-amber-200',
+                          color: 'text-amber-400 hc-light:text-black',
+                          activeBg: 'bg-amber-900/40 hc-light:bg-black hc-light:text-white border-amber-500 text-amber-200',
                         },
                         {
                           id: 'audit' as NavigationTab,
                           label: 'Audit Logs',
                           desc: 'Traceability',
                           icon: ShieldCheck,
-                          color: 'text-blue-400',
-                          activeBg: 'bg-blue-900/40 border-blue-500 text-blue-200',
+                          color: 'text-blue-400 hc-light:text-black',
+                          activeBg: 'bg-blue-900/40 hc-light:bg-black hc-light:text-white border-blue-500 text-blue-200',
                         },
                         ...(isSuperAdmin
                           ? [
@@ -860,8 +881,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 label: 'Designer',
                                 desc: 'A4 Template Calib',
                                 icon: Sliders,
-                                color: 'text-indigo-400',
-                                activeBg: 'bg-indigo-900/40 border-indigo-500 text-indigo-200',
+                                color: 'text-indigo-400 hc-light:text-black',
+                                activeBg: 'bg-indigo-900/40 hc-light:bg-black hc-light:text-white border-indigo-500 text-indigo-200',
                               },
                             ]
                           : []),
@@ -870,8 +891,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                           label: 'Employees',
                           desc: 'Profiles & rates',
                           icon: Users,
-                          color: 'text-blue-400',
-                          activeBg: 'bg-blue-900/40 border-blue-500 text-blue-200',
+                          color: 'text-blue-400 hc-light:text-black',
+                          activeBg: 'bg-blue-900/40 hc-light:bg-black hc-light:text-white border-blue-500 text-blue-200',
                         },
                       ]
                     : []),
@@ -880,31 +901,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                     label: 'Notifications',
                     desc: unreadNotifCount > 0 ? `${unreadNotifCount} unread alert${unreadNotifCount === 1 ? '' : 's'}` : 'Alerts & broadcasts',
                     icon: Bell,
-                    color: 'text-rose-400',
-                    activeBg: 'bg-rose-900/40 border-rose-500 text-rose-200',
+                    color: 'text-rose-400 hc-light:text-black',
+                    activeBg: 'bg-rose-900/40 hc-light:bg-black hc-light:text-white border-rose-500 text-rose-200',
                   },
                   {
                     id: 'branches' as NavigationTab,
                     label: 'Branches',
                     desc: 'Branch Network',
                     icon: Building2,
-                    color: 'text-emerald-400',
-                    activeBg: 'bg-emerald-900/40 border-emerald-500 text-emerald-200',
+                    color: 'text-emerald-400 hc-light:text-black',
+                    activeBg: 'bg-emerald-900/40 hc-light:bg-black hc-light:text-white border-emerald-500 text-emerald-200',
                   },
                   {
                     id: 'settings' as NavigationTab,
                     label: 'Settings',
-                    desc: 'Format & offsets',
+                    desc: 'Theme, format & offsets',
                     icon: Settings,
-                    color: 'text-slate-300',
-                    activeBg: 'bg-indigo-900/40 border-indigo-500 text-indigo-200',
+                    color: 'text-slate-300 hc-light:text-black',
+                    activeBg: 'bg-indigo-900/40 hc-light:bg-black hc-light:text-white border-indigo-500 text-indigo-200',
                   },
                   {
                     id: 'logout' as const,
                     label: 'Sign Out',
                     desc: 'End session',
                     icon: LogOut,
-                    color: 'text-rose-400',
+                    color: 'text-rose-400 hc-light:text-rose-700',
                     activeBg: '',
                     isLogout: true,
                   },
@@ -912,6 +933,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 return sectionItems.map((item, index) => {
                   const isUnpaired = sectionItems.length % 2 !== 0 && index === sectionItems.length - 1;
+                  const isActive = !item.isLogout && activeTab === item.id;
                   return (
                     <button
                       key={item.id}
@@ -927,18 +949,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                         isUnpaired ? 'col-span-2 justify-center py-3.5' : ''
                       } ${
                         item.isLogout
-                          ? 'bg-rose-950/40 border-rose-800/50 text-rose-300 hover:bg-rose-900/50'
-                          : activeTab === item.id
+                          ? 'bg-rose-950/40 hc-light:bg-rose-50 border-rose-800/50 hc-light:border-rose-700 text-rose-300 hc-light:text-rose-900 hover:bg-rose-900/50 hc-light:hover:bg-rose-100'
+                          : isActive
                             ? `${item.activeBg} font-bold`
-                            : 'bg-slate-800/80 border-slate-700/80 text-slate-200 hover:bg-slate-700'
+                            : 'bg-slate-800/80 hc-light:bg-zinc-50 hc-dark:bg-zinc-950 hc-amber:bg-black border-slate-700/80 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 text-slate-200 hc-light:text-black hc-amber:text-amber-200 hover:bg-slate-700 hc-light:hover:bg-zinc-100'
                       }`}
                     >
-                      <item.icon className={`w-4 h-4 ${item.color} shrink-0`} />
+                      <item.icon className={`w-4 h-4 ${isActive ? 'hc-light:text-white' : item.color} shrink-0`} />
                       <div>
                         <span className="block font-bold">{item.label}</span>
                         <span
                           className={`text-[10px] ${
-                            item.isLogout ? 'text-rose-400/80' : 'text-slate-400'
+                            item.isLogout ? 'text-rose-400/80 hc-light:text-rose-800' : isActive ? 'text-slate-300 hc-light:text-zinc-200' : 'text-slate-400 hc-light:text-slate-700'
                           }`}
                         >
                           {item.desc}

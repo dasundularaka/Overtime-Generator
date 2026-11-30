@@ -20,14 +20,14 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-xs w-[calc(100vw-2rem)] sm:w-auto rounded-2xl bg-slate-900 text-white px-4 py-3 shadow-2xl border border-slate-700/80 flex items-center gap-3 animate-fade-in"
+        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-xs w-[calc(100vw-2rem)] sm:w-auto rounded-2xl bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-200 hc-light:text-black px-4 py-3 shadow-2xl border border-slate-700/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex items-center gap-3 animate-fade-in"
       >
-        <div className="w-8 h-8 rounded-xl bg-indigo-600/30 border border-indigo-400/30 flex items-center justify-center shrink-0">
-          <RefreshCw className="w-4 h-4 text-indigo-300 animate-spin" />
+        <div className="w-8 h-8 rounded-xl bg-indigo-600/30 hc-light:bg-black border border-indigo-400/30 hc-dark:border-white hc-amber:border-amber-400 flex items-center justify-center shrink-0">
+          <RefreshCw className="w-4 h-4 text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-white animate-spin" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-bold text-white leading-tight">Updating Application...</p>
-          <p className="text-[11px] text-slate-300 truncate mt-0.5">
+          <p className="text-xs font-bold text-white hc-amber:text-amber-200 hc-light:text-black leading-tight">Updating Application...</p>
+          <p className="text-[11px] text-slate-300 hc-dark:text-white/80 hc-amber:text-amber-300/80 hc-light:text-black truncate mt-0.5">
             Applying latest release seamlessly
           </p>
         </div>
@@ -44,16 +44,16 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-sm w-[calc(100vw-2rem)] rounded-2xl bg-white text-slate-900 p-4 shadow-2xl border border-indigo-200 flex flex-col gap-3 animate-fade-in"
+        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-sm w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black p-4 shadow-2xl border border-indigo-200 dark:border-indigo-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex flex-col gap-3 animate-fade-in"
       >
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 text-indigo-600">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border border-indigo-100 dark:border-indigo-800 flex items-center justify-center shrink-0 text-indigo-600 dark:text-indigo-400">
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900">New Update Ready</p>
-              <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
+              <p className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">New Update Ready</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 hc-dark:text-white/90 hc-amber:text-amber-300/90 hc-light:text-black leading-relaxed mt-0.5">
                 {otaState.releaseNotes ||
                   'A new version was released. It will apply automatically once your draft is saved.'}
               </p>
@@ -62,7 +62,7 @@ export const OTAUpdateBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => setDismissedVersion(otaState.availableVersion)}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer shrink-0"
+            className="p-1 rounded-lg text-slate-400 dark:text-slate-400 hc-light:text-black hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
             aria-label="Dismiss update notice"
           >
             <X className="w-3.5 h-3.5" />
@@ -73,14 +73,14 @@ export const OTAUpdateBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => setDismissedVersion(otaState.availableVersion)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer"
           >
             Finish Editing First
           </button>
           <button
             type="button"
             onClick={() => applyOtaUpdate()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Apply Now</span>

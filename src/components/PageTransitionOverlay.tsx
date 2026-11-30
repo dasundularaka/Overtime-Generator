@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatedClockIcon } from './AnimatedClockIcon';
+import { useTheme } from '../context/ThemeContext';
 
 interface PageTransitionOverlayProps {
   isVisible: boolean;
@@ -14,6 +15,9 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
 }) => {
   const [shouldRender, setShouldRender] = useState(isVisible);
   const [isFadedIn, setIsFadedIn] = useState(false);
+  const { isDark, resolvedTheme } = useTheme();
+  const iconColor =
+    resolvedTheme === 'hc-amber' ? '#FFE066' : isDark ? '#FFFFFF' : '#000000';
 
   useEffect(() => {
     let fadeOutTimer: ReturnType<typeof setTimeout> | undefined;
@@ -21,12 +25,10 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
 
     if (isVisible) {
       setShouldRender(true);
-      // Ensure the element is mounted cleanly and fade in immediately
       animFrame = requestAnimationFrame(() => {
         setIsFadedIn(true);
       });
     } else {
-      // Trigger smooth fade-out transition
       setIsFadedIn(false);
       fadeOutTimer = setTimeout(() => {
         setShouldRender(false);
@@ -52,28 +54,28 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
       {/* 50% transparent base backdrop blur */}
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-md" />
 
-      {/* Animated pure white background spreading outward from center across whole screen */}
-      <div className="absolute inset-0 bg-white animate-white-spread pointer-events-none" />
+      {/* Animated background spreading outward from center across whole screen */}
+      <div className="absolute inset-0 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white animate-white-spread pointer-events-none" />
 
       <div className="relative z-10 flex flex-col items-center justify-center space-y-4 p-6 text-center animate-scale-in max-w-sm w-full">
-        {/* Logo container starting at the center */}
-        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-3xl bg-white border border-slate-200/80 shadow-2xl shadow-slate-300/60 p-4 ring-2 ring-slate-100 overflow-hidden">
-          <div className="absolute inset-0 bg-radial from-slate-50 via-transparent to-transparent pointer-events-none" />
-          <AnimatedClockIcon className="relative z-10 w-16 h-16 sm:w-20 sm:h-20" color="#000000" />
+        {/* Logo container */}
+        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/80 dark:border-slate-700 hc-dark:border-white hc-light:border-black shadow-2xl shadow-slate-300/60 dark:shadow-black/60 p-4 ring-2 ring-slate-100 dark:ring-slate-800 overflow-hidden">
+          <div className="absolute inset-0 bg-radial from-slate-50 dark:from-slate-800/40 via-transparent to-transparent pointer-events-none" />
+          <AnimatedClockIcon className="relative z-10 w-16 h-16 sm:w-20 sm:h-20" color={iconColor} />
         </div>
 
         {/* Branded Loading Typography */}
         <div className="space-y-1.5 animate-fade-in">
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight drop-shadow-2xs">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white hc-light:text-black hc-amber:text-amber-200 tracking-tight drop-shadow-2xs">
             Overtime Claim Manager
           </h2>
           {message && (
-            <p className="text-xs font-bold text-indigo-600">
+            <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-amber-300 hc-light:text-blue-800 hc-amber:text-amber-300">
               {message}
             </p>
           )}
           {subMessage && (
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black font-medium">
               {subMessage}
             </p>
           )}

@@ -31,6 +31,7 @@ import {
 import { getCallingName } from './utils/userNameHelper';
 import { ScreenAnimationsOverlay } from './components/ScreenAnimationsOverlay';
 import { testFirestoreAnimationConnection } from './services/animationSettingsService';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 
 const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }> = {
   dashboard: { message: 'Loading Dashboard...', subMessage: 'Summarizing claims and monthly statistics...' },
@@ -49,6 +50,11 @@ const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }>
 
 function AppContent() {
   const { currentUser, userProfile, isSuperAdmin, isAdmin, loading, isLoggingOut, refreshUserProfile } = useAuth();
+  const { bindUserSyncTarget } = useTheme();
+
+  useEffect(() => {
+    bindUserSyncTarget(userProfile?.id || currentUser?.uid || null, userProfile?.themePreference);
+  }, [userProfile?.id, currentUser?.uid, userProfile?.themePreference, bindUserSyncTarget]);
   const [activeTab, setActiveTab] = useState<NavigationTab>(() => {
     const restored = consumeRestoredTabAfterOta();
     if (restored && restored in TAB_TITLES) {
@@ -301,7 +307,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 flex flex-col font-sans overflow-x-clip">
+    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-slate-900 dark:text-slate-100 hc-dark:text-white hc-light:text-black flex flex-col font-sans overflow-x-clip transition-colors duration-150">
       {/* Inter-Pages Transmission with White Background Expanding from Center */}
       <PageTransitionOverlay
         isVisible={pageTransition.isVisible}
@@ -378,13 +384,13 @@ function AppContent() {
       </main>
 
       {/* Footer (Desktop only) */}
-      <footer className="mt-auto border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 hidden md:block">
+      <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <strong>OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
+            <strong className="text-slate-900 dark:text-white hc-light:text-black">OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-400">
-            <span>Signed in as: <strong className="text-slate-700">{getCallingName(userProfile, currentUser.email || 'User')}</strong> ({isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'})</span>
+          <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
+            <span>Signed in as: <strong className="text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black">{getCallingName(userProfile, currentUser.email || 'User')}</strong> ({isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'})</span>
           </div>
         </div>
       </footer>
@@ -410,11 +416,13 @@ export default function App() {
       onBackHome={() => window.location.reload()}
       backHomeLabel="Reload App"
     >
-      <AuthProvider>
-        <AppContent />
-        <ScreenAnimationsOverlay />
-        <OTAUpdateBanner />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppContent />
+          <ScreenAnimationsOverlay />
+          <OTAUpdateBanner />
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

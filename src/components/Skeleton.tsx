@@ -13,7 +13,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ className = '', style }) => 
     <div
       style={style}
       aria-hidden="true"
-      className={`animate-pulse bg-slate-200/80 rounded-lg ${className}`}
+      className={`animate-pulse bg-slate-200/80 dark:bg-slate-800 hc-dark:bg-zinc-800 hc-amber:bg-amber-950/70 hc-light:bg-zinc-300 rounded-lg ${className}`}
     />
   );
 };
@@ -27,7 +27,7 @@ export const KpiGridSkeleton: React.FC<{ count?: number }> = ({ count = 5 }) => 
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/90 flex flex-col justify-between"
+          className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200/90 dark:border-slate-800 hc-dark:border-white/40 hc-amber:border-amber-400/50 hc-light:border-black flex flex-col justify-between"
         >
           <div className="flex items-center justify-between">
             <Skeleton className="h-3 w-28 rounded-md" />
@@ -37,7 +37,7 @@ export const KpiGridSkeleton: React.FC<{ count?: number }> = ({ count = 5 }) => 
             <Skeleton className="h-7 w-32 rounded-lg" />
             <Skeleton className="h-3.5 w-20 rounded-md" />
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20 hc-dark:border-white/20 hc-amber:border-amber-400/30 flex items-center justify-between">
             <Skeleton className="h-3 w-16 rounded-md" />
             <Skeleton className="h-3 w-12 rounded-md" />
           </div>
@@ -67,7 +67,7 @@ export const TableSkeleton: React.FC<TableSkeletonProps> = ({
     <div className="w-full overflow-hidden">
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="bg-slate-50/80 border-b border-slate-200">
+          <tr className="bg-slate-50/80 dark:bg-slate-800/80 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/30 hc-light:bg-zinc-100 border-b border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40">
             {showCheckbox && (
               <th className="py-3 px-3 w-10 text-center">
                 <Skeleton className="w-4 h-4 mx-auto rounded" />
@@ -84,9 +84,9 @@ export const TableSkeleton: React.FC<TableSkeletonProps> = ({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-light:divide-black/20 hc-dark:divide-white/20 hc-amber:divide-amber-400/20">
           {Array.from({ length: rows }).map((_, rIdx) => (
-            <tr key={rIdx} className="hover:bg-slate-50/40">
+            <tr key={rIdx} className="hover:bg-slate-50/40 dark:hover:bg-slate-800/40">
               {showCheckbox && (
                 <td className="py-3.5 px-3 text-center">
                   <Skeleton className="w-4 h-4 mx-auto rounded" />
@@ -127,7 +127,7 @@ export const MobileCardListSkeleton: React.FC<{ count?: number }> = ({ count = 4
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl p-4 bg-white border border-slate-200/90 shadow-xs space-y-3"
+          className="rounded-2xl p-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/90 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 shadow-xs space-y-3"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -139,7 +139,7 @@ export const MobileCardListSkeleton: React.FC<{ count?: number }> = ({ count = 4
             </div>
             <Skeleton className="h-5 w-20 rounded-full" />
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20 flex items-center justify-between">
             <Skeleton className="h-3 w-28 rounded-md" />
             <Skeleton className="h-4 w-16 rounded-md" />
           </div>
@@ -161,7 +161,7 @@ export const CardGridSkeleton: React.FC<{
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/90 space-y-4"
+          className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200/90 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 space-y-4"
         >
           <div className="flex items-start gap-3">
             <Skeleton className="h-11 w-11 rounded-xl shrink-0" />
@@ -173,12 +173,12 @@ export const CardGridSkeleton: React.FC<{
               </div>
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 space-y-2.5">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20 space-y-2.5">
             <Skeleton className="h-3 w-full rounded-md" />
             <Skeleton className="h-3 w-3/4 rounded-md" />
             <Skeleton className="h-3 w-1/2 rounded-md" />
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20 flex items-center justify-between">
             <Skeleton className="h-4 w-20 rounded-md" />
             <div className="flex items-center gap-1.5">
               <Skeleton className="h-7 w-7 rounded-lg" />
@@ -198,7 +198,7 @@ export const CalendarGridSkeleton: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-5 w-full max-w-[min(100%,64dvh)] mx-auto">
       {/* Separated Year Changer & Month Changer Skeleton */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-3.5 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/20">
         <Skeleton className="h-10 w-full sm:w-40 rounded-xl" />
         <Skeleton className="h-10 w-full sm:w-52 rounded-xl" />
       </div>
@@ -215,7 +215,7 @@ export const CalendarGridSkeleton: React.FC = () => {
         {Array.from({ length: 35 }).map((_, idx) => (
           <div
             key={idx}
-            className="aspect-square w-full rounded-lg sm:rounded-xl border border-slate-200/80 bg-white flex items-center justify-center"
+            className="aspect-square w-full rounded-lg sm:rounded-xl border border-slate-200/80 dark:border-slate-800 hc-light:border-black/40 hc-dark:border-white/30 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black flex items-center justify-center"
           >
             <Skeleton className="h-5 w-5 sm:h-6 sm:w-6 rounded-md" />
           </div>

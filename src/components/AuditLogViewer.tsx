@@ -217,27 +217,27 @@ export const AuditLogViewer: React.FC = () => {
 
   const getActionBadgeColor = (action: AuditActionType) => {
     if (action.includes('CREATE') || action.includes('ADD') || action.includes('IMPORT') || action.includes('RESTORE')) {
-      return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
     if (action.includes('DELETE') || (action.includes('RESET') && action.includes('FACTORY'))) {
-      return 'bg-rose-50 text-rose-800 border-rose-200';
+      return 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
     if (action.includes('PASSWORD')) {
-      return 'bg-amber-50 text-amber-900 border-amber-200';
+      return 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
     if (action.includes('UPDATE') || action.includes('EDIT') || action.includes('TOGGLE')) {
-      return 'bg-blue-50 text-blue-800 border-blue-200';
+      return 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
     if (action.includes('LOGIN') || action.includes('LOGOUT')) {
-      return 'bg-slate-100 text-slate-800 border-slate-200';
+      return 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400';
     }
     if (action.includes('EXPORT') || action.includes('DOWNLOAD') || action.includes('PDF')) {
-      return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+      return 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
     if (action.includes('GOOGLE') || action.includes('EMAIL')) {
-      return 'bg-sky-50 text-sky-800 border-sky-200';
+      return 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
     }
-    return 'bg-purple-50 text-purple-800 border-purple-200';
+    return 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400';
   };
 
   const getActionIcon = (action: AuditActionType) => {
@@ -280,7 +280,7 @@ export const AuditLogViewer: React.FC = () => {
   return (
     <div className="space-y-6 pb-20 md:pb-10 font-sans w-full max-w-full">
       {/* Header Banner - Gradual layout & responsive typography */}
-      <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-7 md:p-8 text-white shadow-xl border border-slate-800">
+      <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hc-dark:bg-none hc-dark:bg-black hc-amber:bg-none hc-amber:bg-black hc-light:bg-none hc-light:bg-black p-5 sm:p-7 md:p-8 text-white shadow-xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -377,7 +377,7 @@ export const AuditLogViewer: React.FC = () => {
       </div>
 
       {/* Filter and Control Bar - Perfectly auto-adjusting for desktop & mobile */}
-      <div className="rounded-2xl bg-white p-3.5 sm:p-4 shadow-xs border border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 text-xs">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 text-xs">
         {/* Search Input */}
         <div className="relative flex-1 min-w-0 w-full">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -386,12 +386,12 @@ export const AuditLogViewer: React.FC = () => {
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search by User Name, PF No (e.g. PF123456), Branch, Action, or Modified Values..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-8 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 py-2 pl-9 pr-8 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -405,8 +405,8 @@ export const AuditLogViewer: React.FC = () => {
             onClick={() => setOnlyRealChanges(!onlyRealChanges)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               onlyRealChanges
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 hc-light:bg-black hc-light:text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
             }`}
             title="Toggle to view only audit records where real changes occurred"
           >
@@ -414,7 +414,7 @@ export const AuditLogViewer: React.FC = () => {
             <span>Real Changes Only</span>
             <span
               className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
-                onlyRealChanges ? 'bg-white text-indigo-700' : 'bg-slate-200 text-slate-800'
+                onlyRealChanges ? 'bg-white text-indigo-700 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
               }`}
             >
               {stats.realChanges}
@@ -427,7 +427,7 @@ export const AuditLogViewer: React.FC = () => {
             <select
               value={selectedActionCategory}
               onChange={e => setSelectedActionCategory(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 font-semibold focus:ring-1 focus:ring-indigo-500"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
             >
               <option value="ALL">All Categories</option>
               <option value="CLAIMS">Claims (Create, Edit, Delete, Export)</option>
@@ -447,7 +447,7 @@ export const AuditLogViewer: React.FC = () => {
             <select
               value={selectedBranch}
               onChange={e => setSelectedBranch(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 font-semibold focus:ring-1 focus:ring-indigo-500"
+              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
             >
               <option value="ALL">All Branches</option>
               {availableBranches.map(b => (
@@ -467,7 +467,7 @@ export const AuditLogViewer: React.FC = () => {
                 setSelectedBranch('ALL');
                 setOnlyRealChanges(false);
               }}
-              className="text-slate-500 hover:text-slate-800 text-[11px] font-semibold px-2 py-1 underline"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white text-[11px] font-semibold px-2 py-1 underline cursor-pointer"
             >
               Reset
             </button>
@@ -477,7 +477,7 @@ export const AuditLogViewer: React.FC = () => {
 
       {/* Main Ledger Display */}
       {loading ? (
-        <div className="rounded-2xl bg-white p-4 shadow-xs border border-slate-200">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400">
           <TableSkeleton
             rows={8}
             cols={6}
@@ -485,10 +485,10 @@ export const AuditLogViewer: React.FC = () => {
           />
         </div>
       ) : filteredLogs.length === 0 ? (
-        <div className="rounded-2xl bg-white p-12 text-center shadow-xs border border-slate-200">
-          <AlertCircle className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-sm font-bold text-slate-800">No matching audit records</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-12 text-center shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
+          <AlertCircle className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">No matching audit records</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-1 max-w-md mx-auto">
             {onlyRealChanges
               ? 'No records with genuine field modifications match your criteria.'
               : searchQuery
@@ -503,21 +503,21 @@ export const AuditLogViewer: React.FC = () => {
                 setSelectedBranch('ALL');
                 setOnlyRealChanges(false);
               }}
-              className="mt-4 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
+              className="mt-4 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-bold transition cursor-pointer"
             >
               Clear Filters
             </button>
           )}
         </div>
       ) : (
-        <div className="rounded-2xl bg-white shadow-xs border border-slate-200 overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden">
           {/* ========================================================================= */}
           {/* DESKTOP TABLE VIEW (>= md screens) - Structured, Gradual, Proportional   */}
           {/* ========================================================================= */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs table-fixed">
               <thead>
-                <tr className="bg-slate-50 text-slate-600 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 select-none">
+                <tr className="bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/40 hc-amber:border-amber-400/50 select-none">
                   <th className="py-3 px-3.5 w-32">Timestamp</th>
                   <th className="py-3 px-3.5 w-44">Action</th>
                   <th className="py-3 px-3.5 w-48">Performed By</th>
@@ -526,7 +526,7 @@ export const AuditLogViewer: React.FC = () => {
                   <th className="py-3 px-3.5 w-24 text-center">Inspect</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-neutral-800 hc-amber:divide-amber-400/20">
                 {filteredLogs.map(log => {
                   const { date, time } = formatTimestamp(log.timestamp);
                   const diffs = logDiffMap.get(log.id) || [];
@@ -535,12 +535,12 @@ export const AuditLogViewer: React.FC = () => {
                   return (
                     <tr
                       key={log.id}
-                      className="hover:bg-slate-50/80 transition-colors group"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20 transition-colors group"
                     >
                       {/* 1. Timestamp */}
                       <td className="py-3 px-3.5 align-middle">
-                        <div className="font-semibold text-slate-900 text-[11px]">{date}</div>
-                        <div className="font-mono text-[10px] text-slate-400 mt-0.5">{time}</div>
+                        <div className="font-semibold text-slate-900 dark:text-white hc-amber:text-amber-100 text-[11px]">{date}</div>
+                        <div className="font-mono text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{time}</div>
                       </td>
 
                       {/* 2. Unique Action Badge */}
@@ -555,7 +555,7 @@ export const AuditLogViewer: React.FC = () => {
                             {getActionIcon(log.action)}
                             <span className="truncate">{log.actionLabel || log.action}</span>
                           </span>
-                          <span className="font-mono text-[9px] text-slate-400 pl-0.5 tracking-wider truncate max-w-full">
+                          <span className="font-mono text-[9px] text-slate-400 dark:text-slate-500 pl-0.5 tracking-wider truncate max-w-full">
                             {log.action}
                           </span>
                         </div>
@@ -565,14 +565,14 @@ export const AuditLogViewer: React.FC = () => {
                       <td className="py-3 px-3.5 align-middle">
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-slate-900 truncate max-w-[120px]">
+                            <span className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate max-w-[120px]">
                               {log.userName}
                             </span>
-                            <span className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1 py-0.2 rounded shrink-0">
+                            <span className="font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 px-1 py-0.2 rounded shrink-0">
                               {log.userPfNumber}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
+                          <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                             <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
                             <span className="truncate">{log.userBranch}</span>
                             {log.userDepartment && (
@@ -585,13 +585,13 @@ export const AuditLogViewer: React.FC = () => {
                       {/* 4. Target Entity (Clean description + Target ID) */}
                       <td className="py-3 px-3.5 align-middle">
                         <div
-                          className="font-medium text-slate-800 line-clamp-2 leading-relaxed"
+                          className="font-medium text-slate-800 dark:text-slate-200 hc-amber:text-amber-100 line-clamp-2 leading-relaxed"
                           title={log.targetDescription}
                         >
                           {log.targetDescription}
                         </div>
                         {log.targetId && (
-                          <div className="font-mono text-[10px] text-slate-400 mt-0.5 truncate">
+                          <div className="font-mono text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">
                             ID: {log.targetId}
                           </div>
                         )}
@@ -602,8 +602,8 @@ export const AuditLogViewer: React.FC = () => {
                         {hasRealChanges ? (
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700">
-                                <GitCompare className="w-3 h-3 text-indigo-600 shrink-0" />
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300">
+                                <GitCompare className="w-3 h-3 text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 shrink-0" />
                                 <span>
                                   {diffs.length} modified field{diffs.length === 1 ? '' : 's'}
                                 </span>
@@ -612,28 +612,28 @@ export const AuditLogViewer: React.FC = () => {
 
                             {/* Concise 1-line Before -> After Preview */}
                             <div className="flex items-center gap-1 text-[10px] truncate max-w-full">
-                              <span className="font-semibold text-slate-700 truncate max-w-[70px]">
+                              <span className="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[70px]">
                                 {diffs[0].label}:
                               </span>
-                              <span className="px-1 py-0.2 rounded bg-rose-50 text-rose-700 font-mono line-through truncate max-w-[75px] border border-rose-100">
+                              <span className="px-1 py-0.2 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-mono line-through truncate max-w-[75px] border border-rose-100 dark:border-rose-800">
                                 {diffs[0].formattedBefore}
                               </span>
                               <ArrowRight className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                              <span className="px-1 py-0.2 rounded bg-emerald-50 text-emerald-800 font-mono font-bold truncate max-w-[75px] border border-emerald-100">
+                              <span className="px-1 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-mono font-bold truncate max-w-[75px] border border-emerald-100 dark:border-emerald-800">
                                 {diffs[0].formattedAfter}
                               </span>
                             </div>
 
                             {diffs.length > 1 && (
-                              <span className="text-[10px] text-slate-400 block italic">
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 block italic">
                                 +{diffs.length - 1} more fields modified
                               </span>
                             )}
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-                            <span className="text-slate-300 select-none">&mdash;</span>
-                            <span className="text-[11px] text-slate-400 font-normal">No field changes</span>
+                            <span className="text-slate-300 dark:text-slate-600 select-none">&mdash;</span>
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">No field changes</span>
                           </div>
                         )}
                       </td>
@@ -647,8 +647,8 @@ export const AuditLogViewer: React.FC = () => {
                           }}
                           className={`inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
                             hasRealChanges
-                              ? 'bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200'
-                              : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200'
+                              ? 'bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-600 hover:text-white text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-white hc-dark:text-black hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400'
+                              : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400'
                           }`}
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -665,7 +665,7 @@ export const AuditLogViewer: React.FC = () => {
           {/* ========================================================================= */}
           {/* MOBILE CARD VIEW (< md screens) - Fully Responsive Auto-Adjusting        */}
           {/* ========================================================================= */}
-          <div className="block md:hidden divide-y divide-slate-100">
+          <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-neutral-800 hc-amber:divide-amber-400/20">
             {filteredLogs.map(log => {
               const { date, time } = formatTimestamp(log.timestamp);
               const diffs = logDiffMap.get(log.id) || [];
@@ -673,7 +673,7 @@ export const AuditLogViewer: React.FC = () => {
               const isExpanded = expandedMobileLogId === log.id;
 
               return (
-                <div key={log.id} className="p-4 space-y-2.5 hover:bg-slate-50/50 transition">
+                <div key={log.id} className="p-4 space-y-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                   {/* Top Bar: Action Badge + Timestamp */}
                   <div className="flex items-start justify-between gap-2">
                     <span
@@ -684,18 +684,18 @@ export const AuditLogViewer: React.FC = () => {
                       {getActionIcon(log.action)}
                       <span>{log.actionLabel || log.action}</span>
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono shrink-0">
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono shrink-0">
                       {date} {time}
                     </span>
                   </div>
 
                   {/* Target Description */}
                   <div>
-                    <p className="text-xs font-bold text-slate-800 leading-snug">
+                    <p className="text-xs font-bold text-slate-800 dark:text-white hc-amber:text-amber-100 leading-snug">
                       {log.targetDescription}
                     </p>
                     {log.targetId && (
-                      <span className="text-[10px] font-mono text-slate-400 block mt-0.5">
+                      <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 block mt-0.5">
                         ID: {log.targetId}
                       </span>
                     )}
@@ -703,17 +703,17 @@ export const AuditLogViewer: React.FC = () => {
 
                   {/* Real Changes Section - ONLY shown if real changes exist */}
                   {hasRealChanges && (
-                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/50 text-xs space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1">
-                          <GitCompare className="w-3 h-3 text-indigo-600" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 flex items-center gap-1">
+                          <GitCompare className="w-3 h-3 text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300" />
                           <span>
                             {diffs.length} Modified Field{diffs.length === 1 ? '' : 's'}
                           </span>
                         </span>
                         <button
                           onClick={() => setExpandedMobileLogId(isExpanded ? null : log.id)}
-                          className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5"
+                          className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:underline flex items-center gap-0.5 cursor-pointer"
                         >
                           <span>{isExpanded ? 'Hide' : 'Quick View'}</span>
                           {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -723,12 +723,12 @@ export const AuditLogViewer: React.FC = () => {
                       {/* Collapsed top change preview */}
                       {!isExpanded && (
                         <div className="flex items-center gap-1.5 text-[11px] truncate">
-                          <span className="font-semibold text-slate-700">{diffs[0].label}:</span>
-                          <span className="text-rose-700 bg-rose-50 px-1 py-0.2 rounded font-mono text-[10px] line-through truncate max-w-[100px]">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">{diffs[0].label}:</span>
+                          <span className="text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 px-1 py-0.2 rounded font-mono text-[10px] line-through truncate max-w-[100px]">
                             {diffs[0].formattedBefore}
                           </span>
                           <ArrowRight className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                          <span className="text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded font-mono font-bold text-[10px] truncate max-w-[100px]">
+                          <span className="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1 py-0.2 rounded font-mono font-bold text-[10px] truncate max-w-[100px]">
                             {diffs[0].formattedAfter}
                           </span>
                         </div>
@@ -736,16 +736,16 @@ export const AuditLogViewer: React.FC = () => {
 
                       {/* Expanded In-Place Diff View */}
                       {isExpanded && (
-                        <div className="mt-2 space-y-2 border-t border-slate-200 pt-2">
+                        <div className="mt-2 space-y-2 border-t border-slate-200 dark:border-slate-700 pt-2">
                           {diffs.map((d, i) => (
-                            <div key={i} className="p-2 rounded-lg bg-white border border-slate-200 space-y-1">
-                              <span className="text-[10px] font-bold text-slate-700 block">{d.label}</span>
+                            <div key={i} className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1">
+                              <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 block">{d.label}</span>
                               <div className="flex items-center gap-1.5 text-[11px]">
-                                <span className="p-1 rounded bg-rose-50 text-rose-800 font-mono text-[10px] line-through flex-1 text-center truncate">
+                                <span className="p-1 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 font-mono text-[10px] line-through flex-1 text-center truncate">
                                   {d.formattedBefore}
                                 </span>
                                 <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                                <span className="p-1 rounded bg-emerald-50 text-emerald-800 font-mono font-bold text-[10px] flex-1 text-center truncate">
+                                <span className="p-1 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-mono font-bold text-[10px] flex-1 text-center truncate">
                                   {d.formattedAfter}
                                 </span>
                               </div>
@@ -757,10 +757,10 @@ export const AuditLogViewer: React.FC = () => {
                   )}
 
                   {/* Actor Details Footer */}
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-50 text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-50 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-semibold text-slate-700">{log.userName}</span>
-                      <span className="font-mono text-indigo-600 font-bold bg-indigo-50 px-1.5 py-0.2 rounded text-[10px]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">{log.userName}</span>
+                      <span className="font-mono text-indigo-600 dark:text-indigo-300 font-bold bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300 px-1.5 py-0.2 rounded text-[10px]">
                         {log.userPfNumber}
                       </span>
                       <span>&bull;</span>
@@ -772,7 +772,7 @@ export const AuditLogViewer: React.FC = () => {
                         setSelectedLogForDetails(log);
                         setActiveModalTab('diff');
                       }}
-                      className="inline-flex items-center gap-1 text-indigo-600 font-bold text-[11px] hover:underline"
+                      className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 font-bold text-[11px] hover:underline cursor-pointer"
                     >
                       <Eye className="w-3 h-3" />
                       <span>Compare</span>
@@ -790,34 +790,34 @@ export const AuditLogViewer: React.FC = () => {
       {/* ========================================================================= */}
       {selectedLogForDetails && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-4xl modal-panel-safe bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92dvh]">
+          <div className="w-full max-w-4xl modal-panel-safe bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden flex flex-col max-h-[92dvh]">
             {/* Modal Header */}
-            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-dark:border-b hc-dark:border-white hc-amber:border-b hc-amber:border-amber-400 text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0" />
+                <ShieldCheck className="w-5 h-5 text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 shrink-0" />
                 <div>
                   <h3 className="font-bold text-sm sm:text-base">System Action &amp; Change Diff</h3>
                   <p className="text-[11px] text-slate-300">
-                    Log Record ID: <span className="font-mono text-indigo-300">{selectedLogForDetails.id}</span>
+                    Log Record ID: <span className="font-mono text-indigo-300 hc-amber:text-amber-300">{selectedLogForDetails.id}</span>
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedLogForDetails(null)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition"
+                className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Subnav Tabs */}
-            <div className="flex items-center gap-2 px-6 pt-3 border-b border-slate-200 bg-slate-50 text-xs">
+            <div className="flex items-center gap-2 px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-xs">
               <button
                 onClick={() => setActiveModalTab('diff')}
                 className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
                   activeModalTab === 'diff'
-                    ? 'border-indigo-600 text-indigo-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                    ? 'border-indigo-600 dark:border-indigo-400 text-indigo-600 dark:text-indigo-300 hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-300'
+                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
                 }`}
               >
                 <GitCompare className="w-3.5 h-3.5" />
@@ -827,8 +827,8 @@ export const AuditLogViewer: React.FC = () => {
                 onClick={() => setActiveModalTab('raw')}
                 className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
                   activeModalTab === 'raw'
-                    ? 'border-indigo-600 text-indigo-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-700'
+                    ? 'border-indigo-600 dark:border-indigo-400 text-indigo-600 dark:text-indigo-300 hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-300'
+                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -839,9 +839,9 @@ export const AuditLogViewer: React.FC = () => {
             {/* Modal Body */}
             <div className="p-5 sm:p-6 space-y-4 overflow-y-auto text-xs">
               {/* Event Metadata Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/50">
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Action</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Action</span>
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border mt-0.5 truncate max-w-full ${getActionBadgeColor(
                       selectedLogForDetails.action
@@ -851,33 +851,33 @@ export const AuditLogViewer: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Timestamp</span>
-                  <span className="font-mono text-slate-700 text-[11px] block mt-0.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Timestamp</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-200 text-[11px] block mt-0.5">
                     {new Date(selectedLogForDetails.timestamp).toLocaleString('en-US')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Actor</span>
-                  <span className="font-semibold text-slate-900 block mt-0.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Actor</span>
+                  <span className="font-semibold text-slate-900 dark:text-white hc-amber:text-amber-100 block mt-0.5">
                     {selectedLogForDetails.userName} ({selectedLogForDetails.userPfNumber})
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Branch / Unit</span>
-                  <span className="text-slate-700 block mt-0.5 truncate">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Branch / Unit</span>
+                  <span className="text-slate-700 dark:text-slate-300 block mt-0.5 truncate">
                     {selectedLogForDetails.userBranch}
-                    {selectedLogForDetails.userDepartment ? ` &bull; ${selectedLogForDetails.userDepartment}` : ''}
+                    {selectedLogForDetails.userDepartment ? ` • ${selectedLogForDetails.userDepartment}` : ''}
                   </span>
                 </div>
               </div>
 
               {/* Target Entity Card */}
               <div>
-                <span className="text-[11px] font-bold text-slate-700 block mb-1">Target Entity:</span>
-                <div className="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 block mb-1">Target Entity:</span>
+                <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 text-slate-900 dark:text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span className="font-semibold">{selectedLogForDetails.targetDescription}</span>
                   {selectedLogForDetails.targetId && (
-                    <span className="font-mono text-[10px] text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0">
+                    <span className="font-mono text-[10px] text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 px-2 py-0.5 rounded-lg shrink-0">
                       ID: {selectedLogForDetails.targetId}
                     </span>
                   )}
@@ -892,12 +892,12 @@ export const AuditLogViewer: React.FC = () => {
 
                     if (diffs.length === 0) {
                       return (
-                        <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-200 text-slate-500">
+                        <div className="p-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
                           <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                          <h4 className="text-xs font-bold text-slate-800">
+                          <h4 className="text-xs font-bold text-slate-800 dark:text-white">
                             No Field Modifications (Atomic System Event)
                           </h4>
-                          <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
                             This action ({selectedLogForDetails.actionLabel || selectedLogForDetails.action}) executed as an event record without modifying fields in an existing entity.
                           </p>
                         </div>
@@ -906,43 +906,43 @@ export const AuditLogViewer: React.FC = () => {
 
                     return (
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                        <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-white">
                           <span className="flex items-center gap-1.5">
-                            <GitCompare className="w-4 h-4 text-indigo-600" />
+                            <GitCompare className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300" />
                             <span>
                               {diffs.length} Modified Field{diffs.length === 1 ? '' : 's'} (Before vs After)
                             </span>
                           </span>
-                          <span className="text-[10px] font-normal text-slate-400">
+                          <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
                             Red: Previous Value &bull; Green: New Value
                           </span>
                         </div>
 
                         {/* Responsive Matrix: Side-by-side on desktop, cards on mobile */}
-                        <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                        <div className="border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 rounded-2xl overflow-hidden shadow-xs">
                           {/* Desktop Compare Table */}
                           <div className="hidden sm:block overflow-x-auto">
                             <table className="w-full text-left border-collapse text-xs table-fixed">
                               <thead>
-                                <tr className="bg-slate-100/90 text-slate-700 text-[10px] font-bold uppercase tracking-wider border-b border-slate-200">
+                                <tr className="bg-slate-100/90 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 text-slate-700 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
                                   <th className="py-2.5 px-3 w-44">Attribute</th>
                                   <th className="py-2.5 px-3">Before Changes (Previous)</th>
                                   <th className="py-2.5 px-1 w-6 text-center"></th>
                                   <th className="py-2.5 px-3">After Changes (New)</th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-slate-100">
+                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {diffs.map((d, index) => (
-                                  <tr key={index} className="hover:bg-slate-50/50">
+                                  <tr key={index} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                                     {/* Attribute Label */}
-                                    <td className="py-3 px-3 font-semibold text-slate-800 align-top">
-                                      <div className="font-bold text-slate-900">{d.label}</div>
-                                      <div className="text-[10px] font-mono text-slate-400">{d.field}</div>
+                                    <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200 align-top">
+                                      <div className="font-bold text-slate-900 dark:text-white">{d.label}</div>
+                                      <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500">{d.field}</div>
                                     </td>
 
                                     {/* Before State */}
                                     <td className="py-3 px-3 align-top">
-                                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono text-[11px] flex items-start gap-1.5">
+                                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 font-mono text-[11px] flex items-start gap-1.5">
                                         <MinusCircle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
                                         <span className="break-all leading-relaxed">
                                           {d.formattedBefore || '(None / Not Set)'}
@@ -957,8 +957,8 @@ export const AuditLogViewer: React.FC = () => {
 
                                     {/* After State */}
                                     <td className="py-3 px-3 align-top">
-                                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-mono font-bold text-[11px] flex items-start gap-1.5">
-                                        <PlusCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 font-mono font-bold text-[11px] flex items-start gap-1.5">
+                                        <PlusCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                                         <span className="break-all leading-relaxed">
                                           {d.formattedAfter || '(Deleted)'}
                                         </span>
@@ -971,22 +971,22 @@ export const AuditLogViewer: React.FC = () => {
                           </div>
 
                           {/* Mobile Compare Cards */}
-                          <div className="block sm:hidden divide-y divide-slate-100 p-3 space-y-3">
+                          <div className="block sm:hidden divide-y divide-slate-100 dark:divide-slate-800 p-3 space-y-3">
                             {diffs.map((d, index) => (
                               <div key={index} className="space-y-1.5 pt-2 first:pt-0">
-                                <div className="font-bold text-slate-800 text-[11px] flex items-center justify-between">
+                                <div className="font-bold text-slate-800 dark:text-white text-[11px] flex items-center justify-between">
                                   <span>{d.label}</span>
-                                  <span className="font-mono text-[9px] text-slate-400">{d.field}</span>
+                                  <span className="font-mono text-[9px] text-slate-400 dark:text-slate-500">{d.field}</span>
                                 </div>
                                 <div className="space-y-1">
-                                  <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 font-mono text-[10px] flex items-center gap-1.5">
+                                  <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 font-mono text-[10px] flex items-center gap-1.5">
                                     <MinusCircle className="w-3 h-3 text-rose-500 shrink-0" />
                                     <span className="truncate">
                                       {d.formattedBefore || '(None / Not Set)'}
                                     </span>
                                   </div>
-                                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 font-mono font-bold text-[10px] flex items-center gap-1.5">
-                                    <PlusCircle className="w-3 h-3 text-emerald-600 shrink-0" />
+                                  <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 font-mono font-bold text-[10px] flex items-center gap-1.5">
+                                    <PlusCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <span className="truncate">
                                       {d.formattedAfter || '(Deleted)'}
                                     </span>
@@ -1006,7 +1006,7 @@ export const AuditLogViewer: React.FC = () => {
               {activeModalTab === 'raw' && (
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-bold text-slate-700">Audit Document Payload (JSON):</span>
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">Audit Document Payload (JSON):</span>
                     <button
                       onClick={() =>
                         copyRawPayload({
@@ -1032,7 +1032,7 @@ export const AuditLogViewer: React.FC = () => {
                           details: selectedLogForDetails.details,
                         })
                       }
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                     >
                       {copiedRaw ? (
                         <>
@@ -1080,13 +1080,13 @@ export const AuditLogViewer: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
-                Action Code: <strong className="text-slate-700 font-mono">{selectedLogForDetails.action}</strong>
+            <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                Action Code: <strong className="text-slate-700 dark:text-slate-200 font-mono">{selectedLogForDetails.action}</strong>
               </span>
               <button
                 onClick={() => setSelectedLogForDetails(null)}
-                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-bold text-xs transition cursor-pointer"
               >
                 Close
               </button>

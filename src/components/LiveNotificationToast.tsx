@@ -245,7 +245,7 @@ export const LiveNotificationToast: React.FC = () => {
               }
             }}
             aria-label={`New notification: ${activeNotif.heading}. Click to view full details.`}
-            className={`pointer-events-auto animate-dynamic-island-dot flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 text-white border border-slate-700/80 shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`pointer-events-auto animate-dynamic-island-dot flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-slate-700/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isExpanded
                 ? 'h-10 sm:h-11 w-fit min-w-[min(64vw,15rem)] max-w-[min(92vw,26rem)] px-3.5 sm:px-4 gap-2.5 opacity-100 scale-100'
                 : isClosing
@@ -262,7 +262,7 @@ export const LiveNotificationToast: React.FC = () => {
 
             {/* Heading Only (Smoothly Revealed During Horizontal Expansion) */}
             <span
-              className={`text-xs sm:text-sm font-semibold text-white truncate transition-opacity duration-300 ${
+              className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black truncate transition-opacity duration-300 ${
                 isExpanded ? 'opacity-100 flex-1 min-w-0 delay-100' : 'opacity-0 w-0 overflow-hidden'
               }`}
             >
@@ -277,7 +277,7 @@ export const LiveNotificationToast: React.FC = () => {
                   e.stopPropagation();
                   dismissCurrent(activeNotif.id);
                 }}
-                className="p-1 -mr-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                className="p-1 -mr-1 rounded-full text-slate-400 hc-light:text-black hc-amber:text-amber-300 hover:text-white hc-light:hover:text-black hover:bg-white/10 hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
                 aria-label="Dismiss notification"
               >
                 <X className="w-3.5 h-3.5" />

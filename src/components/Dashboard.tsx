@@ -153,7 +153,7 @@ function SearchableSingleSelectDropdown<T>({
 
   return (
     <div className="min-w-0">
-      <div className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 truncate">
+      <div className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-300 hc-light:text-black mb-1 truncate">
         {label}
       </div>
       <div
@@ -169,38 +169,38 @@ function SearchableSingleSelectDropdown<T>({
             setIsOpen(true);
           }
         }}
-        className={`w-full h-10 px-2.5 sm:px-3 rounded-xl border bg-white flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer select-none transition ${
+        className={`w-full h-10 px-2.5 sm:px-3 rounded-xl border bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer select-none transition ${
           isOpen
-            ? 'border-indigo-500 ring-2 ring-indigo-500/20'
-            : 'border-slate-300 hover:border-slate-400'
+            ? 'border-indigo-500 dark:border-indigo-400 hc-dark:border-sky-400 hc-amber:border-amber-300 ring-2 ring-indigo-500/20'
+            : 'border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 hover:border-slate-400 dark:hover:border-slate-600'
         }`}
       >
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-          <span className="shrink-0 text-indigo-600">{icon}</span>
-          <span className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
+          <span className="shrink-0 text-indigo-600 dark:text-indigo-400 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black">{icon}</span>
+          <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
             {displayTriggerText}
           </span>
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-            isOpen ? 'rotate-180 text-indigo-600' : ''
+          className={`w-4 h-4 text-slate-400 dark:text-slate-400 hc-light:text-black shrink-0 transition-transform ${
+            isOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300' : ''
           }`}
         />
       </div>
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 dark:bg-black/70 backdrop-blur-xs animate-fade-in"
           onClick={() => setIsOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
+            className="w-full sm:max-w-md rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
           >
-            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 bg-slate-50/80 dark:bg-slate-800/80 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/30 hc-light:bg-zinc-100 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-indigo-600 shrink-0">{icon}</span>
-                <span className="text-xs font-bold text-slate-900 truncate">{label}</span>
+                <span className="text-indigo-600 dark:text-indigo-400 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">{icon}</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black truncate">{label}</span>
               </div>
               <div
                 role="button"
@@ -212,23 +212,23 @@ function SearchableSingleSelectDropdown<T>({
                     setIsOpen(false);
                   }
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 dark:text-slate-300 hc-light:text-black hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 transition cursor-pointer"
                 aria-label={`Close ${label} selector`}
               >
                 <X className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="p-3 border-b border-slate-100 bg-white shrink-0">
+            <div className="p-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/30 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder={placeholder}
-                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800"
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 rounded-xl focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
                 />
                 {searchTerm && (
                   <div
@@ -241,7 +241,7 @@ function SearchableSingleSelectDropdown<T>({
                         setSearchTerm('');
                       }
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
                     aria-label="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -250,7 +250,7 @@ function SearchableSingleSelectDropdown<T>({
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 py-1" role="listbox">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-light:divide-black/20 hc-dark:divide-white/20 py-1" role="listbox">
               {showAllRow && (
                 <div
                   role="option"
@@ -269,12 +269,12 @@ function SearchableSingleSelectDropdown<T>({
                   }}
                   className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                     selectedValue === 'ALL'
-                      ? 'bg-indigo-50 text-indigo-900 font-bold'
-                      : 'text-slate-700 hover:bg-slate-50 font-semibold'
+                      ? 'bg-indigo-50 dark:bg-indigo-500/20 hc-dark:bg-white/15 hc-amber:bg-amber-400/20 hc-light:bg-black hc-light:text-white text-indigo-900 dark:text-indigo-200 hc-amber:text-amber-300 font-bold'
+                      : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800 hc-light:hover:bg-zinc-100 font-semibold'
                   }`}
                 >
                   <span>{allLabel}</span>
-                  {selectedValue === 'ALL' && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                  {selectedValue === 'ALL' && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 hc-light:text-white hc-amber:text-amber-300 shrink-0" />}
                 </div>
               )}
 
@@ -300,18 +300,18 @@ function SearchableSingleSelectDropdown<T>({
                     }}
                     className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                       isSelected
-                        ? 'bg-indigo-50 text-indigo-900 font-bold'
-                        : 'text-slate-700 hover:bg-slate-50'
+                        ? 'bg-indigo-50 dark:bg-indigo-500/20 hc-dark:bg-white/15 hc-amber:bg-amber-400/20 hc-light:bg-zinc-200 text-indigo-900 dark:text-indigo-200 hc-amber:text-amber-300 hc-light:text-black font-bold'
+                        : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800 hc-light:hover:bg-zinc-100'
                     }`}
                   >
                     <div className="min-w-0 flex-1">{renderOption(item, isSelected)}</div>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />}
                   </div>
                 );
               })}
 
               {filteredOptions.length === 0 && !showAllRow && (
-                <div className="p-4 text-center text-xs text-slate-500">{emptyText}</div>
+                <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-light:text-black">{emptyText}</div>
               )}
             </div>
           </div>
@@ -930,28 +930,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="space-y-5 sm:space-y-6 pb-10 w-full">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-8 text-white shadow-xl border border-slate-800">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black p-5 sm:p-8 text-white hc-amber:text-amber-200 shadow-xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold mb-3 border border-indigo-500/30">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 hc-amber:bg-amber-400/20 text-indigo-300 hc-amber:text-amber-300 text-xs font-semibold mb-3 border border-indigo-500/30 hc-amber:border-amber-400/50">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Shift: 8:00 AM – 4:45 PM &bull; 15-Min Step Engine</span>
             </div>
-            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight">
+            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white hc-amber:text-amber-300">
               Welcome, {getCallingName(userProfile, 'User')}!
             </h1>
-            <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="mt-2 text-xs sm:text-sm text-slate-300 hc-amber:text-amber-100 leading-relaxed">
               General shift is 8:00 AM to 4:45 PM. Overtime is automatically generated in 15-minute intervals only for time worked after 4:45 PM, capped at your assigned limit ({userCap} hrs max/day).
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
-              <span className="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300 hc-amber:text-amber-200">
+              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 Shift: 08:00 - 16:45
               </span>
-              <span className="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 OT Starts After 4:45 PM
               </span>
-              <span className="bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 Claim Period: {lastMonthHeading}
               </span>
               <span className="bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-500/40">
@@ -964,7 +964,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('new-claim')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 text-xs font-bold shadow-md transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 hc-dark:bg-sky-500 hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white px-5 py-2.5 text-xs font-bold shadow-md transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Claim {lastMonthPeriod.month} OT</span>
@@ -972,10 +972,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('branches')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-100 px-5 py-2.5 text-xs font-semibold border border-slate-700 shadow-md transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300 text-slate-100 px-5 py-2.5 text-xs font-semibold border border-slate-700 shadow-md transition cursor-pointer"
               title="Access corporate bank branch network directory"
             >
-              <Building2 className="w-4 h-4 text-emerald-400" />
+              <Building2 className="w-4 h-4 text-emerald-400 hc-amber:text-amber-300" />
               <span>Branch Network</span>
             </button>
           </div>
@@ -984,17 +984,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Super Admin Analytics Filter (Dropdowns Only: Searchable Branch & User in Line 1; Year & Month in Line 2) */}
       {isSuperAdmin ? (
-        <div className="rounded-2xl sm:rounded-3xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200 space-y-3.5">
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 space-y-3.5">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/30 hc-dark:border-white/25 hc-amber:border-amber-400/30">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 border bg-amber-500/10 text-amber-600 border-amber-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 border bg-amber-500/10 text-amber-600 dark:text-amber-400 hc-amber:text-amber-300 border-amber-500/20 hc-light:border-black">
                 <Shield className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black">
                   Super Admin Analytics Filter
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-0.5 truncate">
                   Filter progress chart and claimed metrics by branch, staff member, year, and month.
                 </p>
               </div>
@@ -1020,7 +1020,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               }}
               renderOption={(b) => (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                  <span className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300 hc-light:text-black bg-slate-100 dark:bg-slate-800 hc-light:bg-zinc-200 border border-slate-200 dark:border-slate-700 hc-light:border-black px-1.5 py-0.5 rounded shrink-0 tabular-nums">
                     {b.code || '—'}
                   </span>
                   <span className="truncate font-semibold">{b.key}</span>
@@ -1043,13 +1043,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               renderOption={(u) => (
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                    <span className="font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hc-light:text-black bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-200 border border-indigo-200 dark:border-indigo-500/40 hc-light:border-black px-1.5 py-0.5 rounded shrink-0 tabular-nums">
                       {u.pf || 'No PF'}
                     </span>
                     <span className="truncate font-semibold">{u.name}</span>
                   </div>
                   {(u.fullName && u.fullName !== u.name) || u.branch ? (
-                    <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 hc-light:text-slate-700 truncate mt-0.5">
                       {u.fullName !== u.name ? `${u.fullName}${u.branch ? ' · ' : ''}` : ''}
                       {u.branch || ''}
                     </div>
@@ -1064,7 +1064,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="min-w-0">
               <label
                 htmlFor="super-admin-year-select"
-                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 truncate"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-300 hc-light:text-black mb-1 truncate"
               >
                 Year
               </label>
@@ -1072,7 +1072,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 id="super-admin-year-select"
                 value={chartYear}
                 onChange={(e) => setChartYear(Number(e.target.value))}
-                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500 cursor-pointer tabular-nums"
+                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer tabular-nums"
               >
                 {availableChartYears.map((y) => (
                   <option key={y} value={y}>
@@ -1085,7 +1085,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="min-w-0">
               <label
                 htmlFor="super-admin-month-select"
-                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 truncate"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-300 hc-light:text-black mb-1 truncate"
               >
                 Month
               </label>
@@ -1093,7 +1093,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 id="super-admin-month-select"
                 value={selectedMonthKey}
                 onChange={(e) => setSelectedMonthKey(e.target.value)}
-                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500 cursor-pointer"
+                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer"
               >
                 <option value="ALL">All</option>
                 {MONTH_NAMES.map((mName, idx) => (
@@ -1107,23 +1107,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       ) : isAdmin ? (
         /* Regular Branch Admin Scope & Chart Filter Bar (Same-Branch Only) */
-        <div className="rounded-2xl sm:rounded-3xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/30">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 border bg-indigo-50 text-indigo-600 border-indigo-200">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 border bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-600 dark:text-indigo-300 hc-light:text-black border-indigo-200 dark:border-indigo-500/30 hc-light:border-black">
                 <Users className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black">
                     Branch Analytics Filter
                   </h3>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold border border-slate-200">
-                    <Lock className="w-3 h-3 text-slate-500" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hc-light:bg-zinc-200 text-slate-700 dark:text-slate-200 hc-light:text-black text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hc-light:border-black">
+                    <Lock className="w-3 h-3 text-slate-500 dark:text-slate-400 hc-light:text-black" />
                     <span>{userProfile?.branch || 'Assigned Branch'}</span>
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-0.5 truncate">
                   Inspect overtime progress for staff in {userProfile?.branch || 'your branch'} only.
                 </p>
               </div>
@@ -1136,8 +1136,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onClick={() => handleSelectPreset('branch_all_users')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   userFilterMode === 'all'
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-indigo-600 text-white border-indigo-600 hc-light:bg-black hc-light:border-black shadow-2xs'
+                    : 'bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-950 hc-amber:bg-black text-slate-700 dark:text-slate-200 hc-light:text-black border-slate-200 dark:border-slate-700 hc-light:border-black hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 All Users (Same Branch)
@@ -1147,8 +1147,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onClick={() => setUserFilterMode('selected')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   userFilterMode === 'selected'
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-indigo-600 text-white border-indigo-600 hc-light:bg-black hc-light:border-black shadow-2xs'
+                    : 'bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-950 hc-amber:bg-black text-slate-700 dark:text-slate-200 hc-light:text-black border-slate-200 dark:border-slate-700 hc-light:border-black hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 Selected Users
@@ -1156,7 +1156,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectPreset('only_me')}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-slate-700 dark:text-slate-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 My Own Only
               </button>
@@ -1168,7 +1168,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="md:col-span-6">
               <label
                 htmlFor="dashboard-user-mode"
-                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-light:text-black hc-amber:text-amber-300 mb-1"
               >
                 User Scope
               </label>
@@ -1176,7 +1176,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 id="dashboard-user-mode"
                 value={userFilterMode}
                 onChange={(e) => setUserFilterMode(e.target.value as 'all' | 'selected')}
-                className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-hidden focus:border-indigo-500 cursor-pointer"
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer"
               >
                 <option value="all">
                   All Users ({selectableUsers.length} in {userProfile?.branch || 'Branch'})
@@ -1186,14 +1186,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             <div className="md:col-span-6 flex items-end justify-between md:justify-end gap-2 md:pt-5">
-              <span className="text-xs text-slate-500 truncate">
-                Active: <strong className="text-slate-800">{activeScopeSummary.scopeTag}</strong>
+              <span className="text-xs text-slate-500 dark:text-slate-400 hc-light:text-black truncate">
+                Active: <strong className="text-slate-800 dark:text-slate-100 hc-light:text-black hc-amber:text-amber-300">{activeScopeSummary.scopeTag}</strong>
               </span>
               {(userFilterMode !== 'all' || selectedUserIds.length > 0) && (
                 <button
                   type="button"
                   onClick={() => handleSelectPreset('branch_all_users')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hc-light:text-rose-800 hover:text-rose-700 shrink-0 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset</span>
@@ -1204,30 +1204,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           {/* Searchable Multi-User Picker */}
           {userFilterMode === 'selected' && (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 hc-light:border-black bg-slate-50/70 dark:bg-slate-950/70 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 p-3.5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="relative flex-1 min-w-0">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={userSearchQuery}
                     onChange={(e) => setUserSearchQuery(e.target.value)}
                     placeholder="Search staff by name or PF number..."
-                    className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-hidden focus:border-indigo-500"
+                    className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500"
                   />
                 </div>
                 <div className="flex items-center gap-2 shrink-0 text-xs">
                   <button
                     type="button"
                     onClick={() => setSelectedUserIds(filteredPickerUsers.map(u => u.id))}
-                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black border border-slate-300 dark:border-slate-700 hc-light:border-black text-slate-700 dark:text-slate-200 hc-light:text-black font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     Select Shown ({filteredPickerUsers.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedUserIds([])}
-                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black border border-slate-300 dark:border-slate-700 hc-light:border-black text-slate-600 dark:text-slate-300 hc-light:text-black font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -1244,7 +1244,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         key={uid}
                         type="button"
                         onClick={() => handleToggleUserSelection(uid)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold hover:bg-indigo-700 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hc-light:bg-black text-white text-[11px] font-semibold hover:bg-indigo-700 transition cursor-pointer"
                         title="Click to remove user"
                       >
                         <span className="truncate max-w-[160px]">{u.name}</span>
@@ -1257,7 +1257,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
 
               {filteredPickerUsers.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-500">
+                <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-light:text-black">
                   No staff found matching your branch/search criteria.
                 </div>
               ) : (
@@ -1271,21 +1271,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         onClick={() => handleToggleUserSelection(u.id)}
                         className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-xs transition cursor-pointer ${
                           isChecked
-                            ? 'bg-indigo-50 border-indigo-300 text-indigo-950 font-semibold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                            ? 'bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-200 border-indigo-300 dark:border-indigo-400 hc-light:border-black text-indigo-950 dark:text-indigo-100 hc-light:text-black font-semibold'
+                            : 'bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-slate-200 dark:border-slate-700 hc-light:border-black text-slate-700 dark:text-slate-200 hc-light:text-black hover:border-slate-300'
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="truncate font-semibold">{u.name}</div>
-                          <div className="text-[10px] text-slate-500 truncate">
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 hc-light:text-slate-700 truncate">
                             {u.pf || 'No PF'} {u.branch ? `· ${u.branch}` : ''}
                           </div>
                         </div>
                         <span
                           className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 border ${
                             isChecked
-                              ? 'bg-indigo-600 border-indigo-600 text-white'
-                              : 'border-slate-300 bg-white'
+                              ? 'bg-indigo-600 hc-light:bg-black border-indigo-600 hc-light:border-black text-white'
+                              : 'border-slate-300 dark:border-slate-600 hc-light:border-black bg-white dark:bg-slate-950'
                           }`}
                         >
                           {isChecked && <Check className="w-3 h-3" />}
@@ -1297,7 +1297,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
 
               {selectedUserIds.length === 0 && (
-                <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 hc-light:text-black bg-amber-50 dark:bg-amber-950/40 hc-light:bg-amber-100 border border-amber-200 dark:border-amber-700 hc-light:border-black rounded-xl px-3 py-2">
                   Select one or more staff members above to display their Progress Chart and Last Month Claimed metrics.
                 </p>
               )}
@@ -1312,65 +1312,65 @@ export const Dashboard: React.FC<DashboardProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           {/* Card 1: Period Claimed OT Hours */}
-          <div className="rounded-2xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {isSuperAdmin ? `${activePeriod.shortTitle} Claimed OT` : 'Last Month Claimed OT'}
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-600 dark:text-indigo-300 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3 flex items-baseline gap-2 tabular-nums">
-              <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                 {lastMonthStats.totalHoursFormatted}
               </span>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
                 ({lastMonthStats.totalDecimalHours} hrs)
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-400 truncate">
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 truncate">
               {activePeriod.heading} &bull; {lastMonthStats.totalOtDays} {lastMonthStats.totalOtDays === 1 ? 'day' : 'days'} claimed
             </p>
           </div>
 
           {/* Card 2: Period Claimed Pay */}
-          <div className="rounded-2xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {activePeriod.shortTitle} Claimed Pay
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/20 hc-light:bg-zinc-100 text-emerald-600 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Banknote className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl sm:text-2xl font-black text-emerald-700 tracking-tight truncate">
+              <span className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300 hc-dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight truncate">
                 Rs. {lastMonthStats.totalEarnings.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-400 truncate">
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 truncate">
               {activePeriod.heading} Remuneration Due
             </p>
           </div>
 
           {/* Card 3: Period Claim Status & Count */}
-          <div className="rounded-2xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200 flex flex-col justify-between">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {activePeriod.shortTitle} Claim Status
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/20 hc-light:bg-zinc-100 text-blue-600 dark:text-blue-300 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <FileText className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-2.5">
               {lastMonthStats.claimsCount > 0 ? (
                 <div className="flex items-baseline gap-2 tabular-nums">
-                  <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                  <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                     {lastMonthStats.claimsCount}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hc-light:text-emerald-900">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {activeScopeSummary.isMultiUser
@@ -1383,67 +1383,67 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-700">
+                  <span className="text-sm font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
                     No {activePeriod.shortTitle} claim yet
                   </span>
                   {!activeScopeSummary.isMultiUser && (
                     <button
                       type="button"
                       onClick={() => onNavigate('new-claim')}
-                      className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer shrink-0"
+                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black hover:underline cursor-pointer shrink-0"
                     >
                       Claim Now
                     </button>
                   )}
                 </div>
               )}
-              <p className="mt-1 text-xs text-slate-400 truncate">
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 truncate">
                 Period: {activePeriod.heading} ({activeScopeSummary.scopeTag})
               </p>
             </div>
           </div>
 
           {/* Card 4: Assigned Overtime Limit */}
-          <div className="rounded-2xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
                 Assigned Daily Cap
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/20 hc-light:bg-zinc-100 text-emerald-600 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl sm:text-3xl font-black text-emerald-700 tracking-tight">
+              <span className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                 {userCap}h
               </span>
-              <span className="text-xs font-medium text-slate-500">max/day</span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">max/day</span>
             </div>
-            <p className="mt-1 text-xs text-slate-400 truncate">
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 truncate">
               {isAdmin ? 'Admins can edit in User Admin' : 'Configured by Administrator'}
             </p>
           </div>
 
           {/* Card 5: Role & Claim Type */}
-          <div className="rounded-2xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
                 Role &amp; Claim Type
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 dark:bg-purple-500/20 hc-light:bg-zinc-100 text-purple-600 dark:text-purple-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Shield className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-base font-bold capitalize ${isSuperAdmin ? 'text-amber-600' : 'text-slate-900'}`}>
+                <span className={`text-base font-bold capitalize ${isSuperAdmin ? 'text-amber-600 dark:text-amber-400 hc-amber:text-amber-300 hc-light:text-black' : 'text-slate-900 dark:text-white hc-dark:text-white hc-light:text-black'}`}>
                   {isSuperAdmin ? 'Super Admin' : userProfile?.role || 'User'}
                 </span>
-                <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-300 hc-light:text-black border border-indigo-200 dark:border-indigo-500/30 hc-light:border-black">
                   {userProfile?.claimType === 'OP' ? 'OP (Out of Pocket)' : 'OT (Overtime)'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1 truncate">
+              <p className="text-[11px] text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-1 truncate">
                 {isSuperAdmin ? 'System Owner & Administrator' : userProfile?.branch || userProfile?.department}
               </p>
             </div>

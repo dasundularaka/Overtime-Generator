@@ -1125,12 +1125,12 @@ service cloud.firestore {
 
   if (!isAdmin) {
     return (
-      <div className="max-w-xl mx-auto my-12 p-8 bg-white rounded-3xl border border-slate-200 shadow-xl text-center space-y-4 animate-scale-in">
-        <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto shadow-inner">
+      <div className="max-w-xl mx-auto my-12 p-8 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xl text-center space-y-4 animate-scale-in">
+        <div className="w-16 h-16 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 hc-amber:border-amber-400 text-amber-600 dark:text-amber-400 hc-amber:text-amber-300 flex items-center justify-center mx-auto shadow-inner">
           <Lock className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900">Administrator Access Required</h2>
-        <p className="text-xs text-slate-500 leading-relaxed max-w-md mx-auto">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">Administrator Access Required</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 leading-relaxed max-w-md mx-auto">
           The Template Designer is exclusively available to system administrators. Standard users cannot add, edit, or delete claim form templates, or alter their assigned template layout.
         </p>
       </div>
@@ -1144,10 +1144,10 @@ service cloud.firestore {
       onMouseUp={handleMouseUp}
     >
       {/* Top Banner & Template Selector Bar */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs mb-6">
+      <div className="bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs mb-6">
         {!isAdmin && (
-          <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+            <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               <strong>Read-Only Preview:</strong> Only Administrators can add, edit, and delete templates. Contact an administrator to modify official form templates or assign them to your account.
             </span>
@@ -1158,14 +1158,14 @@ service cloud.firestore {
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                <h1 className="text-xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
                   Template Designer
                 </h1>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold border border-indigo-200">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold border border-indigo-200 dark:border-indigo-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
                   A4 ISO 216
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
                 Upload your blank PDF/Image form and visually position dynamic text fields with millimeter accuracy.
               </p>
             </div>
@@ -1175,7 +1175,7 @@ service cloud.firestore {
               <select
                 value={currentTemplateId}
                 onChange={e => handleSwitchTemplate(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
               >
                 {templateList.map(t => (
                   <option key={t.id} value={t.id}>
@@ -1185,15 +1185,15 @@ service cloud.firestore {
               </select>
 
               {/* Direct Template Name Edit */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Name:</span>
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 whitespace-nowrap">Name:</span>
                 <input
                   type="text"
                   value={template.name}
                   onChange={e => setTemplate(prev => ({ ...prev, name: e.target.value }))}
                   disabled={!isAdmin}
                   placeholder="e.g. Overtime Sheet"
-                  className="bg-transparent text-xs font-bold text-slate-900 focus:outline-hidden min-w-[140px] max-w-[200px]"
+                  className="bg-transparent text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 focus:outline-hidden min-w-[140px] max-w-[200px]"
                 />
               </div>
 
@@ -1204,7 +1204,7 @@ service cloud.firestore {
                     setNewTemplateDesc('');
                     setIsNewModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 text-xs font-semibold transition hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400"
                   title="Create a new template"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1216,7 +1216,7 @@ service cloud.firestore {
                 <button
                   onClick={() => setIsConfirmSetDefaultOpen(true)}
                   disabled={isSaving}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-200"
                   title="Make this template the default for all employee claim forms"
                 >
                   <Star className="w-3.5 h-3.5 text-amber-500" />
@@ -1228,7 +1228,7 @@ service cloud.firestore {
                 <button
                   onClick={handleDeleteTemplate}
                   disabled={isSaving}
-                  className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
+                  className="p-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold transition"
                   title="Delete this template"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1251,13 +1251,13 @@ service cloud.firestore {
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploadingBackground}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60 text-xs font-semibold transition disabled:opacity-50"
               title="Upload PDF or Image background template"
             >
               {isUploadingBackground ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600 dark:text-amber-400" />
               ) : (
-                <FileText className="w-3.5 h-3.5 text-amber-600" />
+                <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               )}
               <span>{isUploadingBackground ? 'Rendering PDF...' : 'Upload PDF / Image'}</span>
             </button>
@@ -1265,17 +1265,17 @@ service cloud.firestore {
             {/* Test Print Preview Button */}
             <button
               onClick={handleTestPrint}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-200"
               title="Generate a test print PDF with sample overtime hours"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-600" />
+              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
               <span>Test Print</span>
             </button>
 
             {/* Export JSON Button */}
             <button
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-200"
               title="Export configuration as JSON file"
             >
               <Download className="w-3.5 h-3.5" />
@@ -1285,7 +1285,7 @@ service cloud.firestore {
             {/* Import JSON Button */}
             <button
               onClick={() => jsonImportRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-200"
               title="Import JSON template configuration"
             >
               <FileUp className="w-3.5 h-3.5" />
@@ -1302,7 +1302,7 @@ service cloud.firestore {
             {/* Reset to standard */}
             <button
               onClick={handleResetToStandard}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-200"
               title="Reset coordinates to official baseline"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -1312,7 +1312,7 @@ service cloud.firestore {
             {/* Security Rules Helper Modal Trigger */}
             <button
               onClick={() => setShowRulesModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold transition hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300"
               title="View & copy Firestore security rules"
             >
               <Code className="w-3.5 h-3.5" />
@@ -1323,7 +1323,7 @@ service cloud.firestore {
             <button
               onClick={() => setIsConfirmSaveTemplateOpen(true)}
               disabled={isSaving}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold shadow-xs hover:shadow-md transition disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold shadow-xs hover:shadow-md transition disabled:opacity-50 cursor-pointer hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
             >
               {isSaving ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -1337,14 +1337,14 @@ service cloud.firestore {
 
         {/* Feedback Notifications */}
         {saveSuccessMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs text-emerald-800 font-medium animate-fadeIn">
+          <div className="mt-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-200 font-medium animate-fadeIn">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{saveSuccessMsg}</span>
             </div>
             <button
               onClick={() => setSaveSuccessMsg(null)}
-              className="text-emerald-700 hover:text-emerald-900 font-bold ml-2 text-xs"
+              className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-100 font-bold ml-2 text-xs"
             >
               ✕
             </button>
@@ -1352,14 +1352,14 @@ service cloud.firestore {
         )}
 
         {saveErrorMsg && (
-          <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-900 font-medium animate-fadeIn">
+          <div className="mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between text-xs text-amber-900 dark:text-amber-200 font-medium animate-fadeIn">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>{saveErrorMsg}</span>
             </div>
             <button
               onClick={() => setShowRulesModal(true)}
-              className="px-2 py-1 rounded bg-amber-200 hover:bg-amber-300 text-amber-900 text-[11px] font-bold underline"
+              className="px-2 py-1 rounded bg-amber-200 dark:bg-amber-900/60 hover:bg-amber-300 text-amber-900 dark:text-amber-100 text-[11px] font-bold underline"
             >
               View Firestore Rules
             </button>
@@ -1373,21 +1373,21 @@ service cloud.firestore {
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col items-center">
           {/* Canvas Controls Header */}
           {/* Canvas Controls Header */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-2 p-2.5 mb-2 bg-white rounded-xl border border-slate-200 text-xs text-slate-600 shadow-2xs">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 p-2.5 mb-2 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black text-xs text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 shadow-2xs">
             {/* Left: Zoom Controls & Auto-Fit */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 mr-0.5">Zoom:</span>
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70 mr-0.5">Zoom:</span>
               <button
                 onClick={() => {
                   setIsFixedToScreen(false);
                   setZoom(z => Math.max(0.35, parseFloat((z - 0.15).toFixed(2))));
                 }}
-                className="p-1 rounded hover:bg-slate-100"
+                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
                 title="Zoom Out"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] font-bold text-slate-800 dark:text-white">
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -1395,7 +1395,7 @@ service cloud.firestore {
                   setIsFixedToScreen(false);
                   setZoom(z => Math.min(2.0, parseFloat((z + 0.15).toFixed(2))));
                 }}
-                className="p-1 rounded hover:bg-slate-100"
+                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
                 title="Zoom In"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
@@ -1409,8 +1409,8 @@ service cloud.firestore {
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                   isFixedToScreen
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    ? 'bg-indigo-600 text-white shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                 }`}
                 title="Fix / Fit template background to screen size in white paper"
               >
@@ -1421,30 +1421,30 @@ service cloud.firestore {
               {/* Add Custom Text Button */}
               <button
                 onClick={() => handleAddSampleText()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition ml-0.5"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold transition ml-0.5"
                 title="Add a custom text field to the white paper"
               >
-                <Type className="w-3.5 h-3.5 text-emerald-600" />
+                <Type className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>+ Custom Text</span>
               </button>
 
               {/* Add / Adjust Department Custom Text */}
               <button
                 onClick={handleAddDepartmentField}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-xs font-semibold transition"
                 title="Add or adjust Department custom text on the white paper"
               >
-                <Building2 className="w-3.5 h-3.5 text-blue-600" />
+                <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 <span>+ Department</span>
               </button>
 
               {/* Add / Adjust Branch Custom Text */}
               <button
                 onClick={handleAddBranchField}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-xs font-semibold transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-800/60 text-xs font-semibold transition"
                 title="Add or adjust Branch custom text on the white paper"
               >
-                <MapPin className="w-3.5 h-3.5 text-violet-600" />
+                <MapPin className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                 <span>+ Branch</span>
               </button>
 
@@ -1458,7 +1458,7 @@ service cloud.firestore {
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
                   activeTab === 'table' || isTableSelected
                     ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
-                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                    : 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
                 }`}
                 title="Adjust table position, row height, and column widths"
               >
@@ -1470,14 +1470,14 @@ service cloud.firestore {
             {/* Right: Visual Toggles */}
             <div className="flex flex-wrap items-center gap-3">
               {/* Sample Text Preview Toggle */}
-              <label className="flex items-center gap-1.5 cursor-pointer bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+              <label className="flex items-center gap-1.5 cursor-pointer bg-slate-50 dark:bg-slate-800 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
                 <input
                   type="checkbox"
                   checked={showSampleText}
                   onChange={e => setShowSampleText(e.target.checked)}
-                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
                 />
-                <span className="text-[11px] font-semibold text-slate-700">Sample Text</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Sample Text</span>
               </label>
 
               {/* Field Outlines */}
@@ -1486,7 +1486,7 @@ service cloud.firestore {
                   type="checkbox"
                   checked={showBoundaries}
                   onChange={e => setShowBoundaries(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
                 />
                 <span className="text-[11px]">Field Outlines</span>
               </label>
@@ -1497,7 +1497,7 @@ service cloud.firestore {
                   type="checkbox"
                   checked={showRulers}
                   onChange={e => setShowRulers(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
                 />
                 <span className="text-[11px]">Rulers (mm)</span>
               </label>
@@ -1508,7 +1508,7 @@ service cloud.firestore {
                 <select
                   value={gridSnap}
                   onChange={e => setGridSnap(parseFloat(e.target.value))}
-                  className="rounded border border-slate-200 px-1 py-0.5 text-[11px] bg-slate-50"
+                  className="rounded border border-slate-200 dark:border-slate-700 px-1 py-0.5 text-[11px] bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
                 >
                   <option value={0}>Snap: Off</option>
                   <option value={0.5}>Snap: 0.5 mm</option>
@@ -1518,7 +1518,7 @@ service cloud.firestore {
               </div>
 
               {/* A4 Sheet Dimensions Chip */}
-              <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                 {template.widthMm} × {template.heightMm} mm (A4)
               </span>
             </div>
@@ -1527,18 +1527,18 @@ service cloud.firestore {
           {/* Canvas Wrapper with Rulers - Fits Screen Container */}
           <div
             ref={containerRef}
-            className="relative overflow-auto p-3 sm:p-4 md:p-6 bg-slate-300/80 rounded-2xl border border-slate-300/90 max-h-[75dvh] min-h-[300px] sm:min-h-[420px] lg:min-h-[540px] w-full flex justify-center items-start shadow-inner"
+            className="relative overflow-auto p-3 sm:p-4 md:p-6 bg-slate-300/80 dark:bg-slate-950 hc-dark:bg-neutral-950 hc-amber:bg-neutral-950 rounded-2xl border border-slate-300/90 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black max-h-[75dvh] min-h-[300px] sm:min-h-[420px] lg:min-h-[540px] w-full flex justify-center items-start shadow-inner"
           >
             {/* Horizontal Millimeter Ruler */}
             {showRulers && (
               <div
-                className="absolute top-1 left-9 h-4 border-b border-slate-400 flex text-[8px] font-mono text-slate-500 select-none pointer-events-none"
+                className="absolute top-1 left-9 h-4 border-b border-slate-400 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 flex text-[8px] font-mono text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-300 select-none pointer-events-none"
                 style={{ width: `${template.widthMm * MM_TO_PX_BASE * zoom}px` }}
               >
                 {Array.from({ length: Math.ceil(template.widthMm / 10) }).map((_, i) => (
                   <div
                     key={i}
-                    className="border-r border-slate-400 h-full flex items-end justify-end pr-0.5 text-[7px]"
+                    className="border-r border-slate-400 dark:border-slate-700 hc-dark:border-white/70 hc-amber:border-amber-400/70 h-full flex items-end justify-end pr-0.5 text-[7px]"
                     style={{ width: `${10 * MM_TO_PX_BASE * zoom}px` }}
                   >
                     {i * 10}
@@ -1550,13 +1550,13 @@ service cloud.firestore {
             {/* Vertical Millimeter Ruler */}
             {showRulers && (
               <div
-                className="absolute top-9 left-1 w-6 border-r border-slate-400 flex flex-col text-[8px] font-mono text-slate-500 select-none pointer-events-none"
+                className="absolute top-9 left-1 w-6 border-r border-slate-400 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 flex flex-col text-[8px] font-mono text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-300 select-none pointer-events-none"
                 style={{ height: `${template.heightMm * MM_TO_PX_BASE * zoom}px` }}
               >
                 {Array.from({ length: Math.ceil(template.heightMm / 10) }).map((_, i) => (
                   <div
                     key={i}
-                    className="border-b border-slate-400 w-full flex items-end justify-end pr-0.5 text-[7px]"
+                    className="border-b border-slate-400 dark:border-slate-700 hc-dark:border-white/70 hc-amber:border-amber-400/70 w-full flex items-end justify-end pr-0.5 text-[7px]"
                     style={{ height: `${10 * MM_TO_PX_BASE * zoom}px` }}
                   >
                     {i * 10}
@@ -1918,11 +1918,11 @@ service cloud.firestore {
         {/* RIGHT COLUMN: Field Inspector, Page Size, & Properties Panel */}
         <div className="lg:col-span-5 xl:col-span-4 space-y-4">
           {/* Navigation Tabs for Inspector */}
-          <div className="flex rounded-xl bg-slate-200/80 p-1 text-xs font-semibold text-slate-600">
+          <div className="flex rounded-xl bg-slate-200/80 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-neutral-900 hc-dark:border hc-dark:border-white hc-amber:border hc-amber:border-amber-400 p-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
             <button
               onClick={() => setActiveTab('fields')}
               className={`flex-1 py-1.5 rounded-lg transition ${
-                activeTab === 'fields' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+                activeTab === 'fields' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Fields ({template.fields.length})
@@ -1930,7 +1930,7 @@ service cloud.firestore {
             <button
               onClick={() => setActiveTab('pageSize')}
               className={`flex-1 py-1.5 rounded-lg transition ${
-                activeTab === 'pageSize' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+                activeTab === 'pageSize' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               A4 Page Size
@@ -1938,7 +1938,7 @@ service cloud.firestore {
             <button
               onClick={() => setActiveTab('table')}
               className={`flex-1 py-1.5 rounded-lg transition ${
-                activeTab === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+                activeTab === 'table' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Table Area
@@ -1946,7 +1946,7 @@ service cloud.firestore {
             <button
               onClick={() => setActiveTab('printer')}
               className={`flex-1 py-1.5 rounded-lg transition ${
-                activeTab === 'printer' ? 'bg-white text-indigo-700 shadow-xs' : 'hover:text-slate-900'
+                activeTab === 'printer' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black' : 'hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Offset
@@ -1957,16 +1957,16 @@ service cloud.firestore {
           {activeTab === 'fields' && (
             <div className="space-y-4">
               {/* Field Selector & Add Field Dropdown */}
-              <div className="rounded-2xl bg-white p-4 shadow-xs border border-slate-200 space-y-3">
+              <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800">
+                  <label className="text-xs font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">
                     Template Fields
                   </label>
 
                   <div className="relative">
                     <button
                       onClick={() => setShowPresetsMenu(prev => !prev)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Field</span>
@@ -1974,15 +1974,15 @@ service cloud.firestore {
 
                     {/* Presets Dropdown */}
                     {showPresetsMenu && (
-                      <div className="absolute right-0 top-8 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-fadeIn">
-                        <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      <div className="absolute right-0 top-8 w-56 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 py-1.5 z-50 animate-fadeIn">
+                        <div className="px-3 py-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70 uppercase tracking-wider">
                           Overtime Form Presets
                         </div>
                         {FIELD_PRESETS.map(preset => (
                           <button
                             key={preset.key}
                             onClick={() => handleAddField(preset.key)}
-                            className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between"
+                            className="w-full text-left px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center justify-between"
                           >
                             <span>{preset.name}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{preset.key}</span>
@@ -1994,32 +1994,32 @@ service cloud.firestore {
                 </div>
 
                 {/* Quick Add / Jump to Custom Texts */}
-                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40">
                   <button
                     type="button"
                     onClick={() => handleAddSampleText()}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-[11px] font-semibold transition"
                     title="Add a custom text box"
                   >
-                    <Type className="w-3 h-3 text-emerald-600" />
+                    <Type className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                     <span>+ Custom Text</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleAddDepartmentField}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold transition"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-[11px] font-semibold transition"
                     title="Add or edit Department custom text"
                   >
-                    <Building2 className="w-3 h-3 text-blue-600" />
+                    <Building2 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                     <span>+ Department</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleAddBranchField}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-[11px] font-semibold transition"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-800/60 text-[11px] font-semibold transition"
                     title="Add or edit Branch custom text"
                   >
-                    <MapPin className="w-3 h-3 text-violet-600" />
+                    <MapPin className="w-3 h-3 text-violet-600 dark:text-violet-400" />
                     <span>+ Branch</span>
                   </button>
                 </div>
@@ -2032,31 +2032,31 @@ service cloud.firestore {
                       onClick={() => setSelectedFieldId(f.id)}
                       className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs transition text-left ${
                         f.id === selectedFieldId
-                          ? 'bg-indigo-600 text-white font-semibold'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
+                          ? 'bg-indigo-600 text-white font-semibold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                          : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-neutral-900 hc-amber:text-amber-100'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         <span className="truncate">{f.name}</span>
                         {f.key === 'department' && (
-                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100' : 'bg-blue-100 text-blue-700'}`}>
+                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100 hc-dark:bg-black hc-dark:text-white' : 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}`}>
                             Dept
                           </span>
                         )}
                         {f.key === 'branch' && (
-                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100' : 'bg-violet-100 text-violet-700'}`}>
+                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100 hc-dark:bg-black hc-dark:text-white' : 'bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300'}`}>
                             Branch
                           </span>
                         )}
                         {(f.key.startsWith('text_') || f.key.startsWith('custom_')) && (
-                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100' : 'bg-emerald-100 text-emerald-700'}`}>
+                          <span className={`text-[9px] px-1 rounded font-bold uppercase ${f.id === selectedFieldId ? 'bg-indigo-700 text-indigo-100 hc-dark:bg-black hc-dark:text-white' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}`}>
                             Custom
                           </span>
                         )}
                       </div>
                       <span
                         className={`text-[10px] font-mono shrink-0 ${
-                          f.id === selectedFieldId ? 'text-indigo-200' : 'text-slate-400'
+                          f.id === selectedFieldId ? 'text-indigo-200 hc-dark:text-neutral-700 hc-amber:text-black/80' : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
                         {f.x.toFixed(1)}, {f.y.toFixed(1)} mm {f.rotation ? `(${f.rotation}°)` : ''}
@@ -2068,18 +2068,18 @@ service cloud.firestore {
 
               {/* Selected Field Editor Form */}
               {selectedField ? (
-                <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200 space-y-4 text-xs">
+                <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-4 text-xs">
                   {/* Field Header & Controls */}
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 pb-3">
                     <div>
-                      <h3 className="font-bold text-slate-900 text-sm">{selectedField.name}</h3>
-                      <span className="text-[11px] font-mono text-slate-400">Key: {selectedField.key}</span>
+                      <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm">{selectedField.name}</h3>
+                      <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">Key: {selectedField.key}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={handleDuplicateField}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                         title="Duplicate Field"
                       >
                         <Copy className="w-4 h-4" />
@@ -2087,7 +2087,7 @@ service cloud.firestore {
 
                       <button
                         onClick={() => updateFieldProperty('isVisible', !selectedField.isVisible)}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                         title={selectedField.isVisible ? 'Hide Field' : 'Show Field'}
                       >
                         {selectedField.isVisible ? (
@@ -2099,7 +2099,7 @@ service cloud.firestore {
 
                       <button
                         onClick={() => handleRemoveField(selectedField.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                        className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400"
                         title="Delete Field"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -2109,26 +2109,26 @@ service cloud.firestore {
 
                   {/* 1. Field Label Name */}
                   <div>
-                    <label className="block text-slate-700 text-[11px] font-semibold mb-1">
+                    <label className="block text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] font-semibold mb-1">
                       Field Display Name
                     </label>
                     <input
                       type="text"
                       value={selectedField.name}
                       onChange={e => updateFieldProperty('name', e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                       placeholder="e.g. Employee Full Name"
                     />
                   </div>
 
                   {/* 2. Position Coordinates in Millimeters (X / Y) */}
                   <div>
-                    <span className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider mb-2">
+                    <span className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider mb-2">
                       Position Coordinates (A4 mm)
                     </span>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                        <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                           Horizontal X (mm)
                         </label>
                         <input
@@ -2136,11 +2136,11 @@ service cloud.firestore {
                           step="0.5"
                           value={selectedField.x}
                           onChange={e => updateFieldProperty('x', parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center bg-white"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                        <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                           Vertical Y (mm)
                         </label>
                         <input
@@ -2148,7 +2148,7 @@ service cloud.firestore {
                           step="0.5"
                           value={selectedField.y}
                           onChange={e => updateFieldProperty('y', parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center bg-white"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         />
                       </div>
                     </div>
@@ -2157,7 +2157,7 @@ service cloud.firestore {
                   {/* 3. Dimensions (Width & Height in mm) */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                      <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                         Width (mm)
                       </label>
                       <input
@@ -2165,11 +2165,11 @@ service cloud.firestore {
                         step="1"
                         value={selectedField.width}
                         onChange={e => updateFieldProperty('width', parseFloat(e.target.value) || 10)}
-                        className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center bg-white"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                      <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                         Height (mm)
                       </label>
                       <input
@@ -2177,19 +2177,19 @@ service cloud.firestore {
                         step="0.5"
                         value={selectedField.height}
                         onChange={e => updateFieldProperty('height', parseFloat(e.target.value) || 4)}
-                        className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center bg-white"
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                       />
                     </div>
                   </div>
 
                   {/* 4. Typography (Font Size & Font Family) */}
                   <div>
-                    <span className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider mb-2">
+                    <span className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider mb-2">
                       Typography &amp; Style
                     </span>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                        <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                           Font Size (pt)
                         </label>
                         <input
@@ -2199,17 +2199,17 @@ service cloud.firestore {
                           max="36"
                           value={selectedField.fontSize}
                           onChange={e => updateFieldProperty('fontSize', parseFloat(e.target.value) || 8)}
-                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center bg-white"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-slate-600 text-[11px] font-semibold mb-1">
+                        <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                           Font Family
                         </label>
                         <select
                           value={selectedField.fontFamily}
                           onChange={e => updateFieldProperty('fontFamily', e.target.value as FontFamily)}
-                          className="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white text-xs"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
                         >
                           <option value="Helvetica">Helvetica / Arial</option>
                           <option value="TimesRoman">Times New Roman</option>
@@ -2225,9 +2225,9 @@ service cloud.firestore {
                           type="checkbox"
                           checked={selectedField.isBold}
                           onChange={e => updateFieldProperty('isBold', e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                          className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
                         />
-                        <span className="text-[11px] font-semibold text-slate-700">Bold Weight</span>
+                        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Bold Weight</span>
                       </label>
 
                       {/* Alignment Buttons */}
@@ -2236,8 +2236,8 @@ service cloud.firestore {
                           onClick={() => updateFieldProperty('alignment', 'left')}
                           className={`px-2.5 py-1 rounded text-[10px] font-semibold ${
                             selectedField.alignment === 'left'
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              ? 'bg-indigo-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >
                           Left
@@ -2246,8 +2246,8 @@ service cloud.firestore {
                           onClick={() => updateFieldProperty('alignment', 'center')}
                           className={`px-2.5 py-1 rounded text-[10px] font-semibold ${
                             selectedField.alignment === 'center'
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              ? 'bg-indigo-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >
                           Center
@@ -2256,8 +2256,8 @@ service cloud.firestore {
                           onClick={() => updateFieldProperty('alignment', 'right')}
                           className={`px-2.5 py-1 rounded text-[10px] font-semibold ${
                             selectedField.alignment === 'right'
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              ? 'bg-indigo-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                           }`}
                         >
                           Right
@@ -2269,10 +2269,10 @@ service cloud.firestore {
                   {/* 5. Rotation (0°, 90°, 180°, 270°, or fine angle) */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                      <span className="font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider">
                         Field Rotation
                       </span>
-                      <span className="font-mono text-indigo-600 font-bold text-[11px]">
+                      <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold text-[11px]">
                         {selectedField.rotation || 0}°
                       </span>
                     </div>
@@ -2284,8 +2284,8 @@ service cloud.firestore {
                           onClick={() => updateFieldProperty('rotation', angle)}
                           className={`flex-1 py-1 rounded text-[10px] font-semibold border ${
                             (selectedField.rotation || 0) === angle
-                              ? 'bg-indigo-50 border-indigo-500 text-indigo-700'
-                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                              ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-700 dark:text-indigo-300'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                           }`}
                         >
                           {angle}°
@@ -2305,26 +2305,26 @@ service cloud.firestore {
                   </div>
 
                   {/* 6. Custom Text & Sample Value Input */}
-                  <div className="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
                     <div className="flex items-center justify-between">
-                      <label className="block text-slate-800 text-[11px] font-bold">
+                      <label className="block text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] font-bold">
                         Custom Text / Sample Preview Value
                       </label>
-                      <span className="text-[10px] text-indigo-600 font-semibold">Live Preview</span>
+                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">Live Preview</span>
                     </div>
 
                     <input
                       type="text"
                       value={selectedField.sampleValue || ''}
                       onChange={e => updateFieldProperty('sampleValue', e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 bg-white text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1.5 text-slate-900 dark:text-white bg-white dark:bg-slate-900 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                       placeholder="Enter custom text..."
                     />
 
                     {/* Department Specific Custom Text Presets */}
                     {(selectedField.key === 'department' || selectedField.name.toLowerCase().includes('dept')) && (
                       <div className="pt-1.5 space-y-1.5">
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                           Department Custom Text Suggestions:
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -2341,7 +2341,7 @@ service cloud.firestore {
                               key={preset}
                               type="button"
                               onClick={() => updateFieldProperty('sampleValue', preset)}
-                              className="px-2 py-0.5 rounded bg-white hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 text-[10px] font-medium transition shadow-2xs"
+                              className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-700 dark:hover:text-indigo-300 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-medium transition shadow-2xs"
                             >
                               +{preset}
                             </button>
@@ -2358,7 +2358,7 @@ service cloud.firestore {
                             updateFieldProperty('height', 4.5);
                             updateFieldProperty('fontSize', 9);
                           }}
-                          className="w-full py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] border border-blue-200 transition mt-1"
+                          className="w-full py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px] border border-blue-200 dark:border-blue-800/60 transition mt-1"
                         >
                           Snap to Form 10756 Department Line (x: 136, y: 47mm)
                         </button>
@@ -2368,7 +2368,7 @@ service cloud.firestore {
                     {/* Branch Specific Custom Text Presets */}
                     {(selectedField.key === 'branch' || selectedField.name.toLowerCase().includes('branch')) && (
                       <div className="pt-1.5 space-y-1.5">
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                           Branch Custom Text Suggestions:
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -2385,7 +2385,7 @@ service cloud.firestore {
                               key={preset}
                               type="button"
                               onClick={() => updateFieldProperty('sampleValue', preset)}
-                              className="px-2 py-0.5 rounded bg-white hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200 text-[10px] font-medium transition shadow-2xs"
+                              className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-700 dark:hover:text-indigo-300 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-medium transition shadow-2xs"
                             >
                               +{preset}
                             </button>
@@ -2402,7 +2402,7 @@ service cloud.firestore {
                             updateFieldProperty('height', 4.5);
                             updateFieldProperty('fontSize', 9);
                           }}
-                          className="w-full py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-semibold text-[11px] border border-violet-200 transition mt-1"
+                          className="w-full py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-violet-700 dark:text-violet-300 font-semibold text-[11px] border border-violet-200 dark:border-violet-800/60 transition mt-1"
                         >
                           Snap to Form 10756 Branch Line (x: 136, y: 36.8mm)
                         </button>
@@ -2411,8 +2411,8 @@ service cloud.firestore {
                   </div>
                 </div>
               ) : (
-                <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400">
-                  <Sliders className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                <div className="p-8 text-center bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 text-slate-400 dark:text-slate-500">
+                  <Sliders className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
                   <p className="text-xs font-semibold">Select a field on the canvas or from the list to edit its properties.</p>
                 </div>
               )}
@@ -2421,31 +2421,31 @@ service cloud.firestore {
 
           {/* TAB 2: A4 Page Size & Background Template */}
           {activeTab === 'pageSize' && (
-            <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200 space-y-5 text-xs">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-5 text-xs">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm mb-1">A4 Page Settings</h3>
-                <p className="text-slate-500 text-xs">
+                <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm mb-1">A4 Page Settings</h3>
+                <p className="text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 text-xs">
                   Standard ISO 216 dimensions used across governmental and organizational overtime claims.
                 </p>
               </div>
 
               {/* Standard Dimensions Display */}
-              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 font-mono">
+              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 font-mono">
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Width</span>
-                  <span className="text-base font-bold text-slate-800">210 mm</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">8.27 inches</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Width</span>
+                  <span className="text-base font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">210 mm</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">8.27 inches</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Height</span>
-                  <span className="text-base font-bold text-slate-800">297 mm</span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">11.69 inches</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Height</span>
+                  <span className="text-base font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">297 mm</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block mt-0.5">11.69 inches</span>
                 </div>
               </div>
 
               {/* Orientation Buttons */}
               <div>
-                <label className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider mb-2">
+                <label className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider mb-2">
                   Page Orientation
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -2460,8 +2460,8 @@ service cloud.firestore {
                     }
                     className={`py-2 rounded-xl text-xs font-semibold border ${
                       template.widthMm === 210 && template.heightMm === 297
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                     }`}
                   >
                     Portrait (210 × 297 mm)
@@ -2477,8 +2477,8 @@ service cloud.firestore {
                     }
                     className={`py-2 rounded-xl text-xs font-semibold border ${
                       template.widthMm === 297 && template.heightMm === 210
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                     }`}
                   >
                     Landscape (297 × 210 mm)
@@ -2487,20 +2487,20 @@ service cloud.firestore {
               </div>
 
               {/* Background Status & Re-upload */}
-              <div className="pt-2 border-t border-slate-100">
-                <span className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider mb-2">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <span className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider mb-2">
                   Background Template
                 </span>
-                <p className="text-slate-500 mb-3 text-[11px]">
+                <p className="text-slate-500 dark:text-slate-400 mb-3 text-[11px]">
                   Format:{' '}
-                  <span className="font-semibold text-slate-700 uppercase">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200 uppercase">
                     {template.backgroundType || 'image'}
                   </span>{' '}
                   ({template.backgroundImageUrl ? 'Custom uploaded form loaded' : 'Official baseline'})
                 </p>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-xs flex items-center justify-center gap-2"
                 >
                   <Upload className="w-4 h-4" />
                   <span>Upload New PDF / Image Template</span>
@@ -2511,38 +2511,38 @@ service cloud.firestore {
 
           {/* TAB 3: 31-Day Table Configuration & Column Adjustments */}
           {activeTab === 'table' && (
-            <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200 space-y-5 text-xs max-h-[82vh] overflow-y-auto">
-              <div className="border-b border-slate-100 pb-3">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-5 text-xs max-h-[82vh] overflow-y-auto">
+              <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Table className="w-4 h-4 text-amber-600" />
-                    <h3 className="font-bold text-slate-900 text-sm">Table Area &amp; Columns</h3>
+                    <Table className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm">Table Area &amp; Columns</h3>
                   </div>
-                  <span className="text-[10px] font-mono text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-bold">
+                  <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 rounded font-bold">
                     31 Rows Grid
                   </span>
                 </div>
-                <p className="text-slate-500 text-xs mt-1">
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
                   Adjust table vertical position (Start Y), row height, and fine-tune each of the 9 columns across the A4 white paper.
                 </p>
               </div>
 
               {/* Quick Layout Presets */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="block font-bold text-slate-700 text-[11px] uppercase tracking-wider">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 space-y-2">
+                <span className="block font-bold text-slate-700 dark:text-slate-200 text-[11px] uppercase tracking-wider">
                   Quick Actions &amp; Presets
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     onClick={handleResetTableToDefault}
-                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-[11px] transition shadow-2xs"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-semibold text-[11px] transition shadow-2xs"
                     title="Reset to official Bank of Ceylon Form 10756 coordinates"
                   >
                     Reset Form 10756
                   </button>
                   <button
                     onClick={handlePackColumnsSequentially}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold text-[11px] transition shadow-2xs"
+                    className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 font-semibold text-[11px] transition shadow-2xs"
                     title="Align and pack columns from left to right without gaps or overlapping"
                   >
                     Pack Columns Evenly
@@ -2554,7 +2554,7 @@ service cloud.firestore {
                         tableConfig: { ...prev.tableConfig, rowHeight: 5.0 },
                       }))
                     }
-                    className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium"
+                    className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
                   >
                     Compact (5.0mm)
                   </button>
@@ -2565,7 +2565,7 @@ service cloud.firestore {
                         tableConfig: { ...prev.tableConfig, rowHeight: 5.45 },
                       }))
                     }
-                    className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium"
+                    className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
                   >
                     Standard (5.45mm)
                   </button>
@@ -2576,7 +2576,7 @@ service cloud.firestore {
                         tableConfig: { ...prev.tableConfig, rowHeight: 6.0 },
                       }))
                     }
-                    className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium"
+                    className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-medium"
                   >
                     Spacious (6.0mm)
                   </button>
@@ -2584,16 +2584,16 @@ service cloud.firestore {
               </div>
 
               {/* Table Geometry Card: Start Y, Row Height, Font */}
-              <div className="space-y-3.5 p-3.5 rounded-xl bg-white border border-slate-200">
-                <span className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+              <div className="space-y-3.5 p-3.5 rounded-xl bg-white dark:bg-slate-950/60 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                <span className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider">
                   Table Position &amp; Row Dimensions
                 </span>
 
                 {/* Start Y with quick step buttons */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-700 font-semibold text-xs">Start Y Position (mm)</label>
-                    <span className="text-[10px] font-mono text-slate-400">Distance from top edge</span>
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs">Start Y Position (mm)</label>
+                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">Distance from top edge</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -2606,7 +2606,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Move up 1.0 mm"
                     >
                       -1.0
@@ -2621,7 +2621,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Move up 0.5 mm"
                     >
                       -0.5
@@ -2639,7 +2639,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center font-bold text-slate-900 bg-white"
+                      className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800"
                     />
                     <button
                       onClick={() =>
@@ -2651,7 +2651,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Move down 0.5 mm"
                     >
                       +0.5
@@ -2666,7 +2666,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Move down 1.0 mm"
                     >
                       +1.0
@@ -2677,8 +2677,8 @@ service cloud.firestore {
                 {/* Row Height with quick step buttons */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-700 font-semibold text-xs">Row Height (mm)</label>
-                    <span className="text-[10px] font-mono text-slate-400">
+                    <label className="text-slate-700 dark:text-slate-300 font-semibold text-xs">Row Height (mm)</label>
+                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                       Total Height: {((template.tableConfig.rowHeight || 5.45) * 31).toFixed(1)} mm
                     </span>
                   </div>
@@ -2693,7 +2693,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Decrease row height by 0.2 mm"
                     >
                       -0.2
@@ -2708,7 +2708,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Fine decrease by 0.05 mm"
                     >
                       -0.05
@@ -2726,7 +2726,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center font-bold text-slate-900 bg-white"
+                      className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800"
                     />
                     <button
                       onClick={() =>
@@ -2738,7 +2738,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Fine increase by 0.05 mm"
                     >
                       +0.05
@@ -2753,7 +2753,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-mono font-bold"
+                      className="px-2 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-mono font-bold"
                       title="Increase row height by 0.2 mm"
                     >
                       +0.2
@@ -2764,7 +2764,7 @@ service cloud.firestore {
                 {/* Typography: Font Size & Font Family */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-slate-600 font-semibold mb-1 text-[11px]">
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1 text-[11px]">
                       Table Font Size (pt)
                     </label>
                     <input
@@ -2782,12 +2782,12 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center font-bold bg-white"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-center font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-600 font-semibold mb-1 text-[11px]">
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1 text-[11px]">
                       Table Font Family
                     </label>
                     <select
@@ -2801,7 +2801,7 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                     >
                       <option value="Helvetica">Helvetica / Arial</option>
                       <option value="TimesRoman">Times New Roman</option>
@@ -2824,12 +2824,12 @@ service cloud.firestore {
                           },
                         }))
                       }
-                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                      className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
                     />
-                    <span className="text-[11px] font-semibold text-slate-700">Bold Table Text</span>
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Bold Table Text</span>
                   </label>
 
-                  <span className="text-[10px] font-mono text-slate-400">
+                  <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
                     Max Rows: {template.tableConfig.maxRows || 31}
                   </span>
                 </div>
@@ -2838,10 +2838,10 @@ service cloud.firestore {
               {/* All 9 Columns Position & Width Adjuster */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="block font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <span className="block font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] uppercase tracking-wider">
                     Adjust All 9 Columns
                   </span>
-                  <span className="text-[10px] text-slate-400">Position &amp; Width</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500">Position &amp; Width</span>
                 </div>
 
                 <div className="space-y-2.5">
@@ -2857,16 +2857,16 @@ service cloud.firestore {
                     return (
                       <div
                         key={colInfo.key}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition"
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hover:border-indigo-300 dark:hover:border-indigo-500 transition"
                       >
                         <div className="flex items-center justify-between mb-2">
                           <div>
-                            <span className="font-bold text-slate-900 text-xs">{colInfo.nameEn}</span>
-                            <span className="text-[10px] text-indigo-600 ml-1.5 font-medium font-sans">
+                            <span className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-xs">{colInfo.nameEn}</span>
+                            <span className="text-[10px] text-indigo-600 dark:text-indigo-400 ml-1.5 font-medium font-sans">
                               ({colInfo.nameSi})
                             </span>
                           </div>
-                          <span className="font-mono text-[10px] font-semibold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                          <span className="font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                             {col.x.toFixed(1)} → {endX.toFixed(1)} mm
                           </span>
                         </div>
@@ -2874,7 +2874,7 @@ service cloud.firestore {
                         <div className="grid grid-cols-2 gap-2 text-[11px]">
                           {/* Column X */}
                           <div>
-                            <label className="block text-slate-500 text-[10px] mb-0.5">Start X (mm)</label>
+                            <label className="block text-slate-500 dark:text-slate-400 text-[10px] mb-0.5">Start X (mm)</label>
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() =>
@@ -2884,7 +2884,7 @@ service cloud.firestore {
                                     Math.max(0, parseFloat((col.x - 0.5).toFixed(1)))
                                   )
                                 }
-                                className="px-1.5 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 font-mono text-[10px]"
+                                className="px-1.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]"
                               >
                                 -
                               </button>
@@ -2895,7 +2895,7 @@ service cloud.firestore {
                                 onChange={e =>
                                   handleUpdateColumn(colInfo.key, 'x', parseFloat(e.target.value) || 0)
                                 }
-                                className="w-full rounded border border-slate-300 px-1 py-1 font-mono text-center text-xs bg-white"
+                                className="w-full rounded border border-slate-300 dark:border-slate-700 px-1 py-1 font-mono text-center text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                               />
                               <button
                                 onClick={() =>
@@ -2905,7 +2905,7 @@ service cloud.firestore {
                                     Math.min(210, parseFloat((col.x + 0.5).toFixed(1)))
                                   )
                                 }
-                                className="px-1.5 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 font-mono text-[10px]"
+                                className="px-1.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]"
                               >
                                 +
                               </button>
@@ -2914,7 +2914,7 @@ service cloud.firestore {
 
                           {/* Column Width */}
                           <div>
-                            <label className="block text-slate-500 text-[10px] mb-0.5">Width (mm)</label>
+                            <label className="block text-slate-500 dark:text-slate-400 text-[10px] mb-0.5">Width (mm)</label>
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() =>
@@ -2924,7 +2924,7 @@ service cloud.firestore {
                                     Math.max(3, parseFloat((col.width - 0.5).toFixed(1)))
                                   )
                                 }
-                                className="px-1.5 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 font-mono text-[10px]"
+                                className="px-1.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]"
                               >
                                 -
                               </button>
@@ -2935,7 +2935,7 @@ service cloud.firestore {
                                 onChange={e =>
                                   handleUpdateColumn(colInfo.key, 'width', parseFloat(e.target.value) || 10)
                                 }
-                                className="w-full rounded border border-slate-300 px-1 py-1 font-mono text-center text-xs bg-white"
+                                className="w-full rounded border border-slate-300 dark:border-slate-700 px-1 py-1 font-mono text-center text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                               />
                               <button
                                 onClick={() =>
@@ -2945,7 +2945,7 @@ service cloud.firestore {
                                     Math.min(150, parseFloat((col.width + 0.5).toFixed(1)))
                                   )
                                 }
-                                className="px-1.5 py-1 bg-white hover:bg-slate-200 text-slate-700 rounded border border-slate-200 font-mono text-[10px]"
+                                className="px-1.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded border border-slate-200 dark:border-slate-700 font-mono text-[10px]"
                               >
                                 +
                               </button>
@@ -2954,8 +2954,8 @@ service cloud.firestore {
                         </div>
 
                         {/* Column Text Alignment */}
-                        <div className="mt-2 flex items-center justify-between pt-1 border-t border-slate-200/60">
-                          <span className="text-[10px] text-slate-500">Text Align:</span>
+                        <div className="mt-2 flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">Text Align:</span>
                           <div className="flex items-center gap-1">
                             {(['left', 'center', 'right'] as TextAlignment[]).map(al => (
                               <button
@@ -2963,8 +2963,8 @@ service cloud.firestore {
                                 onClick={() => handleUpdateColumn(colInfo.key, 'align', al)}
                                 className={`px-2 py-0.5 rounded text-[10px] font-semibold capitalize border ${
                                   col.align === al
-                                    ? 'bg-indigo-600 text-white border-indigo-600'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                    ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
                                 }`}
                               >
                                 {al}
@@ -2982,17 +2982,17 @@ service cloud.firestore {
 
           {/* TAB 4: Printer Calibration Offset */}
           {activeTab === 'printer' && (
-            <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200 space-y-4 text-xs">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-4 text-xs">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm mb-1">Hardware Printer Alignment</h3>
-                <p className="text-slate-500 text-xs">
+                <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm mb-1">Hardware Printer Alignment</h3>
+                <p className="text-slate-500 dark:text-slate-400 text-xs">
                   Global hardware offsets to align prints on pre-printed blank sheets.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-1">Offset X (mm)</label>
+                  <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">Offset X (mm)</label>
                   <input
                     type="number"
                     step="0.5"
@@ -3003,11 +3003,11 @@ service cloud.firestore {
                         printerOffsetX: parseFloat(e.target.value) || 0,
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-1.5 font-mono text-center"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 font-semibold mb-1">Offset Y (mm)</label>
+                  <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">Offset Y (mm)</label>
                   <input
                     type="number"
                     step="0.5"
@@ -3018,7 +3018,7 @@ service cloud.firestore {
                         printerOffsetY: parseFloat(e.target.value) || 0,
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-center"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-1.5 font-mono text-center"
                   />
                 </div>
               </div>
@@ -3029,48 +3029,48 @@ service cloud.firestore {
 
       {/* MODAL: Create New Template */}
       {isNewModalOpen && (
-        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full modal-panel-safe max-h-[92dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 animate-fadeIn">
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Create New Overtime Template</h3>
-            <p className="text-xs text-slate-500 mb-4">
+        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs p-3 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-2xl max-w-md w-full modal-panel-safe max-h-[92dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 animate-fadeIn">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 mb-1">Create New Overtime Template</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Create a custom A4 template configuration with custom field coordinates.
             </p>
 
             <form onSubmit={handleCreateNewTemplate} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Template Name *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">Template Name *</label>
                 <input
                   type="text"
                   required
                   value={newTemplateName}
                   onChange={e => setNewTemplateName(e.target.value)}
                   placeholder="e.g. Branch Special Form B"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Description</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={newTemplateDesc}
                   onChange={e => setNewTemplateDesc(e.target.value)}
                   placeholder="e.g. For regional branch overtime claims"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={copyFromCurrent}
                     onChange={e => setCopyFromCurrent(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
                   />
                   <div>
-                    <span className="font-semibold text-slate-800">Copy fields from current template</span>
-                    <p className="text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-800 dark:text-white">Copy fields from current template</span>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Inherits existing coordinates so you don&apos;t have to start from scratch.
                     </p>
                   </div>
@@ -3081,14 +3081,14 @@ service cloud.firestore {
                 <button
                   type="button"
                   onClick={() => setIsNewModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold"
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition disabled:opacity-50 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
                 >
                   {isSaving ? 'Creating...' : 'Create Template'}
                 </button>
@@ -3100,29 +3100,29 @@ service cloud.firestore {
 
       {/* MODAL: Firebase Security Rules Helper & One-Click Copy */}
       {showRulesModal && (
-        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full modal-panel-safe p-5 sm:p-6 shadow-2xl border border-slate-200 animate-fadeIn max-h-[90dvh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs p-3 sm:p-4">
+          <div className="bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-2xl max-w-2xl w-full modal-panel-safe p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 animate-fadeIn max-h-[90dvh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <Code className="w-5 h-5 text-indigo-600" />
-                <h3 className="text-base font-bold text-slate-900">
+                <Code className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                   Firestore Security Rules (overtimerequest-prod)
                 </h3>
               </div>
               <button
                 onClick={() => setShowRulesModal(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-sm"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-sm"
               >
                 ✕
               </button>
             </div>
 
-            <div className="overflow-y-auto py-3 space-y-3 text-xs text-slate-600 flex-1">
-              <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900">
+            <div className="overflow-y-auto py-3 space-y-3 text-xs text-slate-600 dark:text-slate-300 flex-1">
+              <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-200">
                 <p className="font-semibold mb-1">
                   How to resolve &quot;Missing or insufficient permissions&quot; in Firebase:
                 </p>
-                <ol className="list-decimal list-inside space-y-1 text-[11px] text-indigo-800">
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-indigo-800 dark:text-indigo-300">
                   <li>Click <strong>Copy Rules</strong> below.</li>
                   <li>
                     Open your Firebase Console:{' '}
@@ -3130,7 +3130,7 @@ service cloud.firestore {
                       href="https://console.firebase.google.com/project/overtimerequest-prod/firestore/rules"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-bold underline text-indigo-900 inline-flex items-center gap-0.5"
+                      className="font-bold underline text-indigo-900 dark:text-indigo-100 inline-flex items-center gap-0.5"
                     >
                       Firebase Console Rules Tab <ExternalLink className="w-3 h-3" />
                     </a>
@@ -3141,7 +3141,7 @@ service cloud.firestore {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-mono text-[11px] text-slate-500">firestore.rules</span>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">firestore.rules</span>
                   <button
                     onClick={handleCopyRules}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition"
@@ -3157,13 +3157,13 @@ service cloud.firestore {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">
                 Note: Your templates remain securely cached locally in your browser.
               </span>
               <button
                 onClick={() => setShowRulesModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs"
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-semibold text-xs"
               >
                 Close
               </button>

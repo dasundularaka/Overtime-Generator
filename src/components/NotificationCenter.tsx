@@ -133,20 +133,20 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
           disabled
           aria-disabled="true"
           title="Administrators can only send notifications to their assigned branch"
-          className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-left text-slate-500 flex items-center justify-between gap-2 cursor-not-allowed select-none"
+          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white/60 hc-amber:border-amber-400/60 hc-light:border-black bg-slate-100 dark:bg-slate-800/80 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 px-3 py-2.5 text-left text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black flex items-center justify-between gap-2 cursor-not-allowed select-none"
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-            <span className="text-xs font-semibold truncate text-slate-600">
+            <Building2 className="w-4 h-4 text-slate-400 dark:text-slate-500 hc-light:text-black shrink-0" />
+            <span className="text-xs font-semibold truncate text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
               {adminBranchDisplay}
             </span>
             {code && (
-              <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded shrink-0">
+              <span className="font-mono text-[10px] font-bold text-slate-500 dark:text-slate-300 hc-light:text-black bg-slate-200/80 dark:bg-slate-700 hc-light:bg-white hc-light:border hc-light:border-black px-1.5 py-0.5 rounded shrink-0">
                 #{code}
               </span>
             )}
           </div>
-          <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-light:text-black shrink-0" />
         </button>
       </div>
     );
@@ -157,27 +157,27 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full rounded-xl border px-3 py-2.5 text-left bg-white flex items-center justify-between gap-2 transition cursor-pointer ${
+        className={`w-full rounded-xl border px-3 py-2.5 text-left bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black flex items-center justify-between gap-2 transition cursor-pointer ${
           isOpen
-            ? 'border-indigo-500 ring-2 ring-indigo-500/20'
-            : 'border-slate-300 hover:border-slate-400'
+            ? 'border-indigo-500 ring-2 ring-indigo-500/20 hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black'
+            : 'border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black hover:border-slate-400 dark:hover:border-slate-500'
         }`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+          <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
           {selectedBranch === 'ALL' ? (
-            <span className="text-xs font-semibold text-slate-900 truncate">
+            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
               All Branches
             </span>
           ) : (
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="text-xs font-semibold text-slate-900 truncate">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
                 {selectedBranch}
               </span>
               {selectedBranchObj?.branchCode && (
-                <span className="font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded shrink-0">
+                <span className="font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-black hc-light:bg-white border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black px-1.5 py-0.5 rounded shrink-0">
                   #{selectedBranchObj.branchCode}
                 </span>
               )}
@@ -185,15 +185,15 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
           )}
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
-            isOpen ? 'rotate-180 text-indigo-600' : ''
+          className={`w-4 h-4 text-slate-400 dark:text-slate-500 hc-light:text-black transition-transform shrink-0 ${
+            isOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300' : ''
           }`}
         />
       </button>
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 dark:bg-black/70 backdrop-blur-xs animate-fade-in"
           onClick={(e) => {
             e.stopPropagation();
             setIsOpen(false);
@@ -201,39 +201,39 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
+            className="w-full sm:max-w-md rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
           >
-            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 hc-light:border-black bg-slate-50/80 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
-                <span className="text-xs font-bold text-slate-900">Select Target Branch</span>
+                <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">Select Target Branch</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 dark:text-slate-400 hc-light:text-black hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
                 aria-label="Close branch selector"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 border-b border-slate-100 bg-white shrink-0">
+            <div className="p-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search branch name or code..."
-                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800"
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black rounded-xl focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hc-light:text-black cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -241,7 +241,7 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 py-1" role="listbox">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/15 hc-amber:divide-amber-400/20 hc-light:divide-black/20 py-1" role="listbox">
               {/* Show "All" option first */}
               {(!query.trim() || 'all branches'.includes(query.trim().toLowerCase())) && (
                 <button
@@ -252,14 +252,14 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
                   }}
                   className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                     selectedBranch === 'ALL'
-                      ? 'bg-indigo-50 text-indigo-900 font-bold'
-                      : 'text-slate-700 hover:bg-slate-50 font-semibold'
+                      ? 'bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-900 dark:text-indigo-200 font-bold'
+                      : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800/80 font-semibold'
                   }`}
                   role="option"
                   aria-selected={selectedBranch === 'ALL'}
                 >
                   <span>All Branches (Organization-Wide)</span>
-                  {selectedBranch === 'ALL' && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                  {selectedBranch === 'ALL' && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-black hc-amber:text-black hc-light:text-white shrink-0" />}
                 </button>
               )}
 
@@ -275,19 +275,23 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
                     }}
                     className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                       isSelected
-                        ? 'bg-indigo-50 text-indigo-900 font-bold'
-                        : 'text-slate-700 hover:bg-slate-50'
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-900 dark:text-indigo-200 font-bold'
+                        : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800/80'
                     }`}
                     role="option"
                     aria-selected={isSelected}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                      <span className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums border ${
+                        isSelected
+                          ? 'bg-white/80 dark:bg-slate-900/80 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-200 hc-light:bg-white hc-light:text-black border-slate-200 dark:border-slate-700'
+                          : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-slate-200 dark:border-slate-700 hc-dark:border-white/60 hc-amber:border-amber-400/60 hc-light:border-black'
+                      }`}>
                         #{b.branchCode || '—'}
                       </span>
                       <span className="truncate">{b.name}</span>
                     </div>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-black hc-amber:text-black hc-light:text-white shrink-0" />}
                   </button>
                 );
               })}
@@ -295,7 +299,7 @@ const SearchableTargetBranchDropdown: React.FC<SearchableTargetBranchDropdownPro
               {filteredBranches.length === 0 &&
                 query.trim() &&
                 !'all branches'.includes(query.trim().toLowerCase()) && (
-                  <div className="p-4 text-center text-xs text-slate-500">
+                  <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black">
                     No branches match &quot;{query}&quot;
                   </div>
                 )}
@@ -392,30 +396,30 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full rounded-xl border px-3 py-2.5 text-left bg-white flex items-center justify-between gap-2 transition cursor-pointer ${
+        className={`w-full rounded-xl border px-3 py-2.5 text-left bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black flex items-center justify-between gap-2 transition cursor-pointer ${
           isOpen
-            ? 'border-indigo-500 ring-2 ring-indigo-500/20'
-            : 'border-slate-300 hover:border-slate-400'
+            ? 'border-indigo-500 ring-2 ring-indigo-500/20 hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black'
+            : 'border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black hover:border-slate-400 dark:hover:border-slate-500'
         }`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <Users className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span className="text-xs font-semibold text-slate-900 truncate">
+          <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
+          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
             {summaryText}
           </span>
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
-            isOpen ? 'rotate-180 text-indigo-600' : ''
+          className={`w-4 h-4 text-slate-400 dark:text-slate-500 hc-light:text-black transition-transform shrink-0 ${
+            isOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300' : ''
           }`}
         />
       </button>
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-[95] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 dark:bg-black/70 backdrop-blur-xs animate-fade-in"
           onClick={(e) => {
             e.stopPropagation();
             setIsOpen(false);
@@ -423,41 +427,41 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
+            className="w-full sm:max-w-md rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-2xl overflow-hidden animate-scale-in modal-panel-safe max-h-[82dvh] sm:max-h-[72dvh] flex flex-col"
           >
-            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 hc-light:border-black bg-slate-50/80 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <Users className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span className="text-xs font-bold text-slate-900 truncate">
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
                   Select Users ({branchLabel})
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer shrink-0"
+                className="p-1 rounded-lg text-slate-400 dark:text-slate-400 hc-light:text-black hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
                 aria-label="Close user selector"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 border-b border-slate-100 bg-white shrink-0">
+            <div className="p-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search user name, PF, email..."
-                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800"
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black rounded-xl focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hc-light:text-black cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -465,7 +469,7 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 py-1" role="listbox">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/15 hc-amber:divide-amber-400/20 hc-light:divide-black/20 py-1" role="listbox">
               <button
                 type="button"
                 onClick={() => {
@@ -474,8 +478,8 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
                 }}
                 className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                   isAllSelected
-                    ? 'bg-indigo-50 text-indigo-900 font-bold'
-                    : 'text-slate-700 hover:bg-slate-50 font-semibold'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-900 dark:text-indigo-200 font-bold'
+                    : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800/80 font-semibold'
                 }`}
                 role="option"
                 aria-selected={isAllSelected}
@@ -483,7 +487,7 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
                 <span className="truncate">
                   All Users in {branchLabel} ({users.length})
                 </span>
-                {isAllSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                {isAllSelected && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-black hc-amber:text-black hc-light:text-white shrink-0" />}
               </button>
 
               {filteredUsers.map((u) => {
@@ -495,8 +499,8 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
                     onClick={() => toggleUser(u.id)}
                     className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
                       isSelected
-                        ? 'bg-indigo-50/80 text-indigo-950 font-semibold'
-                        : 'text-slate-700 hover:bg-slate-50'
+                        ? 'bg-indigo-50/80 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-950 dark:text-indigo-100 font-semibold'
+                        : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800/80'
                     }`}
                     role="option"
                     aria-selected={isSelected}
@@ -505,12 +509,12 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-semibold">{getCallingName(u, 'Staff Member')}</span>
                         {(u.employeeNumber || u.pfNumber) && (
-                          <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                          <span className={`font-mono text-[10px] shrink-0 ${isSelected ? 'opacity-80' : 'text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black'}`}>
                             {u.employeeNumber || u.pfNumber}
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">
+                      <div className={`text-[10px] truncate ${isSelected ? 'opacity-80' : 'text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70 hc-light:text-slate-700'}`}>
                         {u.callingName && u.callingName.trim() !== u.name ? `${u.name} · ` : ''}
                         {u.branch || 'Head Office'}
                         {u.email ? ` · ${u.email}` : ''}
@@ -519,8 +523,8 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
                     <div
                       className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                         isSelected
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
-                          : 'border-slate-300 bg-white'
+                          ? 'bg-indigo-600 border-indigo-600 text-white hc-dark:bg-black hc-dark:border-black hc-amber:bg-black hc-amber:border-black hc-amber:text-amber-300 hc-light:bg-white hc-light:border-white hc-light:text-black'
+                          : 'border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black'
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3" />}
@@ -530,20 +534,20 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
               })}
 
               {filteredUsers.length === 0 && (
-                <div className="p-4 text-center text-xs text-slate-500">
+                <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black">
                   No users found in {branchLabel}
                 </div>
               )}
             </div>
 
-            <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs shrink-0">
-              <span className="text-slate-600 font-medium tabular-nums">
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-between text-xs shrink-0">
+              <span className="text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-medium tabular-nums">
                 {isAllSelected ? `All (${users.length})` : `${selectedUserIds.length} selected`}
               </span>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer hover:bg-indigo-700 transition"
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white font-semibold cursor-pointer hover:bg-indigo-700 transition"
               >
                 Done
               </button>
@@ -870,8 +874,8 @@ export const NotificationCenter: React.FC = () => {
         }}
         className={`group rounded-2xl border transition-all duration-150 cursor-pointer overflow-hidden focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
           isUnread
-            ? 'bg-indigo-50/45 border-indigo-200 hover:border-indigo-300 shadow-xs'
-            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+            ? 'bg-indigo-50/45 dark:bg-indigo-950/35 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-indigo-200 dark:border-indigo-700/70 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-300 hc-light:border-2 hc-light:border-black hover:border-indigo-300 dark:hover:border-indigo-600 shadow-xs'
+            : 'bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-amber:border-amber-400/70 hc-light:border-black hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs'
         }`}
       >
         <div className={`h-1 w-full ${pMeta.accentBarClass}`} />
@@ -882,13 +886,15 @@ export const NotificationCenter: React.FC = () => {
               <div className="flex items-center gap-2">
                 <h3
                   className={`text-sm leading-snug break-words line-clamp-2 ${
-                    isUnread ? 'font-bold text-slate-950' : 'font-semibold text-slate-900'
+                    isUnread
+                      ? 'font-bold text-slate-950 dark:text-white hc-amber:text-amber-200 hc-light:text-black'
+                      : 'font-semibold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black'
                   }`}
                 >
                   {notif.heading}
                 </h3>
                 {isUnread && (
-                  <span className="text-[10px] font-bold text-indigo-700 shrink-0">Unread</span>
+                  <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black shrink-0">Unread</span>
                 )}
               </div>
             </div>
@@ -903,7 +909,7 @@ export const NotificationCenter: React.FC = () => {
 
           {/* Body Preview + Optional Image Thumbnail */}
           <div className="flex items-start gap-3">
-            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 flex-1 min-w-0">
+            <p className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-white/90 hc-amber:text-amber-200/90 hc-light:text-black leading-relaxed line-clamp-2 flex-1 min-w-0">
               {notif.body}
             </p>
             {notif.imageUrl && (
@@ -914,32 +920,32 @@ export const NotificationCenter: React.FC = () => {
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = 'none';
                 }}
-                className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100"
+                className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shrink-0 bg-slate-100 dark:bg-slate-800"
               />
             )}
           </div>
 
           {/* Admin Read-Receipt Summary Strip on Sent Broadcasts */}
           {mode === 'sent' && readSummary && (
-            <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 hc-light:border-black/20 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                  <Eye className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <Eye className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hc-light:text-black shrink-0" />
                   <span>
                     Opened by {readSummary.openedCount} of {readSummary.totalRecipients} recipient
                     {readSummary.totalRecipients === 1 ? '' : 's'} ({readSummary.openRatePercent}%)
                   </span>
                 </span>
-                <span className="text-indigo-600 font-semibold group-hover:underline shrink-0">
+                <span className="text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black font-semibold group-hover:underline shrink-0">
                   View receipts
                 </span>
               </div>
               <div
-                className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden"
+                className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 hc-dark:bg-white/20 hc-amber:bg-amber-400/20 hc-light:bg-slate-200 overflow-hidden"
                 aria-hidden="true"
               >
                 <div
-                  className="h-full bg-emerald-600 rounded-full transition-all duration-300"
+                  className="h-full bg-emerald-600 dark:bg-emerald-400 hc-light:bg-black rounded-full transition-all duration-300"
                   style={{ width: `${readSummary.openRatePercent}%` }}
                 />
               </div>
@@ -947,9 +953,9 @@ export const NotificationCenter: React.FC = () => {
           )}
 
           {/* Quiet Unboxed Metadata & Read Receipt Controls */}
-          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 hc-light:border-black/20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="font-medium text-slate-700 truncate">
+              <span className="font-medium text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
                 {getNotificationSenderRoleLabel(notif.senderRole)}
               </span>
             </div>
@@ -959,7 +965,7 @@ export const NotificationCenter: React.FC = () => {
                 <button
                   type="button"
                   onClick={(e) => handleQuickMarkRead(e, notif)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold transition cursor-pointer whitespace-nowrap"
                 >
                   <CheckCircle2 className="w-3 h-3" />
                   <span>Mark as Read</span>
@@ -967,7 +973,7 @@ export const NotificationCenter: React.FC = () => {
               )}
 
               {mode === 'received' && !isUnread && hasRead && (
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium tabular-nums">
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hc-dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black font-medium tabular-nums">
                   <CheckCheck className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     Read
@@ -981,7 +987,7 @@ export const NotificationCenter: React.FC = () => {
                 </span>
               )}
 
-              <span className="tabular-nums text-slate-400">
+              <span className="tabular-nums text-slate-400 dark:text-slate-500 hc-dark:text-white/75 hc-amber:text-amber-300/80 hc-light:text-slate-700">
                 {new Date(notif.createdAt).toLocaleString(undefined, {
                   month: 'short',
                   day: 'numeric',
@@ -994,7 +1000,7 @@ export const NotificationCenter: React.FC = () => {
                 <button
                   type="button"
                   onClick={(e) => handleRequestDeleteCard(e, notif)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-800 hc-dark:border-rose-400 hc-light:border-black bg-rose-50/70 dark:bg-rose-950/50 hc-dark:bg-black hc-light:bg-white hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 hc-light:text-black font-semibold transition cursor-pointer whitespace-nowrap"
                   aria-label={`Delete notification ${notif.heading}`}
                   title="Delete sent notification"
                 >
@@ -1012,16 +1018,16 @@ export const NotificationCenter: React.FC = () => {
   return (
     <div className="space-y-5 pb-8 w-full max-w-7xl mx-auto animate-fade-in">
       {/* Top Header & Primary Broadcast Button */}
-      <div className="rounded-2xl bg-white p-5 sm:p-6 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <Bell className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black tracking-tight">
               Notifications
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 hc-dark:text-white/80 hc-amber:text-amber-300/90 hc-light:text-black mt-0.5">
               {isSuperAdmin
                 ? 'Broadcast organization-wide or targeted branch notifications and monitor recipient read receipts.'
                 : isAdmin
@@ -1036,9 +1042,9 @@ export const NotificationCenter: React.FC = () => {
             <button
               type="button"
               onClick={() => markAllNotificationsAsRead(receivedNotifications, uid, userProfile)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             >
-              <CheckCheck className="w-4 h-4 text-indigo-600" />
+              <CheckCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
               <span>Mark All Read ({unreadReceivedCount})</span>
             </button>
           )}
@@ -1047,7 +1053,7 @@ export const NotificationCenter: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenBroadcastModal}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer whitespace-nowrap"
             >
               <Megaphone className="w-4 h-4" />
               <span>Broadcast a Notification</span>
@@ -1060,8 +1066,8 @@ export const NotificationCenter: React.FC = () => {
         <div
           className={`p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-2 animate-fade-in ${
             statusBanner.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-emerald-200 dark:border-emerald-800 hc-dark:border-emerald-400 hc-amber:border-amber-400 hc-light:border-black text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-200 hc-light:text-black'
+              : 'bg-rose-50 dark:bg-rose-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-rose-200 dark:border-rose-800 hc-dark:border-rose-400 hc-amber:border-amber-400 hc-light:border-black text-rose-800 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -1071,7 +1077,7 @@ export const NotificationCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => setStatusBanner(null)}
-            className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1079,21 +1085,21 @@ export const NotificationCenter: React.FC = () => {
       )}
 
       {/* Filter & Search Bar */}
-      <div className="rounded-2xl bg-white p-3.5 sm:p-4 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 hc-light:text-black absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search notifications by heading, message, or sender role..."
-            className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800"
+            className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hc-light:text-black cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1102,7 +1108,7 @@ export const NotificationCenter: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Priority Filter */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 text-xs">
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs">
             {(
               [
                 { id: 'all', label: 'All Priority' },
@@ -1117,8 +1123,8 @@ export const NotificationCenter: React.FC = () => {
                 onClick={() => setPriorityFilter(opt.id)}
                 className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap ${
                   priorityFilter === opt.id
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -1128,14 +1134,14 @@ export const NotificationCenter: React.FC = () => {
 
           {/* Separate Sent & Received Switcher (Admin / Super Admin) */}
           {isAdmin && (
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 text-xs">
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs">
               <button
                 type="button"
                 onClick={() => setSectionTab('both')}
                 className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap ${
                   sectionTab === 'both'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Split View
@@ -1145,8 +1151,8 @@ export const NotificationCenter: React.FC = () => {
                 onClick={() => setSectionTab('received')}
                 className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
                   sectionTab === 'received'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Received ({receivedNotifications.length})
@@ -1156,8 +1162,8 @@ export const NotificationCenter: React.FC = () => {
                 onClick={() => setSectionTab('sent')}
                 className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
                   sectionTab === 'sent'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Sent ({sentNotifications.length})
@@ -1171,7 +1177,7 @@ export const NotificationCenter: React.FC = () => {
       {isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {[0, 1].map((col) => (
-            <div key={col} className="rounded-2xl bg-white p-5 border border-slate-200 space-y-3">
+            <div key={col} className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-3">
               <Skeleton className="h-5 w-44" />
               <Skeleton className="h-24 w-full rounded-xl" />
               <Skeleton className="h-24 w-full rounded-xl" />
@@ -1186,13 +1192,13 @@ export const NotificationCenter: React.FC = () => {
         >
           {/* RECEIVED NOTIFICATIONS */}
           {(!isAdmin || sectionTab === 'both' || sectionTab === 'received') && (
-            <section className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <section className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 <div className="flex items-center gap-2">
-                  <Inbox className="w-4 h-4 text-indigo-600" />
-                  <h2 className="text-sm font-bold text-slate-900">Received Notifications</h2>
+                  <Inbox className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">Received Notifications</h2>
                 </div>
-                <span className="text-xs text-slate-500 font-medium tabular-nums">
+                <span className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black font-medium tabular-nums">
                   {receivedNotifications.length} total
                   {unreadReceivedCount > 0 ? ` · ${unreadReceivedCount} unread` : ''}
                 </span>
@@ -1200,11 +1206,11 @@ export const NotificationCenter: React.FC = () => {
 
               {receivedNotifications.length === 0 ? (
                 <div className="py-10 px-4 text-center space-y-2">
-                  <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-white hc-light:border hc-light:border-black text-slate-400 dark:text-slate-500 hc-light:text-black flex items-center justify-center mx-auto">
                     <Inbox className="w-5 h-5" />
                   </div>
-                  <p className="text-sm font-semibold text-slate-700">No received notifications</p>
-                  <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">No received notifications</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black max-w-xs mx-auto">
                     Announcements sent to your branch or account will appear here in real time.
                   </p>
                 </div>
@@ -1218,32 +1224,32 @@ export const NotificationCenter: React.FC = () => {
 
           {/* SENT NOTIFICATIONS (Admins & Super Admins) */}
           {isAdmin && (sectionTab === 'both' || sectionTab === 'sent') && (
-            <section className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <section className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 <div className="flex items-center gap-2">
-                  <Send className="w-4 h-4 text-emerald-600" />
-                  <h2 className="text-sm font-bold text-slate-900">Sent Notifications</h2>
+                  <Send className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hc-amber:text-amber-300 hc-light:text-black" />
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">Sent Notifications</h2>
                 </div>
-                <span className="text-xs text-slate-500 font-medium tabular-nums">
+                <span className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black font-medium tabular-nums">
                   {sentNotifications.length} sent
                 </span>
               </div>
 
               {sentNotifications.length === 0 ? (
                 <div className="py-10 px-4 text-center space-y-3">
-                  <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-white hc-light:border hc-light:border-black text-slate-400 dark:text-slate-500 hc-light:text-black flex items-center justify-center mx-auto">
                     <Megaphone className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-slate-700">No notifications sent yet</p>
-                    <p className="text-xs text-slate-500 max-w-xs mx-auto mt-0.5">
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">No notifications sent yet</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black max-w-xs mx-auto mt-0.5">
                       Use Broadcast a Notification above to send an alert via App or Email.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleOpenBroadcastModal}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition cursor-pointer"
                   >
                     <Megaphone className="w-3.5 h-3.5" />
                     <span>Broadcast a Notification</span>
@@ -1262,27 +1268,27 @@ export const NotificationCenter: React.FC = () => {
       {/* Centered Responsive Broadcast a Notification Submitting Panel Modal */}
       {isAdmin && isBroadcastOpen && (
         <div
-          className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/65 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/65 dark:bg-black/80 backdrop-blur-xs animate-fade-in"
           onClick={() => !isSending && setIsBroadcastOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="broadcast-modal-title"
         >
           <div
-            className="relative w-full sm:w-[min(94vw,44rem)] modal-panel-safe max-h-[90dvh] rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-scale-in flex flex-col"
+            className="relative w-full sm:w-[min(94vw,44rem)] modal-panel-safe max-h-[90dvh] rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-2xl overflow-hidden animate-scale-in flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Pinned Modal Header */}
-            <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/80 shrink-0">
+            <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 hc-light:border-black flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white flex items-center justify-center shrink-0">
                   <Megaphone className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h2 id="broadcast-modal-title" className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  <h2 id="broadcast-modal-title" className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
                     Broadcast a Notification
                   </h2>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black truncate">
                     {isSuperAdmin
                       ? 'Send to all branches or select a specific branch and staff recipients'
                       : `Branch scope locked to ${userProfile?.branch || 'your assigned branch'}`}
@@ -1293,7 +1299,7 @@ export const NotificationCenter: React.FC = () => {
                 type="button"
                 disabled={isSending}
                 onClick={() => setIsBroadcastOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hc-light:text-black hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
                 aria-label="Close broadcast panel"
               >
                 <X className="w-4 h-4" />
@@ -1303,7 +1309,7 @@ export const NotificationCenter: React.FC = () => {
             <form onSubmit={handleSubmitBroadcast} className="flex flex-col flex-1 min-h-0">
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3.5 sm:space-y-4">
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-rose-200 dark:border-rose-800 hc-dark:border-rose-400 hc-light:border-black text-xs text-rose-700 dark:text-rose-200 hc-light:text-black flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -1311,7 +1317,7 @@ export const NotificationCenter: React.FC = () => {
 
               {/* Heading */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1">
                   Heading <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -1321,13 +1327,13 @@ export const NotificationCenter: React.FC = () => {
                   maxLength={160}
                   required
                   placeholder="Enter notification heading..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
 
               {/* Body */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1">
                   Body <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -1337,13 +1343,13 @@ export const NotificationCenter: React.FC = () => {
                   maxLength={4000}
                   required
                   placeholder="Write the notification message..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-y"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-y"
                 />
               </div>
 
               {/* Priority */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1.5">
                   Priority
                 </label>
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
@@ -1353,19 +1359,19 @@ export const NotificationCenter: React.FC = () => {
                         value: 'high' as const,
                         label: 'High',
                         dot: 'bg-red-600',
-                        active: 'bg-red-50 border-red-500 text-red-800 ring-2 ring-red-500/20',
+                        active: 'bg-red-50 dark:bg-red-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border-red-500 hc-light:border-black text-red-800 dark:text-red-200 ring-2 ring-red-500/20',
                       },
                       {
                         value: 'medium' as const,
                         label: 'Medium',
                         dot: 'bg-amber-500',
-                        active: 'bg-amber-50 border-amber-500 text-amber-900 ring-2 ring-amber-500/20',
+                        active: 'bg-amber-50 dark:bg-amber-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border-amber-500 hc-light:border-black text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/20',
                       },
                       {
                         value: 'low' as const,
                         label: 'Low',
                         dot: 'bg-emerald-600',
-                        active: 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20',
+                        active: 'bg-emerald-50 dark:bg-emerald-950/60 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border-emerald-500 hc-light:border-black text-emerald-800 dark:text-emerald-200 ring-2 ring-emerald-500/20',
                       },
                     ] as const
                   ).map((opt) => {
@@ -1378,7 +1384,7 @@ export const NotificationCenter: React.FC = () => {
                         className={`px-2 py-2 sm:px-3 sm:py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer whitespace-nowrap ${
                           isSelected
                             ? opt.active
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            : 'bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${opt.dot}`} />
@@ -1392,14 +1398,14 @@ export const NotificationCenter: React.FC = () => {
               {/* Supported Image (Optional) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Supported Image <span className="text-slate-400 font-normal">(Optional)</span>
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                    Supported Image <span className="text-slate-400 dark:text-slate-500 font-normal">(Optional)</span>
                   </label>
                   {imageUrl && (
                     <button
                       type="button"
                       onClick={() => setImageUrl('')}
-                      className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                      className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 cursor-pointer"
                     >
                       Remove Image
                     </button>
@@ -1413,18 +1419,18 @@ export const NotificationCenter: React.FC = () => {
                     readOnly={imageUrl.startsWith('data:')}
                     onChange={(e) => setImageUrl(e.target.value)}
                     placeholder="Paste image URL or upload an image file..."
-                    className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    className="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black px-3 py-2 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                   />
                   <button
                     type="button"
                     disabled={isCompressingImage}
                     onClick={() => imageFileInputRef.current?.click()}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {isCompressingImage ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <ImagePlus className="w-3.5 h-3.5 text-indigo-600" />
+                      <ImagePlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
                     )}
                     <span>{isCompressingImage ? 'Processing...' : 'Upload Image'}</span>
                   </button>
@@ -1438,7 +1444,7 @@ export const NotificationCenter: React.FC = () => {
                 </div>
 
                 {imageUrl && (
-                  <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center justify-center">
+                  <div className="mt-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black p-2 flex items-center justify-center">
                     <img
                       src={imageUrl}
                       alt="Supported attachment preview"
@@ -1451,12 +1457,12 @@ export const NotificationCenter: React.FC = () => {
 
               {/* Target Section: Two Searchable Dropdowns in One Line (Branch + Users) */}
               <div className="space-y-2 pt-1">
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
                   Target Audience
                 </label>
                 <div className="grid grid-cols-2 gap-2 sm:gap-3">
                   <div>
-                    <span className="block text-[11px] font-medium text-slate-500 mb-1">
+                    <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black mb-1">
                       Branch {isSuperAdmin ? '(Ordered by Code)' : '(Locked to Your Branch)'}
                     </span>
                     <SearchableTargetBranchDropdown
@@ -1474,7 +1480,7 @@ export const NotificationCenter: React.FC = () => {
                   </div>
 
                   <div>
-                    <span className="block text-[11px] font-medium text-slate-500 mb-1">
+                    <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black mb-1">
                       Users
                     </span>
                     <SearchableTargetUsersDropdown
@@ -1495,15 +1501,15 @@ export const NotificationCenter: React.FC = () => {
 
               {/* Delivery Channels (App & Email) */}
               <div className="pt-1">
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1.5">
                   Delivery Channels
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label
                     className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
                       sendViaApp
-                        ? 'bg-indigo-50/70 border-indigo-300 text-indigo-950'
-                        : 'bg-white border-slate-200 text-slate-700'
+                        ? 'bg-indigo-50/70 dark:bg-indigo-950/50 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border-indigo-300 dark:border-indigo-700 hc-light:border-black text-indigo-950 dark:text-indigo-100'
+                        : 'bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black'
                     }`}
                   >
                     <input
@@ -1512,10 +1518,10 @@ export const NotificationCenter: React.FC = () => {
                       onChange={(e) => setSendViaApp(e.target.checked)}
                       className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                     />
-                    <Bell className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <Bell className={`w-4 h-4 shrink-0 ${sendViaApp ? 'text-indigo-600 dark:text-indigo-400 hc-dark:text-black hc-amber:text-black hc-light:text-white' : 'text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black'}`} />
                     <div className="min-w-0">
                       <span className="block text-xs font-bold">In-App Push</span>
-                      <span className="block text-[10px] text-slate-500">
+                      <span className={`block text-[10px] ${sendViaApp ? 'opacity-80' : 'text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-slate-700'}`}>
                         Instant animated alert inside the app
                       </span>
                     </div>
@@ -1524,8 +1530,8 @@ export const NotificationCenter: React.FC = () => {
                   <label
                     className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
                       sendViaEmail
-                        ? 'bg-blue-50/70 border-blue-300 text-blue-950'
-                        : 'bg-white border-slate-200 text-slate-700'
+                        ? 'bg-blue-50/70 dark:bg-blue-950/50 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white border-blue-300 dark:border-blue-700 hc-light:border-black text-blue-950 dark:text-blue-100'
+                        : 'bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black'
                     }`}
                   >
                     <input
@@ -1534,10 +1540,10 @@ export const NotificationCenter: React.FC = () => {
                       onChange={(e) => setSendViaEmail(e.target.checked)}
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <Mail className="w-4 h-4 text-blue-600 shrink-0" />
+                    <Mail className={`w-4 h-4 shrink-0 ${sendViaEmail ? 'text-blue-600 dark:text-blue-400 hc-dark:text-black hc-amber:text-black hc-light:text-white' : 'text-blue-600 dark:text-blue-400 hc-amber:text-amber-300 hc-light:text-black'}`} />
                     <div className="min-w-0">
                       <span className="block text-xs font-bold">Email (Automated)</span>
-                      <span className="block text-[10px] text-slate-500">
+                      <span className={`block text-[10px] ${sendViaEmail ? 'opacity-80' : 'text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-slate-700'}`}>
                         Dispatches instantly via Make email automation
                       </span>
                     </div>
@@ -1548,19 +1554,19 @@ export const NotificationCenter: React.FC = () => {
               </div>
 
               {/* Pinned Modal Actions Footer */}
-              <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:py-3.5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
+              <div className="px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:py-3.5 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 hc-light:border-black bg-slate-50/80 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-end gap-2 sm:gap-2.5 shrink-0">
                 <button
                   type="button"
                   disabled={isSending}
                   onClick={() => setIsBroadcastOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSending}
-                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
                 >
                   {isSending ? (
                     <>

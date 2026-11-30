@@ -620,20 +620,20 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
   return (
     <div className="space-y-6 pb-16">
       {/* Header */}
-      <div className="rounded-2xl bg-white p-5 sm:p-6 shadow-xs border border-slate-200">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
                 <span className="md:hidden">History</span>
                 <span className="hidden md:inline">{isAdmin ? 'Claims & Drafts History' : 'My Overtime Claims & Drafts'}</span>
               </h1>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400">
                 <span>{accessibleClaims.length}</span>
                 <span className="hidden md:inline"> Records</span>
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 hc-light:text-neutral-700 mt-1">
               {isAdmin
                 ? historyScope === 'MY_CLAIMS'
                   ? 'Showing your own claims & saved drafts only. Switch to Browse Branch Timesheets to inspect other records.'
@@ -646,26 +646,26 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
           <button
             onClick={onNavigateToNewClaim}
-            className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition shrink-0"
+            className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-semibold shadow-xs transition shrink-0 cursor-pointer"
           >
             <span>Create New Claim</span>
           </button>
         </div>
         {/* Status Filter Tabs */}
-        <div className="mt-4 flex items-center gap-2 border-b border-slate-100 pb-3 overflow-x-auto">
+        <div className="mt-4 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 pb-3 overflow-x-auto">
           <button
             type="button"
             onClick={() => setStatusFilter('ALL')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               statusFilter === 'ALL'
-                ? 'bg-slate-900 text-white shadow-2xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                ? 'bg-slate-900 dark:bg-indigo-600 text-white border-transparent hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
+                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-transparent hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400/60'
             }`}
           >
             <span className="md:hidden">All</span><span className="hidden md:inline">All Records</span>
             <span
               className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                statusFilter === 'ALL' ? 'bg-slate-700 text-white' : 'bg-slate-200 text-slate-700'
+                statusFilter === 'ALL' ? 'bg-slate-700 dark:bg-indigo-700 text-white hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
               }`}
             >
               {accessibleClaims.length}
@@ -675,17 +675,17 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           <button
             type="button"
             onClick={() => setStatusFilter('SUBMITTED')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               statusFilter === 'SUBMITTED'
-                ? 'bg-emerald-700 text-white shadow-2xs'
-                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80'
+                ? 'bg-emerald-700 text-white border-emerald-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
+                : 'bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border-emerald-200/80 dark:border-emerald-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400/60'
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span className="md:hidden">Submitted</span><span className="hidden md:inline">Submitted / Saved</span>
             <span
               className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                statusFilter === 'SUBMITTED' ? 'bg-emerald-800 text-white' : 'bg-emerald-100 text-emerald-800'
+                statusFilter === 'SUBMITTED' ? 'bg-emerald-800 text-white hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-200' : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200'
               }`}
             >
               {submittedCount}
@@ -695,17 +695,17 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           <button
             type="button"
             onClick={() => setStatusFilter('DRAFTS')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
               statusFilter === 'DRAFTS'
-                ? 'bg-amber-600 text-white shadow-2xs'
-                : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80'
+                ? 'bg-amber-600 text-white border-amber-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
+                : 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-300/80 dark:border-amber-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400/60'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Drafts</span>
             <span
               className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                statusFilter === 'DRAFTS' ? 'bg-amber-700 text-white' : 'bg-amber-200 text-amber-900'
+                statusFilter === 'DRAFTS' ? 'bg-amber-700 text-white hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-200' : 'bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200'
               }`}
             >
               {draftsCount}
@@ -713,7 +713,6 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           </button>
         </div>
 
-        {/* Filters */}
         {/* Mobile Filter & Search Bar */}
         <div className="mt-4 md:hidden">
           <div className="flex items-center gap-2">
@@ -722,30 +721,30 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               onClick={() => setIsMobileFilterOpen(!isMobileFilterOpen)}
               className={`relative h-10 w-10 flex items-center justify-center rounded-xl border transition shrink-0 ${
                 selectedMonth !== 'ALL' || selectedYear !== 'ALL'
-                  ? 'bg-indigo-50 border-indigo-400 text-indigo-700 shadow-2xs'
-                  : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
+                  : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-200'
               }`}
               aria-label="Filter"
             >
               <Filter className="w-4 h-4" />
               {(selectedMonth !== 'ALL' || selectedYear !== 'ALL') && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-indigo-600 rounded-full ring-2 ring-white" />
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-indigo-600 rounded-full ring-2 ring-white dark:ring-slate-900" />
               )}
             </button>
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={isAdmin ? `Search ${userProfile?.branch ? userProfile.branch : 'own & branch'} staff...` : "Search claimant, emp #, dept..."}
-                className="w-full h-10 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-8 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 pl-9 pr-8 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 p-0.5"
+                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -754,9 +753,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           </div>
 
           {isAdmin && (
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mt-2 px-1">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-2 px-1">
               <div className="flex items-center gap-1 min-w-0">
-                <Building2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
                 <span className="truncate">
                   {historyScope === 'MY_CLAIMS'
                     ? 'My Claims'
@@ -788,8 +787,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   onClick={() => setHistoryScope(historyScope === 'MY_CLAIMS' ? 'BRANCH_CLAIMS' : 'MY_CLAIMS')}
                   className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition shrink-0 cursor-pointer ${
                     historyScope === 'BRANCH_CLAIMS'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                      ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
                   }`}
                 >
                   {historyScope === 'BRANCH_CLAIMS' ? 'Showing Branch' : 'Browse Branch'}
@@ -800,11 +799,11 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
           {/* Mobile Filter Categories Popover */}
           {isMobileFilterOpen && (
-            <div className="mt-2.5 p-3.5 bg-white border border-slate-200 rounded-2xl shadow-lg space-y-3 animate-fadeIn">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="mt-2.5 p-3.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black rounded-2xl shadow-lg space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-indigo-600" />
-                  <span className="text-xs font-bold text-slate-800">Filter Categories</span>
+                  <Filter className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">Filter Categories</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {(selectedMonth !== 'ALL' || selectedYear !== 'ALL') && (
@@ -814,7 +813,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         setSelectedMonth('ALL');
                         setSelectedYear('ALL');
                       }}
-                      className="text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+                      className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700"
                     >
                       Reset
                     </button>
@@ -822,7 +821,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsMobileFilterOpen(false)}
-                    className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -830,18 +829,18 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </div>
 
               {/* Main Category: Month Period */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 rounded-xl overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setMobileFilterCategory(mobileFilterCategory === 'month' ? null : 'month')}
-                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 hover:bg-slate-100 text-left transition"
+                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 hover:bg-slate-100 dark:hover:bg-slate-700 text-left transition"
                 >
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-indigo-600" />
-                    <span className="text-xs font-bold text-slate-700">Month Period</span>
+                    <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">Month Period</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
                       {selectedMonth === 'ALL' ? 'All Months' : selectedMonth}
                     </span>
                     <ChevronDown
@@ -852,16 +851,15 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   </div>
                 </button>
 
-                {/* Hidden sub filter categories in dropdown */}
                 {mobileFilterCategory === 'month' && (
-                  <div className="p-2.5 bg-white border-t border-slate-100 grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
+                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
                     <button
                       type="button"
                       onClick={() => setSelectedMonth('ALL')}
                       className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center transition ${
                         selectedMonth === 'ALL'
-                          ? 'bg-indigo-600 text-white shadow-2xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                          ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                          : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       All Months
@@ -873,8 +871,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         onClick={() => setSelectedMonth(m)}
                         className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center truncate transition ${
                           selectedMonth === m
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         {m}
@@ -885,18 +883,18 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </div>
 
               {/* Main Category: Year */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 rounded-xl overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setMobileFilterCategory(mobileFilterCategory === 'year' ? null : 'year')}
-                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 hover:bg-slate-100 text-left transition"
+                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 hover:bg-slate-100 dark:hover:bg-slate-700 text-left transition"
                 >
                   <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-indigo-600" />
-                    <span className="text-xs font-bold text-slate-700">Year</span>
+                    <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">Year</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
                       {selectedYear === 'ALL' ? 'All Years' : selectedYear}
                     </span>
                     <ChevronDown
@@ -907,16 +905,15 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   </div>
                 </button>
 
-                {/* Hidden sub filter categories in dropdown */}
                 {mobileFilterCategory === 'year' && (
-                  <div className="p-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-1.5">
+                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => setSelectedYear('ALL')}
                       className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
                         selectedYear === 'ALL'
-                          ? 'bg-indigo-600 text-white shadow-2xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                          ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                          : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       All Years
@@ -928,8 +925,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         onClick={() => setSelectedYear(String(y))}
                         className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
                           selectedYear === String(y)
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         {y}
@@ -944,7 +941,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsMobileFilterOpen(false)}
-                  className="px-4 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition"
+                  className="px-4 py-1.5 bg-slate-900 dark:bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition"
                 >
                   Done
                 </button>
@@ -956,20 +953,20 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         {/* Desktop Filters (3 Columns) */}
         <div className="hidden md:grid md:grid-cols-3 md:gap-3 mt-5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={isAdmin ? `Search ${userProfile?.branch ? userProfile.branch + ' staff' : 'staff'} or own claims...` : "Search claimant, emp #, dept..."}
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 pl-9 pr-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
           </div>
 
           <select
             value={selectedMonth}
             onChange={e => setSelectedMonth(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs text-slate-800"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 px-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100"
           >
             <option value="ALL">All Months</option>
             {MONTH_NAMES.map(m => (
@@ -982,7 +979,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           <select
             value={selectedYear}
             onChange={e => setSelectedYear(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white py-2 px-3 text-xs text-slate-800"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 px-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100"
           >
             <option value="ALL">All Years</option>
             {availableYears.map(y => (
@@ -994,36 +991,35 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         </div>
 
         {isAdmin && (
-          <div className="hidden md:flex items-center justify-between mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">
+          <div className="hidden md:flex items-center justify-between mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+              <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
               <span>
                 {historyScope === 'MY_CLAIMS' ? (
                   <>
-                    Scope: <strong className="text-slate-800 font-semibold">My Claims &amp; Drafts</strong>
-                    <span className="text-[11px] text-slate-400 ml-1.5">(Own records only)</span>
+                    Scope: <strong className="text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 font-semibold">My Claims &amp; Drafts</strong>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Own records only)</span>
                   </>
                 ) : isSuperAdmin ? (
                   <>
-                    Scope: <strong className="text-indigo-900 font-semibold">{selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName}</strong>
-                    <span className="text-[11px] text-slate-400 ml-1.5">(Branch timesheets)</span>
+                    Scope: <strong className="text-indigo-900 dark:text-indigo-300 hc-amber:text-amber-100 font-semibold">{selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName}</strong>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Branch timesheets)</span>
                   </>
                 ) : (
                   <>
-                    Scope: <strong className="text-indigo-900 font-semibold">{userProfile?.branch || 'General'}</strong>
-                    <span className="text-[11px] text-slate-400 ml-1.5">(Branch timesheets)</span>
+                    Scope: <strong className="text-indigo-900 dark:text-indigo-300 hc-amber:text-amber-100 font-semibold">{userProfile?.branch || 'General'}</strong>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Branch timesheets)</span>
                   </>
                 )}
               </span>
               {isSearching && (
-                <span className="text-[10px] bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded border border-indigo-200">
+                <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
                   Search Active
                 </span>
               )}
             </div>
 
             <div className="flex items-center gap-2 relative z-30">
-              {/* Small branch selector before the browse branch button below search bar */}
               {isSuperAdmin && (
                 <div className="w-56">
                   <SearchableBranchSelect
@@ -1047,8 +1043,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 onClick={() => setHistoryScope(historyScope === 'MY_CLAIMS' ? 'BRANCH_CLAIMS' : 'MY_CLAIMS')}
                 className={`text-xs font-semibold px-3 py-1.5 rounded-xl border transition cursor-pointer shrink-0 ${
                   historyScope === 'BRANCH_CLAIMS'
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                    ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
                 }`}
               >
                 {historyScope === 'BRANCH_CLAIMS' ? 'Showing Branch' : 'Browse Branch'}
@@ -1060,15 +1056,15 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       {/* Bulk Action Toolbar */}
       {selectedClaimIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-indigo-50 border border-indigo-200 rounded-2xl shadow-xs animate-scale-in">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-indigo-50 dark:bg-indigo-950/50 hc-dark:bg-black hc-amber:bg-black border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400 rounded-2xl shadow-xs animate-scale-in">
           <div className="flex items-center gap-2">
-            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white font-bold text-xs">
+            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-xs">
               {selectedClaimIds.length}
             </span>
-            <span className="text-xs font-semibold text-indigo-950">
+            <span className="text-xs font-semibold text-indigo-950 dark:text-indigo-100 hc-dark:text-white hc-amber:text-amber-100">
               {selectedClaimIds.length} {selectedClaimIds.length === 1 ? 'claim' : 'claims'} selected
             </span>
-            <span className="text-xs text-indigo-500 font-medium hidden sm:inline">
+            <span className="text-xs text-indigo-500 dark:text-indigo-300 hc-amber:text-amber-200/80 font-medium hidden sm:inline">
               (out of {filtered.length} total)
             </span>
           </div>
@@ -1077,7 +1073,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
             <button
               onClick={handleBulkPrint}
               disabled={isBulkPrinting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-100/70 text-xs font-semibold shadow-xs transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-indigo-300 dark:border-indigo-700 hc-dark:border-white hc-amber:border-amber-400 text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hover:bg-indigo-100/70 dark:hover:bg-slate-800 text-xs font-semibold shadow-xs transition disabled:opacity-50"
               title="Print all selected claims"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -1098,7 +1094,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
             <button
               onClick={() => setSelectedClaimIds([])}
-              className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 transition font-medium"
+              className="px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition font-medium"
             >
               Deselect All
             </button>
@@ -1108,21 +1104,19 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       {/* ======================================================== */}
       {/* MOBILE VIEW (Branch Network Style Cards) */}
-      {/* In card thumbnail: Show Month Period and Status ONLY */}
-      {/* On click: Show all data */}
       {/* ======================================================== */}
       <div className="md:hidden space-y-2.5">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-600 px-1 pb-1">
+        <div className="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 px-1 pb-1">
           <span>Claim History ({filtered.length})</span>
         </div>
 
         {loading ? (
           <MobileCardListSkeleton count={5} />
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <History className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-            <h3 className="text-sm font-bold text-slate-700">No claims found</h3>
-            <p className="text-xs text-slate-500 mt-1">
+          <div className="p-8 text-center bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-2xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-2xs">
+            <History className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">No claims found</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               No claims match your filters or no claims have been submitted yet.
             </p>
           </div>
@@ -1131,15 +1125,15 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
             <React.Fragment key={section.periodKey}>
               {/* Monthly Separation Grey Line with Period */}
               <div className="flex items-center gap-3 pt-3 pb-1">
-                <div className="h-px bg-slate-300 flex-1" />
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-300 shadow-2xs text-xs font-bold text-slate-700">
-                  <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="h-px bg-slate-300 dark:bg-slate-700 hc-dark:bg-white/60 hc-amber:bg-amber-400/60 flex-1" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200">
+                  <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                   <span>{section.periodKey}</span>
-                  <span className="text-[10px] font-medium text-slate-500">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80">
                     ({section.items.length})
                   </span>
                 </div>
-                <div className="h-px bg-slate-300 flex-1" />
+                <div className="h-px bg-slate-300 dark:bg-slate-700 hc-dark:bg-white/60 hc-amber:bg-amber-400/60 flex-1" />
               </div>
 
               {section.items.map(claim => {
@@ -1149,21 +1143,20 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   <div
                     key={claim.id}
                     onClick={() => setSelectedMobileClaim(claim)}
-                    className={`rounded-2xl p-4 border shadow-xs hover:border-indigo-300 hover:shadow-md active:bg-slate-50 transition cursor-pointer flex items-center justify-between gap-3 ${
+                    className={`rounded-2xl p-4 border shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-md active:bg-slate-50 dark:active:bg-slate-800 transition cursor-pointer flex items-center justify-between gap-3 ${
                       isDraft
-                        ? 'bg-amber-50/20 border-amber-200/70 hover:border-amber-300'
-                        : 'bg-white border-slate-200'
+                        ? 'bg-amber-50/20 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-800/80 hover:border-amber-300 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-light:border-black'
                     }`}
                   >
-                    {/* Month Period and (for other users) relevant Name & PF Number */}
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`p-2.5 rounded-xl shrink-0 flex items-center justify-center font-bold text-xs ${
                           !isOwn
-                            ? 'bg-indigo-100 text-indigo-700 w-10 h-10'
+                            ? 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/60 hc-amber:text-amber-200 w-10 h-10'
                             : isDraft
-                            ? 'bg-amber-100/80 text-amber-800'
-                            : 'bg-indigo-50 text-indigo-700'
+                            ? 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/60 hc-amber:text-amber-200'
+                            : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/60 hc-amber:text-amber-200'
                         }`}
                       >
                         {!isOwn ? (
@@ -1176,38 +1169,37 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       </div>
                       <div className="truncate">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 text-sm tracking-tight truncate">
+                          <span className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm tracking-tight truncate">
                             {claim.month} {claim.year}
                           </span>
                           {!isOwn && (
-                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white shrink-0">
                               {claim.employeeNumber || (claim as any).pfNumber}
                             </span>
                           )}
                         </div>
                         {!isOwn && (
-                          <div className="text-xs font-semibold text-slate-600 truncate mt-0.5 flex items-center gap-1">
-                            <User className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200/80 truncate mt-0.5 flex items-center gap-1">
+                            <User className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
                             <span className="truncate">{claim.employeeName}</span>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    {/* Status Only */}
                     <div className="flex items-center gap-2 shrink-0">
                       {isDraft ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold text-[11px] bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
-                          <Clock className="w-3 h-3 text-amber-700" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold text-[11px] bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 shadow-2xs">
+                          <Clock className="w-3 h-3 text-amber-700 dark:text-amber-300" />
                           <span>Draft</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold text-[11px] bg-emerald-50 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 shadow-2xs">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-300" />
                           <span>Submitted</span>
                         </span>
                       )}
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                     </div>
                   </div>
                 );
@@ -1220,7 +1212,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
       {/* ======================================================== */}
       {/* DESKTOP VIEW (Table) */}
       {/* ======================================================== */}
-      <div className="hidden md:block rounded-2xl bg-white shadow-xs border border-slate-200 overflow-hidden">
+      <div className="hidden md:block rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden">
         {loading ? (
           <div className="p-4">
             <TableSkeleton
@@ -1232,9 +1224,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
-            <History className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-700">No claims found</h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <History className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">No claims found</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               No claims match your filters or no claims have been submitted yet.
             </p>
           </div>
@@ -1242,7 +1234,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[850px]">
               <thead>
-                <tr className="bg-slate-50 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                <tr className="bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400">
                   <th className="py-3 px-3 w-10 text-center">
                     <input
                       type="checkbox"
@@ -1252,7 +1244,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       }}
                       onChange={toggleSelectAll}
                       title="Select all filtered claims"
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer"
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 cursor-pointer"
                     />
                   </th>
                   <th className="py-3 px-4">Claim Ref</th>
@@ -1267,22 +1259,22 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/25 hc-amber:divide-amber-400/30 text-xs">
                 {groupedSections.map(section => (
                   <React.Fragment key={section.periodKey}>
                     {/* Monthly Separation Grey Line with Period */}
-                    <tr className="bg-slate-100/90 border-y border-slate-300">
+                    <tr className="bg-slate-100/90 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-y border-slate-300 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/50">
                       <td colSpan={11} className="py-2.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-px bg-slate-300 flex-1" />
-                          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-300 shadow-2xs text-xs font-bold text-slate-700">
-                            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                          <div className="h-px bg-slate-300 dark:bg-slate-600 hc-dark:bg-white/50 hc-amber:bg-amber-400/50 flex-1" />
+                          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200">
+                            <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                             <span>{section.periodKey}</span>
-                            <span className="text-[11px] font-medium text-slate-500">
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80">
                               ({section.items.length} {section.items.length === 1 ? 'claim' : 'claims'})
                             </span>
                           </div>
-                          <div className="h-px bg-slate-300 flex-1" />
+                          <div className="h-px bg-slate-300 dark:bg-slate-600 hc-dark:bg-white/50 hc-amber:bg-amber-400/50 flex-1" />
                         </div>
                       </td>
                     </tr>
@@ -1294,10 +1286,10 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         key={claim.id}
                     className={`transition-colors ${
                       isSelected
-                        ? 'bg-indigo-50/60'
+                        ? 'bg-indigo-50/60 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40'
                         : isDraft
-                        ? 'bg-amber-50/30 hover:bg-amber-50/60'
-                        : 'hover:bg-slate-50/80'
+                        ? 'bg-amber-50/30 dark:bg-amber-950/20 hover:bg-amber-50/60 dark:hover:bg-amber-950/30'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20'
                     }`}
                   >
                     <td className="py-3.5 px-3 text-center">
@@ -1305,22 +1297,22 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleSelectClaim(claim.id)}
-                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 cursor-pointer"
+                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 cursor-pointer"
                       />
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-600 text-[11px]">
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 text-[11px]">
                       {claim.claimNumber}
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900">{claim.employeeName}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">{claim.employeeName}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70">
                         {claim.employeeNumber} &bull; {claim.department}
                       </div>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 hc-amber:text-amber-100">
                         {claim.month} {claim.year}
                       </span>
                     </td>
@@ -1329,18 +1321,18 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     <td className="py-3.5 px-4 text-center">
                       {isDraft ? (
                         <span
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 shadow-2xs"
                           title="Uncompleted draft timesheet - click Resume to continue editing"
                         >
-                          <Clock className="w-3 h-3 text-amber-600" />
+                          <Clock className="w-3 h-3 text-amber-600 dark:text-amber-300" />
                           <span>Draft</span>
                         </span>
                       ) : (
                         <span
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 shadow-2xs"
                           title="Submitted overtime claim"
                         >
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-300" />
                           <span>Submitted</span>
                         </span>
                       )}
@@ -1350,8 +1342,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       <span
                         className={`inline-block px-2 py-0.5 rounded font-bold text-[10px] ${
                           claim.claimType === 'OP'
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white'
+                            : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white'
                         }`}
                         title={claim.claimType === 'OP' ? 'Out of Pocket' : 'Overtime'}
                       >
@@ -1360,30 +1352,30 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 font-semibold text-[11px]">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hc-dark:bg-black hc-dark:text-white hc-dark:border hc-dark:border-white font-semibold text-[11px]">
                         {claim.otDaysCount} Days
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4 text-center">
-                      <span className="font-bold font-mono text-indigo-600">
+                      <span className="font-bold font-mono text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300">
                         {claim.totalHoursFormatted}
                       </span>
-                      <span className="text-[11px] text-slate-400 ml-1">
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1">
                         ({claim.totalDecimalHours}h)
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      <div className="font-bold font-mono text-emerald-700">
+                      <div className="font-bold font-mono text-emerald-700 dark:text-emerald-400 hc-dark:text-white hc-amber:text-amber-200">
                         Rs. {(claim.totalOtPayment || (claim.hourlyRate && claim.totalDecimalHours ? claim.hourlyRate * claim.totalDecimalHours : 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono">
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
                         {claim.hourlyRate ? `@ Rs. ${Number(claim.hourlyRate).toFixed(2)}/h` : ''}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-[11px]">
                       {claim.claimDate}
                     </td>
 
@@ -1392,7 +1384,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         {isDraft && (
                           <button
                             onClick={() => onEditClaim(claim)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-xs shadow-xs transition cursor-pointer"
                             title="Resume editing this uncompleted draft sheet"
                           >
                             <Edit className="w-3.5 h-3.5" />
@@ -1403,7 +1395,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => setViewingClaim(claim)}
                           disabled={isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title="View Timesheet"
                         >
                           <Eye className="w-4 h-4" />
@@ -1411,11 +1403,11 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => handlePreviewPdf(claim)}
                           disabled={generatingPdfId !== null || isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title="Preview Official A4 PDF"
                         >
                           {generatingPdfId === claim.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                            <Loader2 className="w-4 h-4 animate-spin text-indigo-600 dark:text-indigo-400" />
                           ) : (
                             <FileText className="w-4 h-4" />
                           )}
@@ -1423,7 +1415,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => handlePrint(claim)}
                           disabled={generatingPdfId !== null || isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title="Print Document"
                         >
                           <Printer className="w-4 h-4" />
@@ -1431,7 +1423,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => handleDownloadPdf(claim)}
                           disabled={generatingPdfId !== null || isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title="Download PDF"
                         >
                           <Download className="w-4 h-4" />
@@ -1440,7 +1432,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                           <button
                             onClick={() => onEditClaim(claim)}
                             disabled={isDuplicating || isDeleting}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                             title="Edit Claim"
                           >
                             <Edit className="w-4 h-4" />
@@ -1449,7 +1441,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => handleDuplicate(claim)}
                           disabled={isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title="Duplicate Claim"
                         >
                           <Copy className="w-4 h-4" />
@@ -1457,7 +1449,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         <button
                           onClick={() => setClaimToDelete(claim)}
                           disabled={isDuplicating || isDeleting}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
                           title={isDraft ? "Discard Draft" : "Delete Claim"}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1482,13 +1474,13 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
       {/* Opens on clicking card thumbnail, shows all data */}
       {/* ======================================================== */}
       {selectedMobileClaim && (
-        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs animate-fade-in md:hidden">
-          <div className="relative w-full max-w-lg modal-panel-safe rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-scale-in max-h-[92dvh] flex flex-col">
+        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs animate-fade-in md:hidden">
+          <div className="relative w-full max-w-lg modal-panel-safe rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden animate-scale-in max-h-[92dvh] flex flex-col">
             {/* Modal Header with Gradient */}
-            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 flex items-start justify-between shrink-0">
+            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-dark:border-b hc-dark:border-white hc-amber:border-b hc-amber:border-amber-400 text-white p-5 flex items-start justify-between shrink-0">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-black text-xs px-2.5 py-0.5 rounded-lg bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+                  <span className="font-mono font-black text-xs px-2.5 py-0.5 rounded-lg bg-indigo-500/30 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/60 text-indigo-200 hc-dark:text-white hc-amber:text-amber-200 border border-indigo-400/30 hc-dark:border-white hc-amber:border-amber-400">
                     {selectedMobileClaim.claimNumber}
                   </span>
                   {selectedMobileClaim.status === 'draft' ? (
@@ -1506,11 +1498,11 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     {selectedMobileClaim.claimType || 'OT'}
                   </span>
                 </div>
-                <h2 className="text-lg font-bold tracking-tight text-white pt-1">
+                <h2 className="text-lg font-bold tracking-tight text-white hc-amber:text-amber-100 pt-1">
                   {selectedMobileClaim.month} {selectedMobileClaim.year} Claim
                 </h2>
                 {!isOwnClaim(selectedMobileClaim) && (
-                  <p className="text-xs text-indigo-200 font-semibold flex items-center gap-1.5 pt-0.5">
+                  <p className="text-xs text-indigo-200 hc-amber:text-amber-200 font-semibold flex items-center gap-1.5 pt-0.5">
                     <span>{selectedMobileClaim.employeeName}</span>
                     <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-white/15 text-white border border-white/20">
                       {selectedMobileClaim.employeeNumber || (selectedMobileClaim as any).pfNumber}
@@ -1530,21 +1522,21 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
             {/* Modal Body - All Data */}
             <div className="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
               {/* Claimant Particulars Card */}
-              <div className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 space-y-2">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 p-3.5 bg-slate-50/60 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 space-y-2">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-2xs shrink-0">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-sm shadow-2xs shrink-0">
                     {selectedMobileClaim.employeeName ? selectedMobileClaim.employeeName.charAt(0).toUpperCase() : 'U'}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-slate-900 text-sm truncate">
+                      <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm truncate">
                         {selectedMobileClaim.employeeName || 'Staff Member'}
                       </h3>
-                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white">
                         {selectedMobileClaim.employeeNumber || 'PF Number'}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-0.5 flex flex-wrap items-center gap-1.5">
                       <span>{selectedMobileClaim.designation || 'Staff'}</span>
                       <span>&bull;</span>
                       <span>{selectedMobileClaim.department || 'Operations'}</span>
@@ -1557,90 +1549,86 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
               {/* 4-Stat Metric Cards Grid */}
               <div className="grid grid-cols-2 gap-2.5">
-                {/* Total Overtime Hours */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1 shadow-2xs">
-                  <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
+                  <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                     Total OT Hours
                   </span>
-                  <div className="text-base font-black font-mono text-indigo-700">
+                  <div className="text-base font-black font-mono text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-100">
                     {selectedMobileClaim.totalHoursFormatted}
                   </div>
-                  <span className="text-[10px] text-slate-400 block">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
                     ({selectedMobileClaim.totalDecimalHours} decimal hrs)
                   </span>
                 </div>
 
-                {/* Days Claimed */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1 shadow-2xs">
-                  <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
+                  <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                     Days Claimed
                   </span>
-                  <div className="text-base font-black text-slate-800">
+                  <div className="text-base font-black text-slate-800 dark:text-white hc-amber:text-amber-100">
                     {selectedMobileClaim.otDaysCount} Days
                   </div>
-                  <span className="text-[10px] text-slate-400 block">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
                     Overtime sheet entries
                   </span>
                 </div>
 
-                {/* Overtime Hourly Rate */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1 shadow-2xs">
-                  <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                    <Banknote className="w-3.5 h-3.5 text-slate-500" />
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
+                  <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Banknote className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 hc-amber:text-amber-300" />
                     Hourly Rate
                   </span>
-                  <div className="text-sm font-bold font-mono text-slate-900">
+                  <div className="text-sm font-bold font-mono text-slate-900 dark:text-white hc-amber:text-amber-100">
                     Rs. {selectedMobileClaim.hourlyRate ? Number(selectedMobileClaim.hourlyRate).toFixed(2) : '0.00'}
                   </div>
-                  <span className="text-[10px] text-slate-400 block truncate">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate">
                     Day's: Rs. {selectedMobileClaim.daysPay ? Number(selectedMobileClaim.daysPay).toFixed(2) : '0.00'}
                   </span>
                 </div>
 
-                {/* Total Payment Due */}
-                <div className="rounded-xl border border-emerald-300 bg-emerald-50/50 p-3 space-y-1 shadow-2xs">
-                  <span className="text-emerald-800 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <div className="rounded-xl border border-emerald-300 dark:border-emerald-700 hc-dark:border-white hc-amber:border-amber-400 bg-emerald-50/50 dark:bg-emerald-950/40 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
+                  <span className="text-emerald-800 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-200 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hc-amber:text-amber-300" />
                     Payment Due
                   </span>
-                  <div className="text-base font-black font-mono text-emerald-700 truncate">
+                  <div className="text-base font-black font-mono text-emerald-700 dark:text-emerald-300 hc-dark:text-white hc-amber:text-amber-100 truncate">
                     Rs. {(selectedMobileClaim.totalOtPayment || (selectedMobileClaim.hourlyRate && selectedMobileClaim.totalDecimalHours ? selectedMobileClaim.hourlyRate * selectedMobileClaim.totalDecimalHours : 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
-                  <span className="text-[10px] text-emerald-600 block">
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 hc-amber:text-amber-300/80 block">
                     Total authorized payout
                   </span>
                 </div>
               </div>
 
               {/* Financial & Column Breakdown */}
-              <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-2">
-                <span className="text-slate-700 text-[11px] font-bold uppercase tracking-wider block border-b border-slate-100 pb-1.5">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 p-3.5 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black space-y-2">
+                <span className="text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider block border-b border-slate-100 dark:border-slate-700 pb-1.5">
                   Calculation Breakdown
                 </span>
-                <div className="space-y-1.5 text-xs text-slate-600">
+                <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 hc-amber:text-amber-200/80">
                   <div className="flex justify-between items-center">
                     <span>Column A (Weekday Regular OT):</span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                       Rs. {Number(selectedMobileClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span>Column B (Special OT / Holiday Hourly):</span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                       Rs. {Number(selectedMobileClaim.otPaymentDueB || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span>Days Pay ({selectedMobileClaim.daysPayCount || 0} days):</span>
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                       Rs. {Number(selectedMobileClaim.daysPayTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 font-bold text-slate-900">
+                  <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-700 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                     <span>Net Total Overtime Payout:</span>
-                    <span className="font-mono text-emerald-700 text-sm">
+                    <span className="font-mono text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-200 text-sm">
                       Rs. {(selectedMobileClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
@@ -1648,19 +1636,19 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </div>
 
               {/* Claim Metadata & Template */}
-              <div className="rounded-xl border border-slate-200 p-3 bg-white space-y-1 text-slate-500 text-[11px]">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 p-3 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black space-y-1 text-slate-500 dark:text-slate-400 text-[11px]">
                 <div className="flex justify-between items-center">
                   <span>Claim Submission Date:</span>
-                  <span className="font-medium text-slate-700">{selectedMobileClaim.claimDate || 'N/A'}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">{selectedMobileClaim.claimDate || 'N/A'}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>A4 Print Template:</span>
-                  <span className="font-medium text-slate-700">{resolveTemplate(selectedMobileClaim).name}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">{resolveTemplate(selectedMobileClaim).name}</span>
                 </div>
                 {selectedMobileClaim.updatedAt && (
                   <div className="flex justify-between items-center">
                     <span>Last Updated:</span>
-                    <span className="font-medium text-slate-700">
+                    <span className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">
                       {new Date(selectedMobileClaim.updatedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                     </span>
                   </div>
@@ -1669,11 +1657,10 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
               {/* Quick Actions Grid */}
               <div className="space-y-2 pt-1">
-                <span className="text-slate-700 text-[11px] font-bold uppercase tracking-wider block">
+                <span className="text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider block">
                   Actions
                 </span>
 
-                {/* Primary Action: Resume (if Draft) or Edit (if Submitted) */}
                 {selectedMobileClaim.status === 'draft' ? (
                   <button
                     onClick={() => {
@@ -1681,7 +1668,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       setSelectedMobileClaim(null);
                       onEditClaim(c);
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-xs shadow-xs transition cursor-pointer"
                   >
                     <Edit className="w-4 h-4" />
                     <span>Resume Editing Draft Sheet</span>
@@ -1693,7 +1680,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       setSelectedMobileClaim(null);
                       onEditClaim(c);
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-xs shadow-xs transition cursor-pointer"
                   >
                     <Edit className="w-4 h-4" />
                     <span>Edit Claim</span>
@@ -1706,9 +1693,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       const c = selectedMobileClaim;
                       handlePreviewPdf(c);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-amber:text-amber-200 font-semibold text-xs transition cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                    <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                     <span>Preview PDF</span>
                   </button>
 
@@ -1717,9 +1704,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       const c = selectedMobileClaim;
                       handleDownloadPdf(c);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-amber:text-amber-200 font-semibold text-xs transition cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5 text-indigo-600" />
+                    <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
                     <span>Download</span>
                   </button>
 
@@ -1728,9 +1715,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       const c = selectedMobileClaim;
                       handlePrint(c);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-amber:text-amber-200 font-semibold text-xs transition cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5 text-slate-600" />
+                    <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 hc-amber:text-amber-300" />
                     <span>Print</span>
                   </button>
 
@@ -1739,34 +1726,32 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       const c = selectedMobileClaim;
                       handleDuplicate(c);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-amber:text-amber-200 font-semibold text-xs transition cursor-pointer"
                   >
-                    <Copy className="w-3.5 h-3.5 text-emerald-600" />
+                    <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hc-amber:text-amber-300" />
                     <span>Duplicate</span>
                   </button>
                 </div>
 
-                {/* View 31-Day Timesheet Table */}
                 <button
                   onClick={() => {
                     const c = selectedMobileClaim;
                     setSelectedMobileClaim(null);
                     setViewingClaim(c);
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs border border-indigo-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 transition cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>View 31-Day Daily Breakdown Table</span>
                 </button>
 
-                {/* Delete Button */}
                 <button
                   onClick={() => {
                     const c = selectedMobileClaim;
                     setSelectedMobileClaim(null);
                     setClaimToDelete(c);
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-semibold text-xs border border-rose-200 dark:border-rose-800 hc-dark:bg-black hc-dark:text-rose-300 hc-dark:border-rose-400 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{selectedMobileClaim.status === 'draft' ? 'Discard Draft Sheet' : 'Delete Claim'}</span>
@@ -1778,35 +1763,35 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
       )}
 
       {viewingClaim && (
-        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-4xl modal-panel-safe rounded-2xl bg-white p-4 sm:p-6 shadow-2xl border border-slate-200 max-h-[90dvh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+        <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="relative w-full max-w-4xl modal-panel-safe rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black max-h-[90dvh] flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-slate-400 uppercase">
+                  <span className="font-mono text-xs font-bold text-slate-400 dark:text-slate-500 hc-amber:text-amber-300 uppercase">
                     {viewingClaim.claimNumber}
                   </span>
                   {viewingClaim.status === 'draft' ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                      <Clock className="w-3 h-3 text-amber-600" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                      <Clock className="w-3 h-3 text-amber-600 dark:text-amber-300" />
                       Draft
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-300" />
                       Submitted
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                     {viewingClaim.employeeName} &bull; {viewingClaim.month} {viewingClaim.year}
                   </h2>
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white">
                     {viewingClaim.employeeNumber || (viewingClaim as any).pfNumber}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
                   {viewingClaim.designation} &bull; {viewingClaim.department} &bull; {viewingClaim.branch}
                 </p>
               </div>
@@ -1819,7 +1804,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       setViewingClaim(null);
                       onEditClaim(c);
                     }}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit className="w-3.5 h-3.5" />
                     <span>Resume Draft</span>
@@ -1827,13 +1812,13 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 )}
                 <button
                   onClick={() => handlePreviewPdf(viewingClaim)}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold shadow-xs"
+                  className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-amber:text-amber-200 rounded-lg text-xs font-semibold shadow-xs"
                 >
                   Generate PDF
                 </button>
                 <button
                   onClick={() => setViewingClaim(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                  className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg"
                 >
                   &times;
                 </button>
@@ -1842,9 +1827,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
             {/* Uncompleted Draft Banner */}
             {viewingClaim.status === 'draft' && (
-              <div className="my-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="my-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
                 <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>
                     <strong>Uncompleted Draft Timesheet:</strong> This claim is saved as a draft. Click &apos;Resume &amp; Submit&apos; to continue entering times and complete submission.
                   </span>
@@ -1856,7 +1841,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     setViewingClaim(null);
                     onEditClaim(c);
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-xs transition shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white rounded-lg font-bold text-xs shadow-xs transition shrink-0 cursor-pointer"
                 >
                   <Edit className="w-3 h-3" />
                   <span>Resume &amp; Submit</span>
@@ -1866,35 +1851,35 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
             {/* Overtime Rates & Payment Due Summary Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-3">
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
                   Hourly OT Rate
                 </span>
-                <span className="text-sm font-bold font-mono text-slate-800">
+                <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
                   {viewingClaim.hourlyRate ? `Rs. ${Number(viewingClaim.hourlyRate).toFixed(2)}` : 'N/A'}
                 </span>
               </div>
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
                   Day&apos;s Pay
                 </span>
-                <span className="text-sm font-bold font-mono text-slate-800">
+                <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
                   {viewingClaim.daysPay ? `Rs. ${Number(viewingClaim.daysPay).toFixed(2)}` : 'N/A'}
                 </span>
               </div>
-              <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">
-                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
+              <div className="bg-emerald-50 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 hc-dark:border-white hc-amber:border-amber-400">
+                <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 hc-amber:text-amber-300 uppercase tracking-wider block">
                   Payment Due &apos;A&apos;
                 </span>
-                <span className="text-sm font-bold font-mono text-emerald-800">
+                <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-100">
                   Rs. {(viewingClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
-                <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider block">
+              <div className="bg-indigo-50 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
+                <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 hc-amber:text-amber-300 uppercase tracking-wider block">
                   Total Payment Due
                 </span>
-                <span className="text-sm font-black font-mono text-indigo-700">
+                <span className="text-sm font-black font-mono text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-100">
                   Rs. {(viewingClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
@@ -1903,7 +1888,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
             <div className="flex-1 overflow-y-auto pr-1">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] tracking-wider">
+                  <tr className="bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-2 px-2.5">Date</th>
                     <th className="py-2 px-2 text-center">Day</th>
                     <th className="py-2 px-3">Reason / Duties</th>
@@ -1916,7 +1901,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     <th className="py-2 px-2 text-center">Special (B)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/25 hc-amber:divide-amber-400/25">
                   {viewingClaim.rows.map((row, i) => {
                     const isLockedClaim =
                       viewingClaim.claimType !== 'OP' &&
@@ -1940,34 +1925,34 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         ((row.totalMinutes || 0) === 0 && (!!row.isDaysPayment || isQualifiedSatDayPay || isQualifiedHolDayPay)));
 
                     return (
-                      <tr key={i} className="hover:bg-slate-50">
-                        <td className="py-2 px-2.5 font-medium">{row.date}</td>
-                        <td className="py-2 px-2 text-center font-semibold">{row.dayOfWeek}</td>
-                        <td className="py-2 px-3 text-slate-700">{row.reason || '-'}</td>
-                        <td className="py-2 px-2 text-center font-medium text-slate-600">{row.approvedBy || '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono">{row.startTime || '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono">{row.endTime || '-'}</td>
-                        <td className="py-2 px-2 text-center">{row.breakMinutes ? `${row.breakMinutes}m` : '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-600">
+                      <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20">
+                        <td className="py-2 px-2.5 font-medium text-slate-900 dark:text-slate-100 hc-amber:text-amber-100">{row.date}</td>
+                        <td className="py-2 px-2 text-center font-semibold text-slate-700 dark:text-slate-300 hc-amber:text-amber-200">{row.dayOfWeek}</td>
+                        <td className="py-2 px-3 text-slate-700 dark:text-slate-300 hc-amber:text-amber-100/90">{row.reason || '-'}</td>
+                        <td className="py-2 px-2 text-center font-medium text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">{row.approvedBy || '-'}</td>
+                        <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">{row.startTime || '-'}</td>
+                        <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">{row.endTime || '-'}</td>
+                        <td className="py-2 px-2 text-center text-slate-700 dark:text-slate-300">{row.breakMinutes ? `${row.breakMinutes}m` : '-'}</td>
+                        <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
                           {row.totalWorkMinutes ? `${Math.floor(row.totalWorkMinutes / 60)}h ${row.totalWorkMinutes % 60}m` : '-'}
                         </td>
-                        <td className="py-2 px-2 text-center font-bold text-indigo-600 font-mono">
+                        <td className="py-2 px-2 text-center font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 font-mono">
                           {showDaysPayBadge ? (
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 font-sans text-[10px] font-bold">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-sans text-[10px] font-bold">
                               Day&apos;s Pay
                             </span>
                           ) : (
                             <>
                               {row.totalFormatted}
                               {row.isCapped && (
-                                <span className="block text-[9px] text-amber-700 font-sans">
+                                <span className="block text-[9px] text-amber-700 dark:text-amber-300 font-sans">
                                   Capped
                                 </span>
                               )}
                             </>
                           )}
                         </td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-600">
+                        <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
                           {isLockedClaim && isOtherDay ? '-' : (row.specialAssignmentHours || '-')}
                         </td>
                       </tr>
@@ -1977,17 +1962,17 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </table>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
-              <span className="text-slate-500">
-                Days: <strong>{viewingClaim.otDaysCount}</strong>
+            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-200">
+                Days: <strong className="text-slate-800 dark:text-white hc-amber:text-amber-100">{viewingClaim.otDaysCount}</strong>
                 {(viewingClaim.daysPayCount || 0) > 0 && (
-                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                  <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-semibold text-[11px]">
                     + {viewingClaim.daysPayCount} Day&apos;s Pay
                   </span>
                 )}
               </span>
-              <span className="font-bold text-slate-800">
-                Total Overtime: <strong className="text-indigo-600 text-sm font-black">{viewingClaim.totalHoursFormatted}</strong> ({viewingClaim.totalDecimalHours} hrs)
+              <span className="font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-100">
+                Total Overtime: <strong className="text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 text-sm font-black">{viewingClaim.totalHoursFormatted}</strong> ({viewingClaim.totalDecimalHours} hrs)
               </span>
             </div>
           </div>
@@ -2067,8 +2052,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       {/* Action Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-50 rounded-2xl bg-slate-900 text-white px-4 py-3 shadow-2xl border border-slate-800 flex items-center gap-2.5 text-xs animate-scale-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="fixed bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-50 rounded-2xl bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-white hc-amber:text-amber-100 px-4 py-3 shadow-2xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400 flex items-center gap-2.5 text-xs animate-scale-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 hc-amber:text-amber-300 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}

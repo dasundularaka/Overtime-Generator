@@ -124,6 +124,7 @@ export interface UserProfile {
   passwordResetRequestedAt?: string;
   passwordResetCompletedAt?: string;
   passwordResetAttempts?: number;
+  themePreference?: ThemePreferences;
   createdAt: string;
   updatedAt: string;
 }
@@ -371,6 +372,7 @@ export type AuditActionType =
   | 'SETTINGS_UPDATE'
   | 'CALENDAR_SETTINGS_UPDATE'
   | 'ANIMATION_SETTINGS_UPDATE'
+  | 'THEME_SETTINGS_UPDATE'
   | 'DATA_BACKUP_EXPORT'
   | 'DATA_BACKUP_RESTORE'
   | 'DATA_FACTORY_RESET'
@@ -494,4 +496,23 @@ export interface ScreenAnimationSettings {
   updatedAt: string;
   updatedBy?: string;
 }
+
+// ---------------- Theme & Accessibility Preferences ----------------
+
+export type ThemeMode = 'system' | 'light' | 'dark' | 'high-contrast';
+export type HighContrastVariant = 'hc-dark' | 'hc-light' | 'hc-amber';
+export type HighContrastBorderStrength = 'standard' | 'strong';
+export type HighContrastFocusRing = 'standard' | 'thick';
+
+export interface ThemePreferences {
+  mode: ThemeMode;
+  highContrastVariant: HighContrastVariant;
+  highContrastAccent: string;
+  borderStrength: HighContrastBorderStrength;
+  focusRingStyle: HighContrastFocusRing;
+  reduceTransparency: boolean;
+  underlineLinks: boolean;
+  updatedAt?: string;
+}
+
 
