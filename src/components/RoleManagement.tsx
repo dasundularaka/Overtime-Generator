@@ -10,6 +10,7 @@ import {
   FileText,
   Lock,
   Unlock,
+  Banknote,
 } from 'lucide-react';
 import { RoleRate, ClaimType } from '../types';
 import { getClaimTypeFormMeta } from '../utils/defaultTemplate';
@@ -38,6 +39,8 @@ export const RoleManagement: React.FC = () => {
   const [description, setDescription] = useState('');
   const [claimType, setClaimType] = useState<ClaimType>('OT');
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
+  const [hourlyRateWorkingDays, setHourlyRateWorkingDays] = useState<number | ''>(0);
+  const [daysPaymentNonWorkingDays, setDaysPaymentNonWorkingDays] = useState<number | ''>(0);
 
   // Delete State
   const [roleToDelete, setRoleToDelete] = useState<RoleRate | null>(null);
@@ -69,6 +72,8 @@ export const RoleManagement: React.FC = () => {
     setDescription('');
     setClaimType('OT');
     setIsRatesLocked(false);
+    setHourlyRateWorkingDays(0);
+    setDaysPaymentNonWorkingDays(0);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -79,6 +84,8 @@ export const RoleManagement: React.FC = () => {
     setDescription(r.description || '');
     setClaimType(r.claimType || 'OT');
     setIsRatesLocked(Boolean(r.isRatesLocked));
+    setHourlyRateWorkingDays(r.hourlyRateWorkingDays ?? 0);
+    setDaysPaymentNonWorkingDays(r.daysPaymentNonWorkingDays ?? 0);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -143,6 +150,20 @@ export const RoleManagement: React.FC = () => {
       return;
     }
 
+    if (claimType === 'OT' && isRatesLocked) {
+      if (
+        hourlyRateWorkingDays === '' ||
+        isNaN(Number(hourlyRateWorkingDays)) ||
+        Number(hourlyRateWorkingDays) < 0 ||
+        daysPaymentNonWorkingDays === '' ||
+        isNaN(Number(daysPaymentNonWorkingDays)) ||
+        Number(daysPaymentNonWorkingDays) < 0
+      ) {
+        setFormError('Please enter valid fixed Hourly Rate and Days Pay values for a locked role.');
+        return;
+      }
+    }
+
     setIsSaving(true);
     try {
       const payload: RoleRate = {
@@ -150,9 +171,18 @@ export const RoleManagement: React.FC = () => {
         name: cleanName,
         description: description.trim() || undefined,
         claimType: claimType,
-        hourlyRateWorkingDays: editingRole?.hourlyRateWorkingDays ?? 0,
-        daysPaymentNonWorkingDays: editingRole?.daysPaymentNonWorkingDays ?? 0,
-        hourlyRateNonWorkingDays: editingRole?.hourlyRateNonWorkingDays ?? 0,
+        hourlyRateWorkingDays:
+          claimType === 'OT' && isRatesLocked
+            ? Number(hourlyRateWorkingDays) || 0
+            : (editingRole?.hourlyRateWorkingDays ?? 0),
+        daysPaymentNonWorkingDays:
+          claimType === 'OT' && isRatesLocked
+            ? Number(daysPaymentNonWorkingDays) || 0
+            : (editingRole?.daysPaymentNonWorkingDays ?? 0),
+        hourlyRateNonWorkingDays:
+          claimType === 'OT' && isRatesLocked
+            ? 0
+            : (editingRole?.hourlyRateNonWorkingDays ?? 0),
         ...(editingRole?.specialHourlyRate !== undefined ? { specialHourlyRate: editingRole.specialHourlyRate } : {}),
         isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
         createdAt: editingRole?.createdAt || new Date().toISOString(),
@@ -344,6 +374,37 @@ export const RoleManagement: React.FC = () => {
                     </p>
                   </div>
                 </div>
+              ) : role.isRatesLocked ? (
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30">
+                  <div className="p-3 rounded-xl bg-amber-50/75 dark:bg-amber-950/35 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800/80 hc-dark:border-white hc-amber:border-amber-400 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                      <span className="inline-flex items-center gap-1">
+                        <Lock className="w-3 h-3" />
+                        <span>Fixed Overtime Rates (Locked)</span>
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white">
+                        Form 10756
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-900/90 hc-dark:bg-black border border-amber-200/80 dark:border-amber-800/70 hc-dark:border-white/50 px-2.5 py-1.5">
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">Hourly Rate</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums">
+                          Rs. {Number(role.hourlyRateWorkingDays || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-900/90 hc-dark:bg-black border border-amber-200/80 dark:border-amber-800/70 hc-dark:border-white/50 px-2.5 py-1.5">
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">Days Pay</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums">
+                          Rs. {Number(role.daysPaymentNonWorkingDays || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-amber-800/90 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-snug">
+                      Users in this role cannot modify rates manually and claim Day&apos;s Pay only on non-working days.
+                    </p>
+                  </div>
+                </div>
               ) : (
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30">
                   <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 border border-blue-100 dark:border-blue-800/80 hc-dark:border-white/60 hc-amber:border-amber-400/60 space-y-1">
@@ -522,38 +583,92 @@ export const RoleManagement: React.FC = () => {
               </div>
 
               {claimType === 'OT' ? (
-                <div className={`p-4 rounded-2xl border transition-all ${
-                  isRatesLocked
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400'
-                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400'
-                }`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <div className={`p-2 rounded-xl shrink-0 ${isRatesLocked ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'}`}>
-                        {isRatesLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                <div className="space-y-3">
+                  <div className={`p-4 rounded-2xl border transition-all ${
+                    isRatesLocked
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400'
+                  }`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <div className={`p-2 rounded-xl shrink-0 ${isRatesLocked ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'}`}>
+                          {isRatesLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-xs">
+                            Rates &amp; Non-Working Policy: {isRatesLocked ? 'LOCKED' : 'UNLOCKED'}
+                          </h4>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5 leading-relaxed">
+                            {isRatesLocked
+                              ? "LOCKED: Fixed rates below apply automatically and users cannot enter rates manually. Non-working days (incl. Saturdays) are Day's Pay only."
+                              : 'UNLOCKED: Users enter their own rates in New Claim and can claim OT hours on non-working days.'}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="font-bold text-xs">
-                          Non-Working Day Policy: {isRatesLocked ? 'LOCKED' : 'UNLOCKED'}
-                        </h4>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5 leading-relaxed">
-                          {isRatesLocked
-                            ? "LOCKED: Users in this designation can only claim Day's Pay (no OT hours) on non-working days including Saturdays."
-                            : 'UNLOCKED: Users in this role can claim OT hours on non-working days.'}
-                        </p>
-                      </div>
-                    </div>
 
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={isRatesLocked}
-                        onChange={e => setIsRatesLocked(e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
-                    </label>
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isRatesLocked}
+                          onChange={e => setIsRatesLocked(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                      </label>
+                    </div>
                   </div>
+
+                  {isRatesLocked && (
+                    <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 hc-dark:bg-neutral-900 hc-amber:bg-black border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 space-y-3">
+                      <div className="flex items-center gap-2 font-bold text-xs text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                        <Banknote className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                        <span>Fixed Overtime Rates for Locked Role</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                            Hourly Rate (Rs.) <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-2 text-slate-400 font-mono text-xs">Rs.</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              required
+                              value={hourlyRateWorkingDays}
+                              onChange={e =>
+                                setHourlyRateWorkingDays(e.target.value === '' ? '' : parseFloat(e.target.value))
+                              }
+                              className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-slate-900 dark:text-white font-mono font-bold focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                            Days Pay (Rs.) <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-2 text-slate-400 font-mono text-xs">Rs.</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              required
+                              value={daysPaymentNonWorkingDays}
+                              onChange={e =>
+                                setDaysPaymentNonWorkingDays(e.target.value === '' ? '' : parseFloat(e.target.value))
+                              }
+                              className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-slate-900 dark:text-white font-mono font-bold focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                        These fixed rates are displayed in read-only mode on New Claim for all staff in this locked role.
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-4 bg-amber-50 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 rounded-2xl space-y-1.5 text-amber-950 dark:text-amber-100">

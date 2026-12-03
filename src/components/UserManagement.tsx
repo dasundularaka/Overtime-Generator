@@ -22,6 +22,7 @@ import {
   EyeOff,
   Mail,
   Tag,
+  Banknote,
 } from 'lucide-react';
 import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -99,6 +100,8 @@ export const UserManagement: React.FC = () => {
   const [shiftStartTime, setShiftStartTime] = useState<string>('08:00');
   const [shiftEndTime, setShiftEndTime] = useState<string>('16:45');
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
+  const [hourlyRate, setHourlyRate] = useState<number | ''>('');
+  const [daysPay, setDaysPay] = useState<number | ''>('');
   const [defaultWeekdayReason, setDefaultWeekdayReason] = useState<string>('');
   const [defaultSaturdayReason, setDefaultSaturdayReason] = useState<string>('Saturday Duty');
   const [defaultHolidayReason, setDefaultHolidayReason] = useState<string>('');
@@ -203,6 +206,33 @@ export const UserManagement: React.FC = () => {
     fetchUsers();
   }, []);
 
+  const findMatchedRole = (rId?: string, desig?: string): RoleRate | undefined => {
+    if (rId) {
+      const byId = roleRates.find(r => r.id === rId);
+      if (byId) return byId;
+    }
+    const key = (desig || '').trim().toLowerCase();
+    if (!key) return undefined;
+    return roleRates.find(r => (r.name || '').trim().toLowerCase() === key);
+  };
+
+  const resolveLockedRatesForUser = (
+    uRates: { isRatesLocked?: boolean; hourlyRate?: number; daysPay?: number },
+    matched?: RoleRate
+  ) => {
+    const hr = matched?.isRatesLocked
+      ? (Number(matched.hourlyRateWorkingDays) > 0 ? matched.hourlyRateWorkingDays : (uRates.hourlyRate ?? 0))
+      : (uRates.hourlyRate ?? matched?.hourlyRateWorkingDays ?? 0);
+    const dp = matched?.isRatesLocked
+      ? (Number(matched.daysPaymentNonWorkingDays) > 0 ? matched.daysPaymentNonWorkingDays : (uRates.daysPay ?? 0))
+      : (uRates.daysPay ?? matched?.daysPaymentNonWorkingDays ?? 0);
+    return { hourlyRate: Number(hr) || 0, daysPay: Number(dp) || 0 };
+  };
+
+  const modalSelectedRole = findMatchedRole(roleId, designation);
+  const isModalRoleLocked = claimType === 'OT' && Boolean(modalSelectedRole?.isRatesLocked);
+  const isModalEffectiveLocked = claimType === 'OT' && (Boolean(isRatesLocked) || isModalRoleLocked);
+
   const openCreateModal = () => {
     setEditingUser(null);
     setName('');
@@ -229,7 +259,10 @@ export const UserManagement: React.FC = () => {
     setMaxOtHoursPerDay(2.0);
     setShiftStartTime('08:00');
     setShiftEndTime('16:45');
-    setIsRatesLocked(firstRole?.claimType !== 'OP' ? Boolean(firstRole?.isRatesLocked) : false);
+    const initLocked = firstRole?.claimType !== 'OP' && Boolean(firstRole?.isRatesLocked);
+    setIsRatesLocked(initLocked);
+    setHourlyRate(initLocked ? (firstRole?.hourlyRateWorkingDays ?? 0) : '');
+    setDaysPay(initLocked ? (firstRole?.daysPaymentNonWorkingDays ?? 0) : '');
     setDefaultWeekdayReason('');
     setDefaultSaturdayReason('Saturday Duty');
     setDefaultHolidayReason('');
@@ -244,6 +277,10 @@ export const UserManagement: React.FC = () => {
       setFormError('Only Super Admin can edit Super Admin accounts.');
       return;
     }
+    const matched = findMatchedRole(user.roleId, user.designation);
+    const effLocked = (user.claimType || 'OT') === 'OT' && Boolean(user.isRatesLocked || matched?.isRatesLocked);
+    const resolved = resolveLockedRatesForUser(user, matched);
+
     setEditingUser(user);
     setName(user.name);
     setCallingName(user.callingName || '');
@@ -261,6 +298,8 @@ export const UserManagement: React.FC = () => {
     setShiftStartTime(user.shiftStartTime || '08:00');
     setShiftEndTime(user.shiftEndTime || '16:45');
     setIsRatesLocked(Boolean(user.isRatesLocked));
+    setHourlyRate(effLocked ? resolved.hourlyRate : '');
+    setDaysPay(effLocked ? resolved.daysPay : '');
     setDefaultWeekdayReason(user.defaultWeekdayReason || '');
     setDefaultSaturdayReason(user.defaultSaturdayReason ?? 'Saturday Duty');
     setDefaultHolidayReason(user.defaultHolidayReason || '');
@@ -279,8 +318,16 @@ export const UserManagement: React.FC = () => {
         setClaimType(found.claimType);
       }
       if (nextClaimType === 'OT') {
-        if (found.isRatesLocked !== undefined && (!editingUser || editingUser.designation !== selectedDesignationName)) {
-          setIsRatesLocked(Boolean(found.isRatesLocked));
+        if (found.isRatesLocked) {
+          if (!editingUser || editingUser.designation !== selectedDesignationName) {
+            setIsRatesLocked(true);
+          }
+          setHourlyRate(found.hourlyRateWorkingDays ?? 0);
+          setDaysPay(found.daysPaymentNonWorkingDays ?? 0);
+        } else if (!editingUser || editingUser.designation !== selectedDesignationName) {
+          setIsRatesLocked(false);
+          setHourlyRate('');
+          setDaysPay('');
         }
       }
     }
@@ -456,6 +503,9 @@ export const UserManagement: React.FC = () => {
 
       const autoAssignedTemplateIds = getAssignedTemplateIdsForClaimType(claimType);
       const isOtClaimType = claimType === 'OT';
+      const saveLockedRates = isOtClaimType && isModalEffectiveLocked;
+      const numericHourlyRate = saveLockedRates ? (Number(hourlyRate) || 0) : undefined;
+      const numericDaysPay = saveLockedRates ? (Number(daysPay) || 0) : undefined;
 
       if (editingUser) {
         // Update existing user profile in Firestore
@@ -479,6 +529,9 @@ export const UserManagement: React.FC = () => {
           shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : deleteField(),
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
+          hourlyRate: saveLockedRates ? numericHourlyRate : deleteField(),
+          daysPay: saveLockedRates ? numericDaysPay : deleteField(),
+          hourlyRateNonWorkingDays: saveLockedRates ? 0 : deleteField(),
           defaultWeekdayReason: defaultWeekdayReason.trim() ? defaultWeekdayReason.trim() : deleteField(),
           defaultSaturdayReason: isOtClaimType && defaultSaturdayReason.trim() ? defaultSaturdayReason.trim() : deleteField(),
           defaultHolidayReason: isOtClaimType && defaultHolidayReason.trim() ? defaultHolidayReason.trim() : deleteField(),
@@ -505,6 +558,9 @@ export const UserManagement: React.FC = () => {
           shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : undefined,
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
+          hourlyRate: saveLockedRates ? numericHourlyRate : undefined,
+          daysPay: saveLockedRates ? numericDaysPay : undefined,
+          hourlyRateNonWorkingDays: saveLockedRates ? 0 : undefined,
           defaultWeekdayReason: defaultWeekdayReason.trim() || undefined,
           defaultSaturdayReason: isOtClaimType ? (defaultSaturdayReason.trim() || undefined) : undefined,
           defaultHolidayReason: isOtClaimType ? (defaultHolidayReason.trim() || undefined) : undefined,
@@ -721,6 +777,7 @@ export const UserManagement: React.FC = () => {
           shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : undefined,
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
+          ...(saveLockedRates ? { hourlyRate: numericHourlyRate, daysPay: numericDaysPay, hourlyRateNonWorkingDays: 0 } : {}),
           ...(dispatchEmailViaMake ? { welcomeEmailDispatched: false } : {}),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -1378,16 +1435,27 @@ export const UserManagement: React.FC = () => {
                               Form 10610 • Separate Rules
                             </span>
                           </>
-                        ) : (
-                          <>
-                            <span className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px] block">
-                              {u.maxOtHoursPerDay !== undefined ? `${u.maxOtHoursPerDay}h / day` : '2h / day'}
-                            </span>
-                            <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300 block">
-                              Overtime (OT) • Form 10756
-                            </span>
-                          </>
-                        )}
+                        ) : (() => {
+                          const mRole = findMatchedRole(u.roleId, u.designation);
+                          const uLocked = Boolean(u.isRatesLocked || mRole?.isRatesLocked);
+                          const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
+                          return (
+                            <>
+                              <span className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px] block">
+                                {u.maxOtHoursPerDay !== undefined ? `${u.maxOtHoursPerDay}h / day` : '2h / day'}
+                              </span>
+                              <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300 block">
+                                Overtime (OT) • Form 10756
+                              </span>
+                              {resolved && (
+                                <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300">
+                                  <Lock className="w-2.5 h-2.5 shrink-0" />
+                                  <span>HR: Rs.{resolved.hourlyRate.toFixed(0)} | DP: Rs.{resolved.daysPay.toFixed(0)}</span>
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -1502,47 +1570,59 @@ export const UserManagement: React.FC = () => {
                         <div className="text-[11px] text-slate-400 dark:text-slate-500">{u.branch}</div>
                       </td>
 
-                      {/* Claim Policy (Strictly isolated between OT and OP) */}
+                      {/* Claim Policy & Locked Fixed Rates (Strictly isolated between OT and OP) */}
                       <td className="py-3.5 px-4">
                         {u.claimType === 'OP' ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold">
                             Separate OP Rules (Form 10610)
                           </span>
-                        ) : (
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                              {u.isRatesLocked ? "Day's Pay Only (Non-Working)" : 'Standard OT Policy'}
-                            </span>
+                        ) : (() => {
+                          const mRole = findMatchedRole(u.roleId, u.designation);
+                          const uLocked = Boolean(u.isRatesLocked || mRole?.isRatesLocked);
+                          const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
+                          return (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 block">
+                                  {uLocked ? "Locked Fixed Rates • Day's Pay Only" : 'User-Entered Rates (Unlocked)'}
+                                </span>
+                                {resolved && (
+                                  <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                                    HR: Rs.{resolved.hourlyRate.toFixed(0)} &bull; DP: Rs.{resolved.daysPay.toFixed(0)}
+                                  </span>
+                                )}
+                              </div>
 
-                            <button
-                              type="button"
-                              onClick={() => handleToggleUserLock(u)}
-                              disabled={isTogglingUserLock === u.id}
-                              title={
-                                u.isRatesLocked
-                                  ? "Non-working days (incl. Saturdays) restricted to Day's Pay only: Click to UNLOCK"
-                                  : "Standard OT: Click to restrict non-working days to Day's Pay only"
-                              }
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer shrink-0 shadow-2xs ${
-                                u.isRatesLocked
-                                  ? 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                                  : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                              }`}
-                            >
-                              {u.isRatesLocked ? (
-                                <>
-                                  <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                  <span>Locked</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Unlock className="w-3 h-3 text-slate-400" />
-                                  <span>Unlocked</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleUserLock(u)}
+                                disabled={isTogglingUserLock === u.id}
+                                title={
+                                  u.isRatesLocked
+                                    ? 'User rates locked: Click to UNLOCK'
+                                    : 'Click to LOCK user rates and non-working day policy'
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer shrink-0 shadow-2xs ${
+                                  u.isRatesLocked
+                                    ? 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                                    : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                }`}
+                              >
+                                {u.isRatesLocked ? (
+                                  <>
+                                    <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                                    <span>Locked</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Unlock className="w-3 h-3 text-slate-400" />
+                                    <span>Unlocked</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* OT Limit & Custom Shift (OT Only) */}
@@ -1999,44 +2079,130 @@ export const UserManagement: React.FC = () => {
               </div>
 
               {claimType === 'OT' && (
-                /* Non-Working Day Policy Lock Switch (Form 10756 OT Only) */
-                <div className={`p-3.5 rounded-2xl border transition-all ${
-                  isRatesLocked
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
-                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
-                }`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <div className={`p-2 rounded-xl shrink-0 ${isRatesLocked ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
-                        {isRatesLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-xs">
-                          Non-Working Day Policy: {isRatesLocked ? 'LOCKED' : 'UNLOCKED'}
-                        </h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                          {isRatesLocked
-                            ? "LOCKED: User can only claim Day's Pay (no OT hours) on non-working days including Saturdays."
-                            : 'UNLOCKED: User can claim OT hours on non-working days (unless assigned a locked designation).'}
-                        </p>
-                        {!isRatesLocked && roleRates.some(r => r.name === designation && r.isRatesLocked) && (
-                          <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 mt-1">
-                            Note: Selected designation &ldquo;{designation}&rdquo; is locked in Role Policy — Day&apos;s Pay-only policy still applies on non-working days.
+                /* Rates & Non-Working Day Policy Lock Switch + Fixed Rates (Form 10756 OT Only) */
+                <div className="space-y-3">
+                  <div className={`p-3.5 rounded-2xl border transition-all ${
+                    isRatesLocked || isModalRoleLocked
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
+                      : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                  }`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <div className={`p-2 rounded-xl shrink-0 ${isRatesLocked || isModalRoleLocked ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
+                          {isRatesLocked || isModalRoleLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-xs">
+                            Rates &amp; Non-Working Policy: {isRatesLocked ? 'LOCKED' : isModalRoleLocked ? 'LOCKED BY ROLE' : 'UNLOCKED'}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                            {isRatesLocked || isModalRoleLocked
+                              ? "LOCKED: User sees fixed rates (cannot enter rates manually) and claims Day's Pay only on non-working days."
+                              : 'UNLOCKED: User enters their own rates in New Claim and can claim OT hours on non-working days.'}
                           </p>
+                          {!isRatesLocked && isModalRoleLocked && (
+                            <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 mt-1">
+                              Designation &ldquo;{designation}&rdquo; is locked in Role Policy — fixed role rates apply.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isRatesLocked}
+                          onChange={e => {
+                            const nextChecked = e.target.checked;
+                            setIsRatesLocked(nextChecked);
+                            if (nextChecked) {
+                              if (hourlyRate === '' && modalSelectedRole?.hourlyRateWorkingDays !== undefined) {
+                                setHourlyRate(modalSelectedRole.hourlyRateWorkingDays);
+                              } else if (hourlyRate === '') {
+                                setHourlyRate(0);
+                              }
+                              if (daysPay === '' && modalSelectedRole?.daysPaymentNonWorkingDays !== undefined) {
+                                setDaysPay(modalSelectedRole.daysPaymentNonWorkingDays);
+                              } else if (daysPay === '') {
+                                setDaysPay(0);
+                              }
+                            } else if (!isModalRoleLocked) {
+                              setHourlyRate('');
+                              setDaysPay('');
+                            }
+                          }}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                      </label>
+                    </div>
+                  </div>
+
+                  {isModalEffectiveLocked && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                          <Banknote className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                          <span>Fixed Overtime Rates (Locked)</span>
+                        </div>
+                        {isModalRoleLocked && modalSelectedRole && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHourlyRate(modalSelectedRole.hourlyRateWorkingDays ?? 0);
+                              setDaysPay(modalSelectedRole.daysPaymentNonWorkingDays ?? 0);
+                            }}
+                            className="text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                          >
+                            Sync Role Rates
+                          </button>
                         )}
                       </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                            Hourly Rate (Rs.)
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-2 text-slate-400 font-mono text-xs">Rs.</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              readOnly={isModalRoleLocked}
+                              disabled={isModalRoleLocked}
+                              value={hourlyRate}
+                              onChange={e => setHourlyRate(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                              className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 disabled:bg-amber-100/60 dark:disabled:bg-slate-800/60 disabled:text-slate-600 dark:disabled:text-slate-300 py-2 pl-9 pr-3 text-slate-900 dark:text-white font-mono font-bold"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                            Days Pay (Rs.)
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-2 text-slate-400 font-mono text-xs">Rs.</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              readOnly={isModalRoleLocked}
+                              disabled={isModalRoleLocked}
+                              value={daysPay}
+                              onChange={e => setDaysPay(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                              className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 disabled:bg-amber-100/60 dark:disabled:bg-slate-800/60 disabled:text-slate-600 dark:disabled:text-slate-300 py-2 pl-9 pr-3 text-slate-900 dark:text-white font-mono font-bold"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-amber-800/90 dark:text-amber-300/80">
+                        {isModalRoleLocked
+                          ? `Controlled by locked role "${modalSelectedRole?.name}". Edit rates in Role Management.`
+                          : 'These fixed rates appear as read-only in New Claim for this user.'}
+                      </p>
                     </div>
-
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={isRatesLocked}
-                        onChange={e => setIsRatesLocked(e.target.checked)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
-                    </label>
-                  </div>
+                  )}
                 </div>
               )}
 

@@ -960,6 +960,28 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // including Saturdays, Sundays, and Holidays — they CANNOT claim hourly OT on non-working days.
   const isDaysPayOnlyNonWorking = !isOpClaim && isTargetUserRatesLocked;
 
+  // Fixed rates for locked roles / profiles (read-only in New Claim)
+  const lockedFixedRates = useMemo(() => {
+    if (isOpClaim || !isTargetUserRatesLocked) return null;
+    const roleHr = userRelevantRole?.hourlyRateWorkingDays;
+    const roleDp = userRelevantRole?.daysPaymentNonWorkingDays;
+    const userHr = targetProfile?.hourlyRate;
+    const userDp = targetProfile?.daysPay;
+
+    const resolvedHr = isRoleLocked
+      ? (roleHr !== undefined && Number(roleHr) > 0 ? Number(roleHr) : Number(userHr || 0))
+      : (userHr !== undefined && Number(userHr) > 0 ? Number(userHr) : Number(roleHr || 0));
+
+    const resolvedDp = isRoleLocked
+      ? (roleDp !== undefined && Number(roleDp) > 0 ? Number(roleDp) : Number(userDp || 0))
+      : (userDp !== undefined && Number(userDp) > 0 ? Number(userDp) : Number(roleDp || 0));
+
+    return {
+      hourlyRate: Number.isFinite(resolvedHr) ? resolvedHr : 0,
+      daysPay: Number.isFinite(resolvedDp) ? resolvedDp : 0,
+    };
+  }, [isOpClaim, isTargetUserRatesLocked, isRoleLocked, userRelevantRole, targetProfile]);
+
   // Visible rows for user-friendly Card View filtering
   const visibleCardRows = useMemo(() => {
     return rows
@@ -1370,8 +1392,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
 
 
-  // Relevant OT claimants enter their own Hourly Rate & Days Pay directly in New Claim
-  const canEditRates = !isOpClaim;
+  // Unlocked OT claimants can enter & edit their Hourly Rate & Days Pay; locked users see fixed rates read-only
+  const canEditRates = !isOpClaim && !isTargetUserRatesLocked;
 
   // Sync profile details into form without wiping user-entered rows on async roleRates/allUsers updates
   useEffect(() => {
@@ -1466,10 +1488,17 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime, GENERAL_SHIFT_END));
 
         if (isNewContext) {
-          setHourlyRate('');
-          setDaysPay('');
-          setHourlyRateNonWorkingDays('');
-          setTotalRemuneration('');
+          if (isTargetUserRatesLocked && lockedFixedRates) {
+            setHourlyRate(lockedFixedRates.hourlyRate);
+            setDaysPay(lockedFixedRates.daysPay);
+            setHourlyRateNonWorkingDays(0);
+            setTotalRemuneration('');
+          } else {
+            setHourlyRate('');
+            setDaysPay('');
+            setHourlyRateNonWorkingDays('');
+            setTotalRemuneration('');
+          }
         }
       }
     }
@@ -1483,6 +1512,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setRows(generateFullMonthRows(lastPeriod.month, lastPeriod.year, nextClaimType === 'OP' ? false : isSpecialAssignedOt, nextClaimType));
     }
   }, [initialClaim, userProfile, selectedUserId, allUsers, roleRates]);
+
+  // Enforce fixed rates whenever target role or profile is locked (preserve snapshot for submitted claims)
+  useEffect(() => {
+    if (isOpClaim || !isTargetUserRatesLocked || !lockedFixedRates) return;
+    if (initialClaim && initialClaim.status !== 'draft') return;
+    setHourlyRate(lockedFixedRates.hourlyRate);
+    setDaysPay(lockedFixedRates.daysPay);
+    setHourlyRateNonWorkingDays(0);
+  }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim]);
 
   // Fetch & display Last Month's submitted OT rates for reference in New Claim (only for rates-unlocked users)
   useEffect(() => {
@@ -3869,7 +3907,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               {isDaysPayOnlyNonWorking && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
                   <Lock className="w-2.5 h-2.5" />
-                  <span>Day&apos;s Pay Only (Non-Working)</span>
+                  <span>Rates Locked &bull; Day&apos;s Pay Only (Non-Working)</span>
                 </span>
               )}
             </div>
@@ -3891,7 +3929,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           {showRatesPanel && (
             <div className="px-4 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 bg-slate-50/40 dark:bg-slate-800/40 hc-dark:bg-neutral-950 hc-amber:bg-neutral-950 space-y-2.5">
               {/* Last Month Rates Reference Strip (only for rates-unlocked users) */}
-              {!isTargetUserRatesLocked && (
+              {!isTargetUserRatesLocked ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-indigo-200/80 dark:border-indigo-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px]">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                     <span className="font-bold text-indigo-900 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200">
@@ -3931,6 +3969,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          if (!canEditRates) return;
                           if (lastMonthRates.hourlyRate !== undefined) {
                             setHourlyRate(lastMonthRates.hourlyRate);
                             setHourlyRateNonWorkingDays(lastMonthRates.hourlyRate);
@@ -3947,29 +3986,40 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                       </button>
                     )}
                 </div>
+              ) : (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px] text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                  <Lock className="w-3.5 h-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                  <span className="font-semibold">
+                    Fixed rates are locked by your role / profile policy and cannot be entered or modified manually.
+                  </span>
+                </div>
               )}
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between gap-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
-                      Hourly Rate <span className="text-rose-500">*</span>
+                      Hourly Rate {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
+                    {!canEditRates && <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
+                      readOnly={!canEditRates}
+                      disabled={!canEditRates}
                       value={hourlyRate === '' || !Number.isFinite(Number(hourlyRate)) ? '' : hourlyRate}
                       onChange={e => {
+                        if (!canEditRates) return;
                         const nextHr = toSafeRate(e.target.value);
                         setHourlyRate(nextHr);
                         setHourlyRateNonWorkingDays(nextHr);
                         markUserModified();
                       }}
                       placeholder="Enter hourly rate"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -3977,21 +4027,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between gap-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
-                      Days Pay <span className="text-rose-500">*</span>
+                      Days Pay {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
+                    {!canEditRates && <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
+                      readOnly={!canEditRates}
+                      disabled={!canEditRates}
                       value={daysPay === '' || !Number.isFinite(Number(daysPay)) ? '' : daysPay}
                       onChange={e => {
+                        if (!canEditRates) return;
                         setDaysPay(toSafeRate(e.target.value));
                         markUserModified();
                       }}
                       placeholder="Enter days pay"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>

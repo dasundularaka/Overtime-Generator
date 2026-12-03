@@ -17,6 +17,7 @@ import {
   Filter,
   Clock,
   AlertCircle,
+  Lock,
 } from 'lucide-react';
 import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -76,6 +77,9 @@ export const EmployeeManager: React.FC = () => {
   const [claimType, setClaimType] = useState<ClaimType>('OT');
   const [shiftStartTime, setShiftStartTime] = useState<string>('08:00');
   const [shiftEndTime, setShiftEndTime] = useState<string>('16:45');
+  const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
+  const [hourlyRate, setHourlyRate] = useState<number | ''>('');
+  const [daysPay, setDaysPay] = useState<number | ''>('');
 
   // Delete Confirmation State
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
@@ -106,6 +110,9 @@ export const EmployeeManager: React.FC = () => {
           shiftStartTime: u.shiftStartTime || '08:00',
           shiftEndTime: u.shiftEndTime || '16:45',
           maxOtHoursPerDay: u.maxOtHoursPerDay,
+          isRatesLocked: u.isRatesLocked,
+          hourlyRate: u.hourlyRate,
+          daysPay: u.daysPay,
           assignedTemplateIds: u.assignedTemplateIds,
           email: u.email,
           photoURL: u.photoURL,
@@ -143,6 +150,33 @@ export const EmployeeManager: React.FC = () => {
     };
   }, []);
 
+  const findMatchedRole = (rId?: string, desig?: string): RoleRate | undefined => {
+    if (rId) {
+      const byId = roleRates.find(r => r.id === rId);
+      if (byId) return byId;
+    }
+    const key = (desig || '').trim().toLowerCase();
+    if (!key) return undefined;
+    return roleRates.find(r => (r.name || '').trim().toLowerCase() === key);
+  };
+
+  const resolveLockedRatesForEmp = (
+    empRates: { isRatesLocked?: boolean; hourlyRate?: number; daysPay?: number },
+    matched?: RoleRate
+  ) => {
+    const hr = matched?.isRatesLocked
+      ? (Number(matched.hourlyRateWorkingDays) > 0 ? matched.hourlyRateWorkingDays : (empRates.hourlyRate ?? 0))
+      : (empRates.hourlyRate ?? matched?.hourlyRateWorkingDays ?? 0);
+    const dp = matched?.isRatesLocked
+      ? (Number(matched.daysPaymentNonWorkingDays) > 0 ? matched.daysPaymentNonWorkingDays : (empRates.daysPay ?? 0))
+      : (empRates.daysPay ?? matched?.daysPaymentNonWorkingDays ?? 0);
+    return { hourlyRate: Number(hr) || 0, daysPay: Number(dp) || 0 };
+  };
+
+  const modalSelectedRole = findMatchedRole(roleId, designation);
+  const isModalRoleLocked = claimType === 'OT' && Boolean(modalSelectedRole?.isRatesLocked);
+  const isModalEffectiveLocked = claimType === 'OT' && (Boolean(isRatesLocked) || isModalRoleLocked);
+
   const openCreateModal = () => {
     setEditingEmployee(null);
     setName('');
@@ -164,11 +198,19 @@ export const EmployeeManager: React.FC = () => {
     }
     setShiftStartTime('08:00');
     setShiftEndTime('16:45');
+    const initLocked = initialClaimType === 'OT' && Boolean(firstRole?.isRatesLocked);
+    setIsRatesLocked(initLocked);
+    setHourlyRate(initLocked ? (firstRole?.hourlyRateWorkingDays ?? 0) : '');
+    setDaysPay(initLocked ? (firstRole?.daysPaymentNonWorkingDays ?? 0) : '');
     setFormError(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = (emp: Employee) => {
+    const matched = findMatchedRole(emp.roleId, emp.designation);
+    const effLocked = (emp.claimType || 'OT') === 'OT' && Boolean(emp.isRatesLocked || matched?.isRatesLocked);
+    const resolved = resolveLockedRatesForEmp(emp, matched);
+
     setEditingEmployee(emp);
     setName(emp.name);
     setEmployeeNumber(emp.employeeNumber);
@@ -180,6 +222,9 @@ export const EmployeeManager: React.FC = () => {
     setShiftStartTime(emp.shiftStartTime || '08:00');
     setShiftEndTime(emp.shiftEndTime || '16:45');
     setRoleId(emp.roleId || '');
+    setIsRatesLocked(Boolean(emp.isRatesLocked));
+    setHourlyRate(effLocked ? resolved.hourlyRate : '');
+    setDaysPay(effLocked ? resolved.daysPay : '');
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -194,6 +239,19 @@ export const EmployeeManager: React.FC = () => {
       setClaimType(nextClaimType);
       if (found.department) {
         setDepartment(found.department);
+      }
+      if (nextClaimType === 'OT') {
+        if (found.isRatesLocked) {
+          if (!editingEmployee || editingEmployee.designation !== selectedName) {
+            setIsRatesLocked(true);
+          }
+          setHourlyRate(found.hourlyRateWorkingDays ?? 0);
+          setDaysPay(found.daysPaymentNonWorkingDays ?? 0);
+        } else if (!editingEmployee || editingEmployee.designation !== selectedName) {
+          setIsRatesLocked(false);
+          setHourlyRate('');
+          setDaysPay('');
+        }
       }
     }
   };
@@ -224,6 +282,7 @@ export const EmployeeManager: React.FC = () => {
     const cleanPf = formatPfNumber(employeeNumber.trim()) || ('PF' + String(Math.floor(100000 + Math.random() * 900000)));
     const isNew = !editingEmployee;
 
+    const saveLockedRates = claimType === 'OT' && isModalEffectiveLocked;
     const payload: Employee & Record<string, any> = {
       id: editingEmployee?.id || 'emp_' + Date.now(),
       name: name.trim(),
@@ -238,6 +297,14 @@ export const EmployeeManager: React.FC = () => {
       assignedTemplateIds: getAssignedTemplateIdsForClaimType(claimType),
       shiftStartTime: claimType === 'OT' ? (shiftStartTime || '08:00') : undefined,
       shiftEndTime: claimType === 'OT' ? (shiftEndTime || '16:45') : undefined,
+      isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
+      ...(saveLockedRates
+        ? {
+            hourlyRate: Number(hourlyRate) || 0,
+            daysPay: Number(daysPay) || 0,
+            hourlyRateNonWorkingDays: 0,
+          }
+        : {}),
       createdAt: editingEmployee?.createdAt || new Date().toISOString(),
       role: editingEmployee?.role || 'user',
       ...(isNew ? {
@@ -598,19 +665,35 @@ export const EmployeeManager: React.FC = () => {
                     <span>OP • Out of Pocket (Form 10610)</span>
                     <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 hc-dark:text-neutral-300">Separate Rules</span>
                   </div>
-                ) : (
-                  <>
-                    <div className="text-[11px] text-slate-500 flex items-center justify-between pt-0.5">
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
-                        <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 hc-dark:text-white hc-amber:text-amber-300" />
-                        Shift: {emp.shiftStartTime || '08:00'} - {emp.shiftEndTime || '16:45'}
-                      </span>
-                      <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
-                        OT • Form 10756
-                      </span>
-                    </div>
-                  </>
-                )}
+                ) : (() => {
+                  const mRole = findMatchedRole(emp.roleId, emp.designation);
+                  const empLocked = Boolean(emp.isRatesLocked || mRole?.isRatesLocked);
+                  const resolved = empLocked ? resolveLockedRatesForEmp(emp, mRole) : null;
+                  return (
+                    <>
+                      <div className="text-[11px] text-slate-500 flex items-center justify-between pt-0.5">
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
+                          <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 hc-dark:text-white hc-amber:text-amber-300" />
+                          Shift: {emp.shiftStartTime || '08:00'} - {emp.shiftEndTime || '16:45'}
+                        </span>
+                        <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
+                          OT • Form 10756
+                        </span>
+                      </div>
+                      {resolved && (
+                        <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 text-[10px]">
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 hc-dark:text-white">
+                            <Lock className="w-3 h-3 shrink-0" />
+                            <span>Locked Rates</span>
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums">
+                            HR: Rs.{resolved.hourlyRate.toFixed(0)} &bull; DP: Rs.{resolved.daysPay.toFixed(0)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Card Actions */}
@@ -823,6 +906,51 @@ export const EmployeeManager: React.FC = () => {
 
               {claimType === 'OT' ? (
                 <>
+                  {isModalEffectiveLocked && (
+                    <div className="p-3 bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 rounded-2xl space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200 hc-dark:text-white text-[11px]">
+                        <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                        <span>Fixed Overtime Rates (Locked)</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                            Hourly Rate (Rs.)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            readOnly={isModalRoleLocked}
+                            disabled={isModalRoleLocked}
+                            value={hourlyRate}
+                            onChange={e => setHourlyRate(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            className="w-full rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 disabled:bg-amber-100/60 dark:disabled:bg-slate-800/60 px-2.5 py-1.5 font-mono font-bold text-xs text-slate-800 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-200 mb-1">
+                            Days Pay (Rs.)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            readOnly={isModalRoleLocked}
+                            disabled={isModalRoleLocked}
+                            value={daysPay}
+                            onChange={e => setDaysPay(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            className="w-full rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 disabled:bg-amber-100/60 dark:disabled:bg-slate-800/60 px-2.5 py-1.5 font-mono font-bold text-xs text-slate-800 dark:text-white"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-amber-800/90 dark:text-amber-300/80">
+                        {isModalRoleLocked
+                          ? `Controlled by locked role "${modalSelectedRole?.name}". Users cannot edit rates manually.`
+                          : 'Locked rates are read-only for this employee in New Claim.'}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Custom Shift Schedule Assignment */}
                   <div className="p-3 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2">

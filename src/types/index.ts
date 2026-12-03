@@ -147,6 +147,7 @@ export interface Employee {
   daysPay?: number;
   hourlyRateNonWorkingDays?: number;
   totalRemuneration?: number;
+  isRatesLocked?: boolean;
   claimType?: ClaimType;
   assignedTemplateIds?: string[]; // Templates assigned by admin
   email?: string;
