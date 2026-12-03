@@ -1,0 +1,570 @@
+import {
+  collection,
+  doc,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  getDocs,
+  query,
+  orderBy,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { ClaimRecord, LeaveBalanceItem, LeaveCategory, OvertimeRow } from '../types';
+import { sanitizeFirestoreData } from '../utils/firestoreUtils';
+import { getClaims } from '../utils/storage';
+
+const LEAVE_CATEGORIES_COLLECTION = 'leaveCategories';
+const LOCAL_CACHE_KEY = 'ot_claim_leave_categories_v1';
+const INITIALIZED_MARKER_KEY = 'ot_claim_leave_categories_seeded_v1';
+
+export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
+  {
+    id: 'annual_leave',
+    name: 'Annual Leave',
+    shortName: 'Annual',
+    annualLimit: 14,
+    isUnlimited: false,
+    description: 'Paid annual vacation leave entitlement',
+    order: 1,
+    isDefault: true,
+  },
+  {
+    id: 'casual_leave',
+    name: 'Casual Leave',
+    shortName: 'Casual',
+    annualLimit: 7,
+    isUnlimited: false,
+    description: 'Short-notice personal or casual leave',
+    order: 2,
+    isDefault: true,
+  },
+  {
+    id: 'medical_leave',
+    name: 'Medical Leave',
+    shortName: 'Medical',
+    annualLimit: 7,
+    isUnlimited: false,
+    description: 'Sick or medical recovery leave',
+    order: 3,
+    isDefault: true,
+  },
+  {
+    id: 'short_leave',
+    name: 'Short Leave',
+    shortName: 'Short',
+    annualLimit: null,
+    isUnlimited: true,
+    description: 'Approved brief daytime absence',
+    order: 4,
+    isDefault: true,
+  },
+  {
+    id: 'half_day',
+    name: 'Half Day',
+    shortName: 'Half Day',
+    annualLimit: null,
+    isUnlimited: true,
+    description: 'Morning or afternoon half-day leave',
+    order: 5,
+    isDefault: true,
+  },
+  {
+    id: 'full_day',
+    name: 'Full Day',
+    shortName: 'Full Day',
+    annualLimit: null,
+    isUnlimited: true,
+    description: 'General full-day leave',
+    order: 6,
+    isDefault: true,
+  },
+];
+
+export function sortLeaveCategories(list: LeaveCategory[]): LeaveCategory[] {
+  return [...list].sort((a, b) => {
+    const oa = typeof a.order === 'number' ? a.order : 999;
+    const ob = typeof b.order === 'number' ? b.order : 999;
+    if (oa !== ob) return oa - ob;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function normalizeLeaveCategory(raw: Partial<LeaveCategory> & { id: string }): LeaveCategory {
+  const isUnlimited =
+    Boolean(raw.isUnlimited) ||
+    raw.annualLimit === null ||
+    raw.annualLimit === undefined;
+  const parsedLimit =
+    !isUnlimited && typeof raw.annualLimit === 'number' && Number.isFinite(raw.annualLimit)
+      ? Math.max(0, Math.floor(raw.annualLimit))
+      : null;
+
+  return {
+    id: raw.id,
+    name: (raw.name || 'Leave').trim(),
+    shortName: (raw.shortName || raw.name || 'Leave').trim(),
+    annualLimit: isUnlimited ? null : parsedLimit,
+    isUnlimited: isUnlimited || parsedLimit === null,
+    description: (raw.description || '').trim(),
+    order: typeof raw.order === 'number' ? raw.order : 50,
+    isDefault: Boolean(raw.isDefault),
+    createdAt: raw.createdAt || new Date().toISOString(),
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  };
+}
+
+function readCachedLeaveCategories(): LeaveCategory[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return sortLeaveCategories(
+          parsed
+            .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
+            .map((item) => normalizeLeaveCategory(item))
+        );
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_LEAVE_CATEGORIES;
+}
+
+function writeCachedLeaveCategories(categories: LeaveCategory[]): void {
+  try {
+    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(categories));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function slugifyLeaveCategoryId(name: string): string {
+  const base = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return base || `leave_${Date.now()}`;
+}
+
+/**
+ * Ensure initial defaults exist in Firestore once when collection is empty
+ * so Admins can edit or delete any category persistently across sessions.
+ */
+async function ensureInitialSeededIfNeeded(): Promise<void> {
+  try {
+    if (localStorage.getItem(INITIALIZED_MARKER_KEY) === 'true') return;
+    const snap = await getDocs(collection(db, LEAVE_CATEGORIES_COLLECTION));
+    if (!snap.empty) {
+      localStorage.setItem(INITIALIZED_MARKER_KEY, 'true');
+      return;
+    }
+    const batch = writeBatch(db);
+    const nowIso = new Date().toISOString();
+    DEFAULT_LEAVE_CATEGORIES.forEach((cat) => {
+      const fullCat = normalizeLeaveCategory({
+        ...cat,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      batch.set(doc(db, LEAVE_CATEGORIES_COLLECTION, fullCat.id), sanitizeFirestoreData(fullCat));
+    });
+    await batch.commit();
+    localStorage.setItem(INITIALIZED_MARKER_KEY, 'true');
+    writeCachedLeaveCategories(DEFAULT_LEAVE_CATEGORIES);
+  } catch (err) {
+    console.warn('Could not auto-seed default leave categories:', err);
+  }
+}
+
+/**
+ * Subscribe to real-time Leave Categories from Firestore.
+ */
+export function subscribeToLeaveCategories(
+  onUpdate: (categories: LeaveCategory[]) => void
+): () => void {
+  onUpdate(readCachedLeaveCategories());
+
+  let unsubscribed = false;
+  try {
+    const q = query(collection(db, LEAVE_CATEGORIES_COLLECTION), orderBy('order', 'asc'));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        if (unsubscribed) return;
+        if (snapshot.empty) {
+          const wasSeededBefore = localStorage.getItem(INITIALIZED_MARKER_KEY) === 'true';
+          if (!wasSeededBefore) {
+            void ensureInitialSeededIfNeeded();
+            onUpdate(DEFAULT_LEAVE_CATEGORIES);
+          } else {
+            writeCachedLeaveCategories([]);
+            onUpdate([]);
+          }
+          return;
+        }
+        localStorage.setItem(INITIALIZED_MARKER_KEY, 'true');
+        const list: LeaveCategory[] = [];
+        snapshot.forEach((docSnap) => {
+          list.push(normalizeLeaveCategory({ ...(docSnap.data() as LeaveCategory), id: docSnap.id }));
+        });
+        const sorted = sortLeaveCategories(list);
+        writeCachedLeaveCategories(sorted);
+        onUpdate(sorted);
+      },
+      (error) => {
+        console.warn('Could not subscribe to leaveCategories, using cached list:', error);
+        onUpdate(readCachedLeaveCategories());
+      }
+    );
+    return () => {
+      unsubscribed = true;
+      unsub();
+    };
+  } catch (err) {
+    console.warn('Leave categories subscription fallback:', err);
+    onUpdate(readCachedLeaveCategories());
+    return () => {};
+  }
+}
+
+export async function saveLeaveCategory(
+  input: Omit<LeaveCategory, 'id'> & { id?: string }
+): Promise<LeaveCategory> {
+  await ensureInitialSeededIfNeeded();
+
+  const cleanName = input.name.trim();
+  const id = input.id || slugifyLeaveCategoryId(cleanName);
+  const nowIso = new Date().toISOString();
+
+  const fullCategory = normalizeLeaveCategory({
+    ...input,
+    id,
+    name: cleanName,
+    shortName: input.shortName?.trim() || cleanName,
+    createdAt: input.createdAt || nowIso,
+    updatedAt: nowIso,
+  });
+
+  const current = readCachedLeaveCategories();
+  const exists = current.some((c) => c.id === id);
+  const next = exists
+    ? current.map((c) => (c.id === id ? fullCategory : c))
+    : [...current, fullCategory];
+  writeCachedLeaveCategories(sortLeaveCategories(next));
+  localStorage.setItem(INITIALIZED_MARKER_KEY, 'true');
+
+  await setDoc(
+    doc(db, LEAVE_CATEGORIES_COLLECTION, id),
+    sanitizeFirestoreData(fullCategory)
+  );
+  return fullCategory;
+}
+
+export async function deleteLeaveCategory(id: string): Promise<void> {
+  await ensureInitialSeededIfNeeded();
+  const current = readCachedLeaveCategories().filter((c) => c.id !== id);
+  writeCachedLeaveCategories(current);
+  localStorage.setItem(INITIALIZED_MARKER_KEY, 'true');
+  await deleteDoc(doc(db, LEAVE_CATEGORIES_COLLECTION, id));
+}
+
+/**
+ * Subscribe to all past & draft claims belonging to a user across Firestore + localStorage.
+ */
+export function subscribeToUserClaims(
+  uid: string | undefined,
+  employeeNumber: string | undefined,
+  onUpdate: (claims: ClaimRecord[]) => void
+): () => void {
+  const cleanUid = (uid || '').trim();
+  const cleanPf = (employeeNumber || '').trim();
+  const upperPf = cleanPf.toUpperCase();
+
+  const uidClaims = new Map<string, ClaimRecord>();
+  const pfClaims = new Map<string, ClaimRecord>();
+
+  const emitMerged = () => {
+    const merged = new Map<string, ClaimRecord>();
+    const localList = getClaims(cleanUid || undefined);
+    localList.forEach((c) => {
+      if (
+        c?.id &&
+        ((cleanUid && c.userId === cleanUid) ||
+          (upperPf && (c.employeeNumber || '').toUpperCase().trim() === upperPf))
+      ) {
+        merged.set(c.id, c);
+      }
+    });
+    uidClaims.forEach((c, id) => merged.set(id, c));
+    pfClaims.forEach((c, id) => {
+      if (!merged.has(id)) merged.set(id, c);
+    });
+    const list = Array.from(merged.values()).sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime()
+    );
+    onUpdate(list);
+  };
+
+  emitMerged();
+
+  const unsubs: Array<() => void> = [];
+
+  if (cleanUid) {
+    try {
+      const qUid = query(collection(db, 'claims'), where('userId', '==', cleanUid));
+      unsubs.push(
+        onSnapshot(
+          qUid,
+          (snap) => {
+            uidClaims.clear();
+            snap.forEach((d) => {
+              uidClaims.set(d.id, { ...(d.data() as ClaimRecord), id: d.id });
+            });
+            emitMerged();
+          },
+          (err) => {
+            console.warn('Could not subscribe to user claims by uid:', err);
+          }
+        )
+      );
+    } catch (err) {
+      console.warn('User claims subscription fallback:', err);
+    }
+  }
+
+  if (upperPf) {
+    try {
+      const qPf = query(collection(db, 'claims'), where('employeeNumber', '==', upperPf));
+      unsubs.push(
+        onSnapshot(
+          qPf,
+          (snap) => {
+            pfClaims.clear();
+            snap.forEach((d) => {
+              pfClaims.set(d.id, { ...(d.data() as ClaimRecord), id: d.id });
+            });
+            emitMerged();
+          },
+          (err) => {
+            console.warn('Could not subscribe to user claims by PF:', err);
+          }
+        )
+      );
+    } catch (err) {
+      console.warn('PF claims subscription fallback:', err);
+    }
+  }
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
+}
+
+/**
+ * Matches a row's leaveType label against configured LeaveCategory definitions.
+ */
+export function matchLeaveCategory(
+  leaveType: string | undefined,
+  categories: LeaveCategory[]
+): LeaveCategory | null {
+  if (categories.length === 0) return null;
+  const key = (leaveType || '').trim().toLowerCase();
+  if (!key) {
+    return (
+      categories.find((c) => c.id === 'full_day') ||
+      categories[0]
+    );
+  }
+  const exact = categories.find(
+    (c) =>
+      c.name.toLowerCase() === key ||
+      (c.shortName || '').toLowerCase() === key ||
+      c.id.toLowerCase() === key
+  );
+  if (exact) return exact;
+
+  // Partial / alias matching (e.g. 'Annual' -> 'Annual Leave')
+  const fuzzy = categories.find(
+    (c) =>
+      c.name.toLowerCase().includes(key) ||
+      key.includes(c.name.toLowerCase()) ||
+      ((c.shortName || '').length > 2 && key.includes((c.shortName || '').toLowerCase()))
+  );
+  return fuzzy || null;
+}
+
+const CLAIM_STATUS_WEIGHT: Record<ClaimRecord['status'], number> = {
+  completed: 5,
+  approved: 4,
+  submitted: 3,
+  draft: 1,
+  rejected: 0,
+};
+
+/**
+ * Resolves the authoritative OvertimeRow per YYYY-MM-DD date across user's claims,
+ * preferring submitted/approved claims over drafts, and newest updatedAt on ties.
+ */
+export function buildAuthoritativeDateMap(
+  claims: ClaimRecord[],
+  yearFilter?: number
+): Map<string, { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean }> {
+  const dateMap = new Map<
+    string,
+    { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean; weight: number; ts: number }
+  >();
+
+  for (const claim of claims) {
+    if (!claim || claim.status === 'rejected') continue;
+    const weight = CLAIM_STATUS_WEIGHT[claim.status] ?? 1;
+    const ts = new Date(claim.updatedAt || claim.createdAt || 0).getTime() || 0;
+
+    const claimedDateSet = new Set<string>();
+    if (Array.isArray(claim.rows)) {
+      claim.rows.forEach((cr) => {
+        const ds = (cr?.date || '').trim();
+        if (!ds || cr.isLeave) return;
+        const hasClaimedValue =
+          claim.status !== 'draft' ||
+          (cr.totalMinutes || 0) > 0 ||
+          Boolean(cr.isHolidayOverride && (cr.totalWorkMinutes || 0) > 0) ||
+          Boolean(cr.isDaysPayment && (cr.totalWorkMinutes || 0) > 0) ||
+          (claim.claimType === 'OP' && ((cr.totalWorkMinutes || 0) > 0 || (cr.daysPaymentAmount || 0) > 0));
+        if (hasClaimedValue) claimedDateSet.add(ds);
+      });
+    }
+
+    // Merge snapshot rows first, then claim.rows so primary claimed rows override snapshots on the same date
+    const combinedRows: OvertimeRow[] = [
+      ...(Array.isArray(claim.timesheetSnapshotRows) ? claim.timesheetSnapshotRows : []),
+      ...(Array.isArray(claim.rows) ? claim.rows : []),
+    ];
+
+    for (const row of combinedRows) {
+      const dateStr = (row?.date || '').trim();
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+      if (yearFilter !== undefined && Number(dateStr.slice(0, 4)) !== yearFilter) continue;
+
+      const rowIsClaimed =
+        claimedDateSet.has(dateStr) ||
+        (!row.isLeave &&
+          ((row.totalMinutes || 0) > 0 ||
+            Boolean(row.isHolidayOverride && (row.totalWorkMinutes || 0) > 0) ||
+            Boolean(row.isDaysPayment && (row.totalWorkMinutes || 0) > 0) ||
+            (claim.claimType === 'OP' && ((row.totalWorkMinutes || 0) > 0 || (row.daysPaymentAmount || 0) > 0))));
+
+      const incomingHasData =
+        rowIsClaimed ||
+        Boolean(row.isLeave) ||
+        (row.totalMinutes || 0) > 0 ||
+        (row.totalWorkMinutes || 0) > 0 ||
+        (row.daysPaymentAmount || 0) > 0 ||
+        Boolean(row.endTime?.trim());
+
+      // Ignore empty untouched rows so they don't overwrite blank/meaningful entries unnecessarily
+      if (!incomingHasData) continue;
+
+      const existing = dateMap.get(dateStr);
+      if (!existing) {
+        dateMap.set(dateStr, { claim, row, isClaimedRow: rowIsClaimed, weight, ts });
+        continue;
+      }
+
+      if (weight > existing.weight) {
+        dateMap.set(dateStr, { claim, row, isClaimedRow: rowIsClaimed, weight, ts });
+      } else if (weight === existing.weight) {
+        if (rowIsClaimed && !existing.isClaimedRow) {
+          dateMap.set(dateStr, { claim, row, isClaimedRow: rowIsClaimed, weight, ts });
+        } else if (rowIsClaimed === existing.isClaimedRow && ts >= existing.ts) {
+          dateMap.set(dateStr, { claim, row, isClaimedRow: rowIsClaimed, weight, ts });
+        }
+      }
+    }
+  }
+
+  const cleanMap = new Map<string, { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean }>();
+  dateMap.forEach((v, k) => cleanMap.set(k, { claim: v.claim, row: v.row, isClaimedRow: v.isClaimedRow }));
+  return cleanMap;
+}
+
+/**
+ * Computes Total, Used, and Balance leaves per category for a user in a given year.
+ * Accepts optional liveRowsOverlay (from an open ClaimEditor draft) so balance previews stay live.
+ */
+export function computeUserLeaveBalances(
+  claims: ClaimRecord[],
+  categories: LeaveCategory[],
+  year: number,
+  liveRowsOverlay?: OvertimeRow[]
+): LeaveBalanceItem[] {
+  const dateMap = buildAuthoritativeDateMap(claims, year);
+
+  // If currently editing rows for the same year, reflect latest in-progress edits on top
+  if (Array.isArray(liveRowsOverlay)) {
+    for (const row of liveRowsOverlay) {
+      const dateStr = (row?.date || '').trim();
+      if (!dateStr || Number(dateStr.slice(0, 4)) !== year) continue;
+      const existing = dateMap.get(dateStr);
+      if (existing) {
+        dateMap.set(dateStr, { claim: existing.claim, row, isClaimedRow: existing.isClaimedRow });
+      } else if (row.isLeave) {
+        dateMap.set(dateStr, {
+          claim: {
+            id: 'live',
+            userId: '',
+            claimNumber: 'Current Draft',
+            employeeName: '',
+            employeeNumber: '',
+            designation: '',
+            branch: '',
+            department: '',
+            claimType: 'OT',
+            month: '',
+            year,
+            claimDate: '',
+            rows: [],
+            totalMinutes: 0,
+            totalHoursFormatted: '00:00',
+            totalDecimalHours: 0,
+            otDaysCount: 0,
+            status: 'draft',
+            createdAt: '',
+            updatedAt: '',
+          },
+          row,
+          isClaimedRow: false,
+        });
+      }
+    }
+  }
+
+  const usedByCatId = new Map<string, number>();
+  dateMap.forEach(({ row }) => {
+    if (!row?.isLeave) return;
+    const matched = matchLeaveCategory(row.leaveType, categories);
+    if (!matched) return;
+    usedByCatId.set(matched.id, (usedByCatId.get(matched.id) || 0) + 1);
+  });
+
+  return sortLeaveCategories(categories).map((cat) => {
+    const used = usedByCatId.get(cat.id) || 0;
+    const isUnlimited = cat.isUnlimited || cat.annualLimit === null;
+    const totalAllowed = isUnlimited ? null : Math.max(0, Number(cat.annualLimit) || 0);
+    const balance = isUnlimited || totalAllowed === null ? null : totalAllowed - used;
+
+    return {
+      categoryId: cat.id,
+      categoryName: cat.name,
+      isUnlimited,
+      totalAllowed,
+      used,
+      balance,
+      year,
+    };
+  });
+}

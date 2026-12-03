@@ -421,6 +421,24 @@
         "updatedBy": { "type": "string", "maxLength": 120 }
       },
       "required": ["id", "snow", "fireworks", "lamp", "updatedAt"]
+    },
+    "LeaveCategory": {
+      "title": "Leave Category",
+      "description": "Admin-configured leave type and annual leave allowance (or unlimited)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "shortName": { "type": "string", "maxLength": 40 },
+        "annualLimit": { "type": ["number", "null"] },
+        "isUnlimited": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 200 },
+        "order": { "type": "number" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "isUnlimited"]
     }
   },
   "firestore": {
@@ -483,6 +501,12 @@
         "$ref": "#/entities/Notification"
       },
       "description": "Branch-scoped and organization-wide notifications sent by Super Admins and Branch Admins"
+    },
+    "/leaveCategories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/LeaveCategory"
+      },
+      "description": "Admin-assigned leave categories and annual limits (including unlimited)"
     }
   }
 }

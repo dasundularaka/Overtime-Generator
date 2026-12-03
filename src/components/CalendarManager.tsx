@@ -23,14 +23,15 @@ import {
   getHolidayColorTheme,
 } from '../services/holidayCategoryService';
 import { subscribeToCalendarSettings } from '../services/calendarSettingsService';
-import { FirstDayOfWeek, Holiday, HolidayCategory, HolidayType } from '../types';
+import { ClaimRecord, FirstDayOfWeek, Holiday, HolidayCategory, HolidayType, OvertimeRow } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
-import { MONTH_NAMES, DAYS_SHORT } from '../utils/timeCalculations';
+import { MONTH_NAMES, DAYS_SHORT, formatMinutesToTime } from '../utils/timeCalculations';
+import { subscribeToUserClaims, buildAuthoritativeDateMap } from '../services/leaveService';
 
 export const CalendarManager: React.FC = () => {
-  const { isSuperAdmin } = useAuth();
+  const { currentUser, userProfile, isSuperAdmin } = useAuth();
   // Only Super Admins may create, update, or delete calendar entries
   const canEditCalendar = isSuperAdmin;
 
@@ -68,6 +69,9 @@ export const CalendarManager: React.FC = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // User Past Submissions (all users see their own claim history overlaid on the calendar)
+  const [userClaims, setUserClaims] = useState<ClaimRecord[]>([]);
+
   // Subscribe to holidays, dynamic categories & calendar display settings
   useEffect(() => {
     setLoading(true);
@@ -87,6 +91,18 @@ export const CalendarManager: React.FC = () => {
       unsubCalSettings();
     };
   }, []);
+
+  useEffect(() => {
+    return subscribeToUserClaims(
+      currentUser?.uid,
+      userProfile?.employeeNumber || userProfile?.pfNumber,
+      setUserClaims
+    );
+  }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
+
+  const submissionByDateMap = useMemo(() => {
+    return buildAuthoritativeDateMap(userClaims);
+  }, [userClaims]);
 
   // Close search dropdown cleanly on outside click or Escape
   useEffect(() => {
@@ -240,6 +256,23 @@ export const CalendarManager: React.FC = () => {
     const holiday = holidays.find((h) => h.date === inspectedDateStr);
     const category = holiday ? resolveHolidayCategory(holiday, categories) : null;
     const theme = category ? getHolidayColorTheme(category.color) : null;
+    const isWorkingDay = !isSun && !isSat && !holiday;
+    const submission = submissionByDateMap.get(inspectedDateStr) || null;
+
+    let submissionKind: 'claimed' | 'attended_no_claim' | 'leave' | null = null;
+    if (submission) {
+      const { row, isClaimedRow } = submission;
+      const isAttended =
+        (row.totalWorkMinutes || 0) > 0 ||
+        (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
+      if (isWorkingDay) {
+        if (row.isLeave) submissionKind = 'leave';
+        else if (isClaimedRow) submissionKind = 'claimed';
+        else if (isAttended) submissionKind = 'attended_no_claim';
+      } else if (isClaimedRow) {
+        submissionKind = 'claimed';
+      }
+    }
 
     return {
       dateStr: inspectedDateStr,
@@ -249,11 +282,14 @@ export const CalendarManager: React.FC = () => {
       dayName: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek],
       isSun,
       isSat,
+      isWorkingDay,
       holiday,
       category,
       theme,
+      submission: submission as { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean } | null,
+      submissionKind,
     };
-  }, [inspectedDateStr, holidays, categories]);
+  }, [inspectedDateStr, holidays, categories, submissionByDateMap]);
 
   // Super Admin Modals
   const openAddModal = (initialDate?: string) => {
@@ -434,6 +470,18 @@ export const CalendarManager: React.FC = () => {
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
                   <span className="w-3 h-3 rounded-xs border-2 border-slate-900 dark:border-white hc-amber:border-amber-300 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0" />
                   <span>Today</span>
+                </span>
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-emerald-200 dark:bg-emerald-900/80 border border-emerald-400 dark:border-emerald-600 shrink-0" />
+                  <span>Claimed</span>
+                </span>
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-amber-200 dark:bg-amber-900/80 border border-amber-400 dark:border-amber-600 shrink-0" />
+                  <span>Attended (No Claim)</span>
+                </span>
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-rose-200 dark:bg-rose-900/80 border border-rose-400 dark:border-rose-600 shrink-0" />
+                  <span>Leave</span>
                 </span>
               </div>
             ))}
@@ -742,45 +790,98 @@ export const CalendarManager: React.FC = () => {
                   const resolvedCat = holiday ? resolveHolidayCategory(holiday, categories) : null;
                   const holidayTheme = resolvedCat ? getHolidayColorTheme(resolvedCat.color) : null;
 
-                  const cellSurfaceClass = item.isSunday
-                    ? 'bg-rose-50/80 dark:bg-rose-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-rose-100/75 dark:hover:bg-rose-900/40'
-                    : item.isSaturday
-                    ? 'bg-slate-100/85 dark:bg-slate-800/75 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                    : 'bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-50/60 dark:hover:bg-slate-800/70';
+                  // Evaluate Past Submission Status Coloring
+                  // Rules:
+                  // - Claimed OK -> pale green (applies to working days AND non-working days)
+                  // - Working days only (excl. weekends & holidays): Attended but can't claim -> pale yellow; Leave -> pale red
+                  const isWorkingDay = !item.isSunday && !item.isSaturday && !holiday;
+                  const subEntry = submissionByDateMap.get(item.dateStr);
+                  let submissionKind: 'claimed' | 'attended_no_claim' | 'leave' | null = null;
+                  if (subEntry) {
+                    const { row, isClaimedRow } = subEntry;
+                    const isAttended =
+                      (row.totalWorkMinutes || 0) > 0 ||
+                      (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
+                    if (isWorkingDay) {
+                      if (row.isLeave) {
+                        submissionKind = 'leave';
+                      } else if (isClaimedRow) {
+                        submissionKind = 'claimed';
+                      } else if (isAttended) {
+                        submissionKind = 'attended_no_claim';
+                      }
+                    } else if (isClaimedRow) {
+                      submissionKind = 'claimed';
+                    }
+                  }
+
+                  const cellSurfaceClass =
+                    submissionKind === 'claimed'
+                      ? 'bg-emerald-100/90 dark:bg-emerald-950/60 hc-dark:bg-emerald-950 hc-amber:bg-emerald-950/70 hc-light:bg-emerald-100 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60'
+                      : submissionKind === 'attended_no_claim'
+                      ? 'bg-amber-100/90 dark:bg-amber-950/60 hc-dark:bg-amber-950 hc-amber:bg-amber-950/70 hc-light:bg-amber-100 hover:bg-amber-200/80 dark:hover:bg-amber-900/60'
+                      : submissionKind === 'leave'
+                      ? 'bg-rose-100/90 dark:bg-rose-950/60 hc-dark:bg-rose-950 hc-amber:bg-rose-950/70 hc-light:bg-rose-100 hover:bg-rose-200/80 dark:hover:bg-rose-900/60'
+                      : item.isSunday
+                      ? 'bg-rose-50/80 dark:bg-rose-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-rose-100/75 dark:hover:bg-rose-900/40'
+                      : item.isSaturday
+                      ? 'bg-slate-100/85 dark:bg-slate-800/75 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                      : 'bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-50/60 dark:hover:bg-slate-800/70';
 
                   const cellBorderClass = isToday
                     ? 'border-2 border-slate-900 dark:border-white hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black shadow-2xs'
+                    : submissionKind === 'claimed'
+                    ? 'border border-emerald-300 dark:border-emerald-700 hc-dark:border-emerald-400 hc-amber:border-emerald-400 hc-light:border-emerald-800 hover:border-emerald-400'
+                    : submissionKind === 'attended_no_claim'
+                    ? 'border border-amber-300 dark:border-amber-700 hc-dark:border-amber-400 hc-amber:border-amber-400 hc-light:border-amber-800 hover:border-amber-400'
+                    : submissionKind === 'leave'
+                    ? 'border border-rose-300 dark:border-rose-700 hc-dark:border-rose-400 hc-amber:border-rose-400 hc-light:border-rose-800 hover:border-rose-400'
                     : item.isSunday
                     ? 'border border-rose-200/90 dark:border-rose-800/80 hc-dark:border-rose-400 hc-amber:border-amber-400/80 hc-light:border-black hover:border-rose-300'
                     : item.isSaturday
                     ? 'border border-slate-200/95 dark:border-slate-700 hc-dark:border-white/70 hc-amber:border-amber-400/70 hc-light:border-black hover:border-slate-300'
                     : 'border border-slate-200 dark:border-slate-800 hc-dark:border-white/50 hc-amber:border-amber-400/50 hc-light:border-black hover:border-slate-400 dark:hover:border-slate-600';
 
-                  const numberTextColorClass = isToday
-                    ? item.isSunday
-                      ? 'text-rose-900 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black font-extrabold'
-                      : 'text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black font-extrabold'
-                    : item.isSunday
-                    ? 'text-rose-700 dark:text-rose-300 hc-dark:text-rose-300 hc-amber:text-amber-300 hc-light:text-black font-bold'
-                    : item.isSaturday
-                    ? 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-semibold';
+                  const numberTextColorClass =
+                    submissionKind === 'claimed'
+                      ? 'text-emerald-950 dark:text-emerald-100 hc-light:text-black font-bold'
+                      : submissionKind === 'attended_no_claim'
+                      ? 'text-amber-950 dark:text-amber-100 hc-light:text-black font-bold'
+                      : submissionKind === 'leave'
+                      ? 'text-rose-950 dark:text-rose-100 hc-light:text-black font-bold'
+                      : isToday
+                      ? item.isSunday
+                        ? 'text-rose-900 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black font-extrabold'
+                        : 'text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black font-extrabold'
+                      : item.isSunday
+                      ? 'text-rose-700 dark:text-rose-300 hc-dark:text-rose-300 hc-amber:text-amber-300 hc-light:text-black font-bold'
+                      : item.isSaturday
+                      ? 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-semibold'
+                      : 'text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-semibold';
+
+                  const submissionTooltip =
+                    submissionKind === 'claimed'
+                      ? `Claimed (${subEntry?.claim.claimNumber || 'Submission'})`
+                      : submissionKind === 'attended_no_claim'
+                      ? 'Attended (No Claim)'
+                      : submissionKind === 'leave'
+                      ? `Leave (${subEntry?.row.leaveType || 'Leave'})`
+                      : null;
+
+                  const titleText = [
+                    holiday && resolvedCat ? `${holiday.name} (${resolvedCat.name})` : item.dateStr,
+                    submissionTooltip,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ');
 
                   return (
                     <button
                       key={item.dateStr}
                       type="button"
                       onClick={() => setInspectedDateStr(item.dateStr)}
-                      title={
-                        holiday && resolvedCat
-                          ? `${holiday.name} (${resolvedCat.name})`
-                          : item.dateStr
-                      }
-                      aria-label={
-                        holiday && resolvedCat
-                          ? `${item.dateStr}, ${holiday.name}, ${resolvedCat.name}`
-                          : item.dateStr
-                      }
+                      title={titleText}
+                      aria-label={titleText}
                       className={`aspect-square w-full rounded-lg sm:rounded-xl flex items-center justify-center transition cursor-pointer relative focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${cellSurfaceClass} ${cellBorderClass}`}
                     >
                       {holidayTheme ? (
@@ -979,6 +1080,99 @@ export const CalendarManager: React.FC = () => {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-white/85 hc-amber:text-amber-300/90 hc-light:text-black mt-1">
                     General shift schedule (08:00 - 16:45). Weekday overtime applies after shift end.
                   </p>
+                </div>
+              )}
+
+              {/* Past Submission Summary on Inspected Date */}
+              {inspectedDay.submission && (
+                <div
+                  className={`p-3.5 rounded-xl border space-y-2.5 ${
+                    inspectedDay.submissionKind === 'claimed'
+                      ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
+                      : inspectedDay.submissionKind === 'attended_no_claim'
+                      ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700'
+                      : inspectedDay.submissionKind === 'leave'
+                      ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700'
+                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                        My Submission
+                      </span>
+                      <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300">
+                        ({inspectedDay.submission.claim.claimNumber})
+                      </span>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                        inspectedDay.submissionKind === 'claimed'
+                          ? 'bg-emerald-600 text-white'
+                          : inspectedDay.submissionKind === 'attended_no_claim'
+                          ? 'bg-amber-600 text-white'
+                          : inspectedDay.submissionKind === 'leave'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-slate-600 text-white'
+                      }`}
+                    >
+                      {inspectedDay.submissionKind === 'claimed'
+                        ? `Claimed • ${inspectedDay.submission.claim.status}`
+                        : inspectedDay.submissionKind === 'attended_no_claim'
+                        ? `Attended (No Claim) • ${inspectedDay.submission.claim.status}`
+                        : inspectedDay.submissionKind === 'leave'
+                        ? `On Leave • ${inspectedDay.submission.row.leaveType || 'Leave'}`
+                        : inspectedDay.submission.claim.status}
+                    </span>
+                  </div>
+
+                  {inspectedDay.submission.row.isLeave ? (
+                    <div className="text-xs text-rose-900 dark:text-rose-200 space-y-1">
+                      <div>
+                        <span className="font-semibold">Leave Category:</span>{' '}
+                        {inspectedDay.submission.row.leaveType || 'Leave'}
+                      </div>
+                      {inspectedDay.submission.row.reason && (
+                        <div>
+                          <span className="font-semibold">Note:</span> {inspectedDay.submission.row.reason}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                      <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
+                        <span className="text-slate-500 dark:text-slate-400 block">Time In / Out</span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {inspectedDay.submission.row.startTime || '—'} &ndash; {inspectedDay.submission.row.endTime || '—'}
+                        </span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
+                        <span className="text-slate-500 dark:text-slate-400 block">
+                          {inspectedDay.submission.claim.claimType === 'OP' ? 'OP Worked / Amt' : 'Worked / Claimed OT'}
+                        </span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {formatMinutesToTime(inspectedDay.submission.row.totalWorkMinutes || 0, 'hhmm')}
+                          {inspectedDay.submission.claim.claimType === 'OP'
+                            ? inspectedDay.submission.row.daysPaymentAmount
+                              ? ` • Rs. ${inspectedDay.submission.row.daysPaymentAmount}`
+                              : ''
+                            : (inspectedDay.submission.row.totalMinutes || 0) > 0
+                            ? ` • ${formatMinutesToTime(inspectedDay.submission.row.totalMinutes, 'hhmm')} OT`
+                            : inspectedDay.submission.row.isDaysPayment
+                            ? " • Day's Pay"
+                            : ' • No OT Claim'}
+                        </span>
+                      </div>
+                      {inspectedDay.submission.row.reason && (
+                        <div className="col-span-2 p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
+                          <span className="text-slate-500 dark:text-slate-400 block">Duties / Reason</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-100">
+                            {inspectedDay.submission.row.reason}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

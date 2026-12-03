@@ -9,10 +9,8 @@ import {
   Eye,
   Download,
   RotateCcw,
-  Sparkles,
   AlertCircle,
   CheckCircle2,
-  Layers,
   ChevronDown,
   ShieldAlert,
   Info,
@@ -26,8 +24,6 @@ import {
   Loader2,
   Tag,
   SlidersHorizontal,
-  LayoutGrid,
-  Table as TableIcon,
   CalendarOff,
   Briefcase,
   Eraser,
@@ -55,6 +51,7 @@ import {
   ClaimType,
   TemplateConfig,
   Holiday,
+  LeaveCategory,
   RoleRate,
 } from '../types';
 import {
@@ -107,6 +104,11 @@ import { sendClaimSubmittedEmailViaMake } from '../services/makeEmailService';
 import { refreshEmailActivitySettingsFromFirestore } from '../services/emailActivityService';
 import { getCallingName } from '../utils/userNameHelper';
 import { ScrollableTimePicker, parse24To12, format12To24 } from './ScrollableTimePicker';
+import {
+  subscribeToLeaveCategories,
+  subscribeToUserClaims,
+  computeUserLeaveBalances,
+} from '../services/leaveService';
 
 function toSafeStr(val: unknown, fallback = ''): string {
   if (typeof val === 'string') return val;
@@ -163,7 +165,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return () => unsub();
   }, []);
 
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [cardFilter, setCardFilter] = useState<'all' | 'claimed' | 'weekdays' | 'nonworking' | 'leaves' | 'issues'>('all');
   const [showRatesPanel, setShowRatesPanel] = useState<boolean>(true);
   // Only reveal visual issue banners/rings if user triggers Preview, Download, or Submit
@@ -341,6 +342,22 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const [tempSaturdayReason, setTempSaturdayReason] = useState<string>('');
   const [tempHolidayReason, setTempHolidayReason] = useState<string>('');
   const [reasonsSavedSuccess, setReasonsSavedSuccess] = useState<boolean>(false);
+
+  // Leave Categories & Personal Balance State
+  const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
+  const [userClaimsHistory, setUserClaimsHistory] = useState<ClaimRecord[]>([]);
+
+  useEffect(() => {
+    return subscribeToLeaveCategories(setLeaveCategories);
+  }, []);
+
+  useEffect(() => {
+    return subscribeToUserClaims(
+      currentUser?.uid,
+      userProfile?.employeeNumber || userProfile?.pfNumber,
+      setUserClaimsHistory
+    );
+  }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
 
   const handleOpenDefaultReasonsModal = () => {
     setTempWeekdayReason(toSafeStr(defaultWeekdayReason));
@@ -1169,7 +1186,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const autoScrollToNextCard = (completedRowId: string) => {
-    if (viewMode !== 'cards') return;
     const currentIdx = visibleCardRows.findIndex(({ row }) => row.id === completedRowId);
     if (currentIdx === -1 || currentIdx >= visibleCardRows.length - 1) return;
     const nextRow = visibleCardRows[currentIdx + 1]?.row;
@@ -1179,7 +1195,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Sync horizontal scroll arrows & active card indicator on resize/filter/row changes
   useEffect(() => {
-    if (viewMode !== 'cards') return;
     const timer = setTimeout(() => {
       updateHorizontalScrollState();
     }, 60);
@@ -1189,7 +1204,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       clearTimeout(timer);
       window.removeEventListener('resize', handleResize);
     };
-  }, [viewMode, visibleCardRows.length, cardFilter, rows]);
+  }, [visibleCardRows.length, cardFilter, rows]);
 
   // Desktop mouse drag-to-scroll handlers on empty areas of the horizontal track
   const handleCarouselMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1263,7 +1278,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     const lastEdit = lastEditedMetaRef.current;
-    if (viewMode === 'cards' && lastEdit) {
+    if (lastEdit) {
       const { rowId, field } = lastEdit;
       const wasComplete = prevCompleteRowIdsRef.current.has(rowId);
       const isNowComplete = nextCompleteSet.has(rowId);
@@ -1309,7 +1324,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     prevCompleteRowIdsRef.current = nextCompleteSet;
-  }, [rows, viewMode, visibleCardRows]);
+  }, [rows, visibleCardRows]);
 
   const handleTimePickerOpenChange = (rowId: string, isOpen: boolean) => {
     if (isOpen) {
@@ -1339,33 +1354,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const targetRowId = target.rowId;
       setHighlightedErrorRowId(targetRowId);
       setTimeout(() => {
-        if (viewMode === 'cards') {
-          const sectionEl = timesheetSectionRef.current;
-          if (sectionEl) {
-            sectionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          setTimeout(() => {
-            scrollToCardByRowId(targetRowId, 560, () => {
-              if (target.focusField === 'reason') {
-                reasonInputRefs.current[targetRowId]?.focus({ preventScroll: true });
-              } else if (target.focusField === 'date') {
-                dateInputRefs.current[targetRowId]?.focus({ preventScroll: true });
-              }
-            });
-          }, 140);
-        } else {
-          const el = rowElementRefs.current[targetRowId];
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          } else {
-            timesheetSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-          if (target.focusField === 'reason') {
-            reasonInputRefs.current[targetRowId]?.focus({ preventScroll: true });
-          } else if (target.focusField === 'date') {
-            dateInputRefs.current[targetRowId]?.focus({ preventScroll: true });
-          }
+        const sectionEl = timesheetSectionRef.current;
+        if (sectionEl) {
+          sectionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+        setTimeout(() => {
+          scrollToCardByRowId(targetRowId, 560, () => {
+            if (target.focusField === 'reason') {
+              reasonInputRefs.current[targetRowId]?.focus({ preventScroll: true });
+            } else if (target.focusField === 'date') {
+              dateInputRefs.current[targetRowId]?.focus({ preventScroll: true });
+            }
+          });
+        }, 140);
       }, 90);
       return;
     }
@@ -1380,7 +1381,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setTimeout(() => {
       const scrollTarget = validationBannerRef.current || timesheetSectionRef.current;
       scrollTarget?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      if (viewMode === 'cards' && visibleCardRows.length > 0) {
+      if (visibleCardRows.length > 0) {
         const firstWorkRow = visibleCardRows.find(({ row }) => !row.isLeave && !isRowHoliday(row)) || visibleCardRows[0];
         if (firstWorkRow) {
           setTimeout(() => {
@@ -1908,7 +1909,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
       if (status === 'leave') {
         target.isLeave = true;
-        target.leaveType = target.leaveType || 'Full Day';
+        target.leaveType = target.leaveType || leaveCategories[0]?.name || 'Full Day';
         target.isHoliday = false;
         target.holidayName = undefined;
         target.holidayMarkedByUser = false;
@@ -2563,72 +2564,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     );
   }, [maxOtLimitHours, otDisplayFormat, holidayMap, holidaysLoaded, userShiftEndTime, userShiftStartTime, isSpecialAssignedOt, isOpClaim, isDaysPayOnlyNonWorking]);
 
-  // Auto-Fill Month: Loads ALL dates in the selected month with holidays & Sundays synced
-  const handleAutoFillMonth = () => {
-    markUserModified();
-    const monthIndex = MONTH_NAMES.indexOf(claimMonth);
-    if (monthIndex < 0) return;
-
-    const holidayDatesSet = new Set(Array.from(holidayMap.keys()));
-    // Load ALL dates in the month (do NOT exclude holidays or Sundays)
-    const monthDates = generateMonthDates(claimYear, monthIndex, holidayDatesSet, false);
-    const existingDateMap = new Map(rows.map(r => [toSafeStr(r.date).trim(), r]));
-    const safeHolReason = toSafeStr(defaultHolidayReason).trim();
-    const safeSatReason = toSafeStr(defaultSaturdayReason).trim();
-    const safeWeekReason = toSafeStr(defaultWeekdayReason).trim();
-
-    const newRows: OvertimeRow[] = monthDates.map(({ date, day, isHoliday }) => {
-      const existing = existingDateMap.get(date);
-      const holidayInfo = holidayMap.get(date);
-      const isSat = day === 'Sat';
-      const isSun = day === 'Sun';
-      const isHol = Boolean(isHoliday || isSun || holidayInfo);
-
-      if (existing) {
-        if (!existing.isLeave && !existing.holidayUnmarkedByUser && holidayInfo && !existing.isHoliday && !existing.endTime) {
-          return {
-            ...existing,
-            isHoliday: true,
-            holidayName: holidayInfo.name,
-            startTime: '',
-            endTime: '',
-            totalFormatted: '',
-            reason: toSafeStr(existing.reason).trim() || safeHolReason || holidayInfo.name,
-          };
-        }
-        return existing;
-      }
-
-      return {
-        id: 'row_' + Math.random().toString(36).substring(2, 9),
-        date,
-        dayOfWeek: day,
-        startTime: isOpClaim || isHol || isSat ? '' : (userShiftStartTime || GENERAL_SHIFT_START),
-        endTime: '',
-        breakMinutes: 0,
-        isOvernight: false,
-        isWeekend: isSat || isSun,
-        isHoliday: isHol,
-        holidayName: holidayInfo?.name || (isSun ? 'Sunday' : isHol ? 'Public Holiday' : undefined),
-        isHolidayOverride: false,
-        isSpecialAssignment: isOpClaim ? false : isSpecialAssignedOt,
-        totalWorkMinutes: 0,
-        rawOtMinutes: 0,
-        totalMinutes: 0,
-        totalFormatted: isHol ? '' : '00:00',
-        reason: isHol
-          ? (safeHolReason || holidayInfo?.name || (isSun ? 'Sunday' : 'Holiday'))
-          : (isSat
-              ? (isOpClaim
-                  ? (safeSatReason && safeSatReason !== 'Saturday Duty' ? safeSatReason : '')
-                  : (safeSatReason || "Saturday Duty (Day's Pay)"))
-              : safeWeekReason),
-      };
-    });
-
-    setRows(newRows);
-  };
-
   const handleAddRow = () => {
     markUserModified();
     const lastRow = rows[rows.length - 1];
@@ -2791,6 +2726,29 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     [rows, otDisplayFormat]
   );
 
+  // Days Worked & Working Days (Can be claimed) + Live User Leave Balances
+  const daysWorkedCount = useMemo(() => {
+    return rows.filter(
+      r =>
+        !r.isLeave &&
+        !(isRowHoliday(r) && !r.isHolidayOverride) &&
+        ((r.totalWorkMinutes || 0) > 0 ||
+          (r.totalMinutes || 0) > 0 ||
+          (isOpClaim && (r.daysPaymentAmount || 0) > 0))
+    ).length;
+  }, [rows, holidayMap, isOpClaim]);
+
+  const canBeClaimedWorkingDaysCount = useMemo(() => {
+    return rows.filter(r => {
+      const dow = r.dayOfWeek || getDayOfWeek(r.date);
+      return dow !== 'Sat' && dow !== 'Sun' && !isRowHoliday(r);
+    }).length;
+  }, [rows, holidayMap]);
+
+  const userLeaveBalances = useMemo(() => {
+    return computeUserLeaveBalances(userClaimsHistory, leaveCategories, claimYear, rows);
+  }, [userClaimsHistory, leaveCategories, claimYear, rows]);
+
   const summary = useMemo(() => {
     if (isOpClaim) {
       return {
@@ -2896,7 +2854,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         }
 
         // Ensure the row card is visible even if a restrictive filter was active
-        if (viewMode === 'cards' && cardFilter !== 'all' && cardFilter !== 'issues') {
+        if (cardFilter !== 'all' && cardFilter !== 'issues') {
           setCardFilter('all');
         }
         scrollToErrorTarget({ type: 'row', rowId: r.id, focusField: val.focusTarget });
@@ -3017,6 +2975,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       updatedAt: new Date().toISOString(),
     };
 
+    // Preserve leaves and attended-but-not-claimed entries for Integrated Calendar & Leave Balance
+    const snapshotRows = sourceRows.filter(
+      r =>
+        isClaimedRow(r) ||
+        Boolean(r.isLeave) ||
+        (r.totalWorkMinutes || 0) > 0 ||
+        (Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim()))
+    );
+
     if (isOpClaim) {
       // Strictly isolated Form 10610 Out of Pocket record (zero Form 10756 OT rates/rules)
       const opRecordSummary = summarizeOutOfPocketRows(activeRows, otDisplayFormat);
@@ -3029,6 +2996,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           isSpecialAssignment: false,
           isDaysPayment: false,
         })),
+        timesheetSnapshotRows: snapshotRows,
         totalMinutes: opRecordSummary.totalWorkMinutes,
         totalHoursFormatted: opRecordSummary.totalHoursFormatted,
         totalDecimalHours: opRecordSummary.totalDecimalHours,
@@ -3119,6 +3087,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       ...commonBase,
       claimType: 'OT',
       rows: normalizedActiveRows,
+      timesheetSnapshotRows: snapshotRows,
       totalMinutes,
       totalHoursFormatted,
       totalDecimalHours,
@@ -3818,7 +3787,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   onClick={() => {
                     const firstIssue = rowsWithIssues[0];
                     const firstVal = getRowValidation(firstIssue);
-                    if (viewMode === 'cards' && cardFilter !== 'all' && cardFilter !== 'issues') {
+                    if (cardFilter !== 'all' && cardFilter !== 'issues') {
                       setCardFilter('all');
                     }
                     scrollToErrorTarget({ type: 'row', rowId: firstIssue.id, focusField: firstVal.focusTarget });
@@ -4112,141 +4081,163 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         </div>
       )}
 
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {isOpClaim ? (
-          <>
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Worked Duration
-                </span>
-                <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tracking-tight">
-                  {opSummary.totalHoursFormatted}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">({opSummary.totalDecimalHours}h)</span>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">Form 10610 elapsed hours</p>
-            </div>
+      {/* Top Summary Islands: Hours, Days, Defaults */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Island 1: Hours */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
+              Hours
+            </span>
+            <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
+          </div>
 
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Logged Days
+          {isOpClaim ? (
+            <div className="space-y-2 tabular-nums">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-slate-500 dark:text-slate-400">Worked Duration</span>
+                <span className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                  {opSummary.totalHoursFormatted}{' '}
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    ({opSummary.totalDecimalHours}h)
+                  </span>
                 </span>
-                <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tracking-tight">
-                  {opSummary.loggedDaysCount}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Days</span>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">Out of Pocket entries</p>
-            </div>
-
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Total Allowance
-                </span>
-                <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="mt-1.5 tabular-nums">
-                <span className="text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 hc-amber:text-amber-200 font-mono">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Total Allowance</span>
+                <span className="text-base font-bold text-emerald-700 dark:text-emerald-400 hc-amber:text-amber-200 font-mono">
                   Rs. {opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">Isolated Form 10610 total</p>
             </div>
-          </>
-        ) : (
-          <>
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Total Overtime
-                </span>
-                <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tracking-tight">
-                  {summary.totalHoursFormatted}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">({summary.totalDecimalHours}h)</span>
-              </div>
-              <div className="mt-1 flex items-center gap-2 text-[11px] font-medium tabular-nums">
-                <span className="text-indigo-600 dark:text-indigo-400">Col A: {summary.colAFormatted}</span>
-                <span className="text-slate-300 dark:text-slate-700">&bull;</span>
-                <span className="text-emerald-700 dark:text-emerald-400">Col B: {summary.colBFormatted}</span>
-              </div>
-            </div>
+          ) : (
+            <div className="space-y-2 tabular-nums">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Col A
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                    {summary.colAFormatted}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {summary.colADecimalHours}h
+                  </div>
+                </div>
 
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Days Claimed
-                </span>
-                <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5 flex-wrap tabular-nums">
-                <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tracking-tight">
-                  {summary.otDaysCount}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">OT Days</span>
-                {summary.daysPayCount > 0 && (
-                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-1.5 py-0.5 rounded-md">
-                    +{summary.daysPayCount} Day&apos;s Pay
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                {summary.daysPayCount > 0
-                  ? `${summary.daysPayCount} non-working Day's Pay${summary.cappedCount > 0 ? ` • ${summary.cappedCount} capped` : ''}`
-                  : summary.cappedCount > 0
-                  ? `${summary.cappedCount} days capped by limit`
-                  : 'Within assigned limits'}
-              </p>
-            </div>
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    Col B
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                    {summary.colBFormatted}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {summary.colBDecimalHours}h
+                  </div>
+                </div>
 
-            <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
-                  Assigned Limit
-                </span>
-                <Layers className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <div className="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/50 hc-dark:bg-neutral-900 border border-indigo-200/80 dark:border-indigo-800/60">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    Total
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-indigo-950 dark:text-white hc-amber:text-amber-200">
+                    {summary.totalHoursFormatted}
+                  </div>
+                  <div className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80">
+                    {summary.totalDecimalHours}h
+                  </div>
+                </div>
               </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 hc-amber:text-amber-200 tracking-tight">
-                  {maxOtLimitHours}h
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">max / day</span>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 truncate">Configured per user profile</p>
             </div>
-          </>
-        )}
+          )}
+        </div>
 
-        <div className="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 border border-indigo-200/80 dark:border-indigo-800/60 hc-dark:border-white hc-amber:border-amber-400 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-950 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-100">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Month Generator</span>
-            </div>
-            <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
-              Populate dates for {claimMonth} {claimYear}.
-            </p>
+        {/* Island 2: Days */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
+              Days
+            </span>
+            <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <button
-            type="button"
-            onClick={handleAutoFillMonth}
-            className="mt-2.5 w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
-          >
-            Auto Fill Month
-          </button>
+
+          <div className="grid grid-cols-3 gap-2 tabular-nums">
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate" title="Days worked">
+                Days worked
+              </div>
+              <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                {daysWorkedCount}
+              </div>
+            </div>
+
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
+              <div
+                className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate"
+                title="Can be claimed (Working Days)"
+              >
+                Can be claimed
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                  {canBeClaimedWorkingDaysCount}
+                </span>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">Working</span>
+              </div>
+            </div>
+
+            <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 hc-dark:bg-neutral-900 border border-amber-200/80 dark:border-amber-800/60">
+              <div
+                className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 truncate"
+                title="Allocated Days Pay"
+              >
+                Allocated Days Pay
+              </div>
+              <div className="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-200">
+                {isOpClaim ? opSummary.loggedDaysCount : summary.daysPayCount}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Island 3: Defaults */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 inline-flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Defaults</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenDefaultReasonsModal}
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:text-indigo-800 dark:hover:text-indigo-300 transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </button>
+          </div>
+
+          <div className="space-y-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400 shrink-0">Mon–Fri:</span>
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+                {defaultWeekdayReason || '<Blank>'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400 shrink-0">Sat:</span>
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+                {defaultSaturdayReason || 'Saturday Duty'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500 dark:text-slate-400 shrink-0">Holidays:</span>
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+                {defaultHolidayReason || '<Holiday Name>'}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -4255,132 +4246,55 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         ref={timesheetSectionRef}
         className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs overflow-hidden"
       >
-        {/* Default Reasons Strip */}
-        <div className="px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 inline-flex items-center gap-1 text-[11px] uppercase tracking-wider">
-              <Tag className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>Defaults:</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
-              <span className="text-slate-500 dark:text-slate-400">Mon–Fri:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                {defaultWeekdayReason || '<Blank>'}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
-              <span className="text-slate-500 dark:text-slate-400">Sat:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                {defaultSaturdayReason || 'Saturday Duty'}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
-              <span className="text-slate-500 dark:text-slate-400">Holidays:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                {defaultHolidayReason || '<Holiday Name>'}
-              </span>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleOpenDefaultReasonsModal}
-            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:text-indigo-800 dark:hover:text-indigo-300 transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Edit Defaults</span>
-          </button>
-        </div>
+        {/* Centered Timesheet Header, Total Days Indicator & Single-Row Controls */}
+        <div className="px-4 sm:px-6 py-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-col items-center text-center gap-2.5">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+            Daily Timesheet Entries
+          </h2>
 
-        {/* Timesheet Header & View Controls */}
-        <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-              Daily Timesheet Entries
-            </h2>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-              ({rows.length} days)
-            </span>
-            {viewMode === 'cards' && visibleCardRows.length > 0 && (
-              <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 text-[11px] font-semibold tabular-nums">
-                Card {Math.min(activeCarouselIdx + 1, visibleCardRows.length)} / {visibleCardRows.length}
-              </span>
-            )}
+          <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 tabular-nums">
+            {String(
+              visibleCardRows.length > 0 ? Math.min(activeCarouselIdx + 1, visibleCardRows.length) : 0
+            ).padStart(2, '0')}{' '}
+            of {String(rows.length).padStart(2, '0')} Days
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleOpenDefaultReasonsModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition whitespace-nowrap hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-200"
-              title="Configure default reasons for Weekdays, Saturdays, and Holidays"
-            >
-              <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Default Reasons</span>
-            </button>
-
+          <div className="flex flex-nowrap items-center justify-center gap-2 overflow-x-auto max-w-full pt-0.5">
             {!isOpClaim && (
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/50 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/60 text-indigo-900 dark:text-indigo-200 text-xs font-semibold cursor-pointer transition select-none whitespace-nowrap">
+              <label className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/50 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/60 text-indigo-900 dark:text-indigo-200 text-xs font-semibold cursor-pointer transition select-none whitespace-nowrap shrink-0">
                 <input
                   type="checkbox"
                   checked={isSpecialAssignedOt}
                   onChange={e => handleToggleSpecialAssignedOt(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300 dark:border-indigo-700 cursor-pointer"
                 />
-                <span>Special OT (No Limit)</span>
+                <span>Special OT</span>
               </label>
             )}
-
-            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-semibold border border-slate-200 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer select-none whitespace-nowrap ${
-                  viewMode === 'cards'
-                    ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Cards</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer select-none whitespace-nowrap ${
-                  viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span>Table</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsConfirmResetOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer whitespace-nowrap hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400"
-              title="Reset timesheet rows"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
 
             <button
               type="button"
               onClick={handleAddRow}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Day</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsConfirmResetOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400"
+              title="Reset timesheet rows"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
             </button>
           </div>
         </div>
 
         {/* Horizontal Day Cards Carousel View */}
-        {viewMode === 'cards' && (
-          <div className="p-3.5 sm:p-5 bg-slate-50/70 dark:bg-slate-950/60 hc-dark:bg-black hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 space-y-3.5">
+        <div className="p-3.5 sm:p-5 bg-slate-50/70 dark:bg-slate-950/60 hc-dark:bg-black hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 space-y-3.5">
             {/* Filter Bar + Swipe Hint */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs font-semibold">
@@ -4723,42 +4637,42 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                           </div>
                         </div>
 
-                        {/* 1B. Day Status Selector */}
-                        <div className="flex items-center justify-between gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold">
+                        {/* 1B. Separate Standalone Day Status Islands */}
+                        <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold">
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'workday')}
-                            className={`flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'workday'
-                                ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs font-bold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs font-bold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-indigo-300'
                             }`}
                           >
-                            <Briefcase className="w-3 h-3 shrink-0" />
+                            <Briefcase className="w-3.5 h-3.5 shrink-0" />
                             <span>Workday</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'leave')}
-                            className={`flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'leave'
-                                ? 'bg-sky-600 text-white shadow-2xs font-bold'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-300'
+                                ? 'bg-sky-600 border-sky-600 text-white shadow-xs font-bold'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-300 hover:text-sky-700 dark:hover:text-sky-300'
                             }`}
                           >
-                            <CalendarOff className="w-3 h-3 shrink-0" />
+                            <CalendarOff className="w-3.5 h-3.5 shrink-0" />
                             <span>Leave</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'holiday')}
-                            className={`flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'holiday'
-                                ? 'bg-rose-600 text-white shadow-2xs font-bold'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300'
+                                ? 'bg-rose-600 border-rose-600 text-white shadow-xs font-bold'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-300 hover:text-rose-700 dark:hover:text-rose-300'
                             }`}
                           >
-                            <Calendar className="w-3 h-3 shrink-0" />
+                            <Calendar className="w-3.5 h-3.5 shrink-0" />
                             <span>Holiday</span>
                           </button>
                         </div>
@@ -4779,18 +4693,53 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             <div className="grid grid-cols-2 gap-2 items-center">
                               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Leave Type:</label>
                               <select
-                                value={row.leaveType || 'Full Day'}
+                                value={row.leaveType || leaveCategories[0]?.name || 'Full Day'}
                                 onChange={e => updateRowLeaveType(index, e.target.value)}
                                 className="rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer"
                               >
-                                <option value="Full Day">Full Day Leave</option>
-                                <option value="Half Day">Half Day Leave</option>
-                                <option value="Annual Leave">Annual Leave</option>
-                                <option value="Casual Leave">Casual Leave</option>
-                                <option value="Medical Leave">Medical Leave</option>
-                                <option value="Short Leave">Short Leave</option>
+                                {leaveCategories.map((cat) => (
+                                  <option key={cat.id} value={cat.name}>
+                                    {cat.name}
+                                  </option>
+                                ))}
+                                {row.leaveType &&
+                                  !leaveCategories.some(
+                                    (cat) => cat.name.toLowerCase() === row.leaveType?.toLowerCase()
+                                  ) && (
+                                    <option value={row.leaveType}>{row.leaveType}</option>
+                                  )}
                               </select>
                             </div>
+
+                            {(() => {
+                              const currentLeaveLabel = (row.leaveType || leaveCategories[0]?.name || 'Full Day').toLowerCase();
+                              const matchedBal = userLeaveBalances.find(
+                                (b) => b.categoryName.toLowerCase() === currentLeaveLabel
+                              );
+                              if (!matchedBal) return null;
+                              return (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between text-[11px] tabular-nums">
+                                  <span className="text-slate-600 dark:text-slate-300 font-medium">
+                                    {matchedBal.categoryName} ({claimYear})
+                                  </span>
+                                  {matchedBal.isUnlimited ? (
+                                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                                      Used {matchedBal.used} &bull; Unlimited
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`font-semibold ${
+                                        (matchedBal.balance ?? 0) < 0
+                                          ? 'text-rose-600 dark:text-rose-400'
+                                          : 'text-emerald-700 dark:text-emerald-400'
+                                      }`}
+                                    >
+                                      Used {matchedBal.used} / {matchedBal.totalAllowed} &bull; Bal {matchedBal.balance}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
 
                             <input
                               type="text"
@@ -5235,418 +5184,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 </p>
               </div>
             )}
-          </div>
-        )}
-
-        {/* Tabular Spreadsheet View */}
-        {viewMode === 'table' && (
-          <div className="overflow-x-auto w-full border-b border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black">
-            <table className={`w-full ${isOpClaim ? 'min-w-[820px]' : 'min-w-[920px]'} table-fixed text-left border-collapse text-xs`}>
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 text-slate-700 dark:text-slate-200 hc-amber:text-amber-100 hc-light:text-black text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
-                  <th className="py-2 px-1 w-8 text-center">#</th>
-                  <th className="py-2 px-1.5 w-32">Date &amp; Day</th>
-                  <th className="py-2 px-1.5 w-40 text-center">Day Status</th>
-                  <th className="py-2 px-2">Duties / Nature of Work</th>
-                  <th className="py-2 px-1 w-28 text-center">Time In</th>
-                  <th className="py-2 px-1 w-28 text-center">Time Out</th>
-                  <th className="py-2 px-1 w-16 text-center">Worked</th>
-                  {isOpClaim ? (
-                    <th className="py-2 px-2 w-28 text-center">OP Amount (Rs.)</th>
-                  ) : (
-                    <>
-                      <th className="py-2 px-1 w-28 text-center" title="Column A: Regular Overtime">OT (A)</th>
-                      <th className="py-2 px-1 w-16 text-center" title="Column B: Special & Holiday Overtime">OT (B)</th>
-                      <th className="py-2 px-1 w-20 text-center" title="Toggle Special Assigned OT">Special OT</th>
-                    </>
-                  )}
-                  <th className="py-2 px-1 w-8 text-center">Del</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/30 hc-amber:divide-amber-400/30 hc-light:divide-black/30 text-xs">
-                {rows.map((row, index) => {
-                  const val = getRowValidation(row);
-                  const attFlags = getRowAttendanceFlags(row);
-                  const hasVisualIssue = showValidationAttention && val.hasIssue;
-                  const isScrolledTarget = highlightedErrorRowId === row.id && val.hasIssue;
-                  const isLeave = Boolean(row.isLeave);
-                  const hasOt = !isLeave && row.totalMinutes > 0;
-                  const isSat = row.dayOfWeek === 'Sat' || getDayOfWeek(row.date) === 'Sat';
-                  const isSun = row.dayOfWeek === 'Sun' || getDayOfWeek(row.date) === 'Sun';
-                  const isHol = isRowHoliday(row);
-                  const isOther = !isLeave && (isSat || isSun || isHol);
-                  const isRowSpecial = row.isSpecialAssignment ?? isSpecialAssignedOt;
-                  const dayStatus: 'workday' | 'leave' | 'holiday' = isLeave ? 'leave' : isHol ? 'holiday' : 'workday';
-
-                  return (
-                    <tr
-                      key={row.id}
-                      ref={el => {
-                        rowElementRefs.current[row.id] = el;
-                      }}
-                      className={`transition-colors ${
-                        isScrolledTarget
-                          ? 'bg-rose-100/80 dark:bg-rose-950/60 ring-2 ring-inset ring-rose-400'
-                          : hasVisualIssue
-                          ? 'bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100/60 dark:hover:bg-rose-950/50'
-                          : isLeave
-                          ? 'bg-sky-50/50 dark:bg-sky-950/25 hover:bg-sky-50/80 dark:hover:bg-sky-950/40'
-                          : hasOt
-                          ? 'bg-indigo-50/20 dark:bg-indigo-950/20 hover:bg-slate-50/80 dark:hover:bg-slate-800/60'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/30'
-                      }`}
-                    >
-                      <td className="py-2 px-1 text-center text-slate-400 dark:text-slate-500 hc-amber:text-amber-300 font-mono tabular-nums text-[11px]">
-                        <div className="flex items-center justify-center gap-1">
-                          <span>{index + 1}</span>
-                          {hasVisualIssue && (
-                            <span title={val.friendlyMessage || val.primaryIssue || 'Issue'} className="cursor-help">
-                              <AlertCircle className="w-3.5 h-3.5 text-rose-600 inline" />
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-2 px-1.5">
-                        <div className="flex items-center gap-1">
-                          <input
-                            ref={el => {
-                              if (viewMode === 'table') dateInputRefs.current[row.id] = el;
-                            }}
-                            type="date"
-                            value={toSafeStr(row.date)}
-                            onChange={e => updateRowField(index, 'date', e.target.value)}
-                            className={`w-full min-w-0 rounded-md border bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black px-1 py-1 text-xs text-slate-800 dark:text-white hc-amber:text-amber-100 hc-light:text-black font-mono tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
-                              hasVisualIssue && val.isDuplicateDate ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40' : 'border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black'
-                            }`}
-                          />
-                          <span
-                            className={`inline-block px-1 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                              isLeave
-                                ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200'
-                                : isHol
-                                ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200'
-                                : isSun
-                                ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200'
-                                : isSat
-                                ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {row.dayOfWeek || '-'}
-                          </span>
-                        </div>
-                        {attFlags.needsManagerApproval && (
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {attFlags.isLate && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white">
-                                Late
-                              </span>
-                            )}
-                            {attFlags.isEarlyDep && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white">
-                                Early Dep.
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-2 px-1.5 text-center">
-                        <div className="flex flex-col items-center gap-1">
-                          <select
-                            value={dayStatus}
-                            onChange={e => setRowDayStatus(index, e.target.value as 'workday' | 'leave' | 'holiday')}
-                            className={`w-full rounded-md border px-1.5 py-1 text-[11px] font-bold cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
-                              dayStatus === 'leave'
-                                ? 'border-sky-300 dark:border-sky-700 bg-sky-100 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200'
-                                : dayStatus === 'holiday'
-                                ? 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200'
-                                : 'border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-700 dark:text-slate-200 hc-amber:text-amber-100 hc-light:text-black'
-                            }`}
-                          >
-                            <option value="workday">Workday</option>
-                            <option value="leave">Leave</option>
-                            <option value="holiday">Holiday</option>
-                          </select>
-
-                          {isLeave && (
-                            <select
-                              value={row.leaveType || 'Full Day'}
-                              onChange={e => updateRowLeaveType(index, e.target.value)}
-                              className="w-full rounded-md border border-sky-200 dark:border-sky-700 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black px-1 py-0.5 text-[10px] font-semibold text-sky-900 dark:text-sky-200 cursor-pointer"
-                            >
-                              <option value="Full Day">Full Day</option>
-                              <option value="Half Day">Half Day</option>
-                              <option value="Annual Leave">Annual</option>
-                              <option value="Casual Leave">Casual</option>
-                              <option value="Medical Leave">Medical</option>
-                              <option value="Short Leave">Short Leave</option>
-                            </select>
-                          )}
-
-                          {!isLeave && isHol && (
-                            <label
-                              className={`w-full inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer select-none transition ${
-                                row.isHolidayOverride
-                                  ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700'
-                                  : 'bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={!!row.isHolidayOverride}
-                                onChange={() => toggleHolidayOverride(index)}
-                                className="w-3 h-3 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
-                              />
-                              <span>
-                                {row.isHolidayOverride
-                                  ? isDaysPayOnlyNonWorking
-                                    ? "Day's Pay"
-                                    : 'Claiming OT'
-                                  : isDaysPayOnlyNonWorking
-                                  ? "Day's Pay?"
-                                  : 'Claim OT?'}
-                              </span>
-                            </label>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-2 px-2">
-                        <input
-                          ref={el => {
-                            if (viewMode === 'table') reasonInputRefs.current[row.id] = el;
-                          }}
-                          type="text"
-                          disabled={!isLeave && isHol && !row.isHolidayOverride}
-                          value={toSafeStr(row.reason)}
-                          onChange={e => updateRowField(index, 'reason', e.target.value)}
-                          placeholder={
-                            isLeave
-                              ? `Leave note (${row.leaveType || 'Full Day'})...`
-                              : isHol && !row.isHolidayOverride
-                              ? 'Holiday off-day (tick Claim OT to edit)'
-                              : isSat
-                              ? 'Saturday Duty...'
-                              : 'Duties performed...'
-                          }
-                          className={`w-full rounded-md border px-2 py-1 text-xs truncate focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
-                            hasVisualIssue && val.isMissingReason
-                              ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
-                              : !isLeave && isHol && !row.isHolidayOverride
-                              ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 hc-dark:bg-neutral-900 text-slate-400 dark:text-slate-500 cursor-not-allowed select-none'
-                              : 'border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-800 dark:text-white hc-amber:text-amber-100 hc-light:text-black'
-                          }`}
-                        />
-                        {attFlags.needsManagerApproval && (
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
-                            <label
-                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-bold cursor-pointer select-none transition ${
-                                row.approvedByManager
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
-                                  : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={Boolean(row.approvedByManager)}
-                                onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
-                                className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                              />
-                              <span>Approved by Manager</span>
-                            </label>
-                          </div>
-                        )}
-                        {hasVisualIssue && val.friendlyMessage && (
-                          <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">
-                            <span className="truncate">{val.friendlyMessage}</span>
-                            {val.hasSameSession && (
-                              <button
-                                type="button"
-                                onClick={() => fixSameSessionRow(index)}
-                                className="shrink-0 px-1.5 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
-                              >
-                                Fix AM/PM
-                              </button>
-                            )}
-                            {(val.isMissingTimeOut || val.isZeroDuration) && (
-                              <button
-                                type="button"
-                                onClick={() => clearRowEntry(index)}
-                                className="shrink-0 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer"
-                              >
-                                Clear
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-2 px-1 text-center min-w-[130px]">
-                        {isLeave ? (
-                          <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">On Leave</span>
-                        ) : (
-                          <ScrollableTimePicker
-                            isTimeIn={true}
-                            disabled={isHol && !row.isHolidayOverride}
-                            value={isHol && !row.isHolidayOverride ? '' : row.startTime}
-                            onChange={val => updateRowField(index, 'startTime', val)}
-                            onOpenChange={open => handleTimePickerOpenChange(row.id, open)}
-                            label="Time In (Start)"
-                            placeholder="Time In"
-                          />
-                        )}
-                      </td>
-
-                      <td className="py-2 px-1 text-center min-w-[130px]">
-                        {isLeave ? (
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500">—</span>
-                        ) : (
-                          <ScrollableTimePicker
-                            isTimeIn={false}
-                            disabled={isHol && !row.isHolidayOverride}
-                            value={isHol && !row.isHolidayOverride ? '' : row.endTime}
-                            onChange={val => updateRowField(index, 'endTime', val)}
-                            onOpenChange={open => handleTimePickerOpenChange(row.id, open)}
-                            label="Time Out (End)"
-                            placeholder="Time Out"
-                            disableSession={isOpClaim ? null : row.startTime ? parse24To12(row.startTime).period : null}
-                            autoSession={
-                              isOpClaim
-                                ? 'PM'
-                                : row.startTime
-                                ? parse24To12(row.startTime).period === 'AM'
-                                  ? 'PM'
-                                  : 'AM'
-                                : 'PM'
-                            }
-                          />
-                        )}
-                      </td>
-
-                      <td className="py-2 px-1 text-center font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
-                        {!isLeave && row.isHolidayOverride && row.totalWorkMinutes > 0 ? (
-                          <span className="font-bold text-amber-800 dark:text-amber-300">{formatMinutesToTime(row.totalWorkMinutes, 'hhmm')}</span>
-                        ) : !isLeave && row.totalWorkMinutes > 0 ? (
-                          <span>{formatMinutesToTime(row.totalWorkMinutes, 'hhmm')}</span>
-                        ) : (
-                          <span className="text-slate-300 dark:text-slate-600">-</span>
-                        )}
-                      </td>
-
-                      {isOpClaim ? (
-                        <td className="py-2 px-1.5 text-center">
-                          {isLeave ? (
-                            <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">Excluded</span>
-                          ) : (
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              disabled={isHol && !row.isHolidayOverride}
-                              value={row.daysPaymentAmount ? row.daysPaymentAmount : ''}
-                              onChange={e => updateRowField(index, 'daysPaymentAmount', e.target.value)}
-                              placeholder="0.00"
-                              className="w-full rounded-md border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black px-2 py-1 text-xs font-mono tabular-nums font-bold text-slate-800 dark:text-white hc-amber:text-amber-100 text-right focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/60 disabled:text-slate-400 dark:disabled:text-slate-500"
-                            />
-                          )}
-                        </td>
-                      ) : (
-                        <>
-                          <td className="py-2 px-1 text-center font-mono tabular-nums text-xs font-bold">
-                            {isLeave ? (
-                              <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">Excluded</span>
-                            ) : isDaysPayOnlyNonWorking && isOther ? (
-                              row.totalWorkMinutes > 0 && !(isHol && !row.isHolidayOverride) ? (
-                                isSat && row.totalWorkMinutes < 360 ? (
-                                  <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold font-sans whitespace-nowrap">
-                                    &lt; 6h (No Day&apos;s Pay)
-                                  </span>
-                                ) : (
-                                  <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-bold font-sans whitespace-nowrap">
-                                    Day&apos;s Pay
-                                  </span>
-                                )
-                              ) : (
-                                <span className="text-slate-300 dark:text-slate-600 font-normal">-</span>
-                              )
-                            ) : !isRowSpecial && !row.isHolidayOverride && hasOt ? (
-                              isOther ? (
-                                <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-bold whitespace-nowrap">
-                                  Day&apos;s Pay + ({row.totalFormatted} OT)
-                                </span>
-                              ) : (
-                                <span className="text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300">{row.totalFormatted || '00:00'}</span>
-                              )
-                            ) : !isLeave && isOther && row.totalWorkMinutes > 0 && !(isHol && !row.isHolidayOverride) ? (
-                              <span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-700 text-[10px] font-bold">
-                                Day&apos;s Pay
-                              </span>
-                            ) : (
-                              <span className="text-slate-300 dark:text-slate-600 font-normal">-</span>
-                            )}
-                          </td>
-
-                          <td className="py-2 px-1 text-center font-mono tabular-nums text-xs font-bold">
-                            {!isLeave && !(isDaysPayOnlyNonWorking && isOther) && (isRowSpecial || row.isHolidayOverride) && hasOt ? (
-                              <span className="inline-block px-1 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700">
-                                {row.totalFormatted || '00:00'}
-                              </span>
-                            ) : (
-                              <span className="text-slate-300 dark:text-slate-600 font-normal">-</span>
-                            )}
-                          </td>
-
-                          <td className="py-2 px-1 text-center">
-                            {isLeave ? (
-                              <span className="text-slate-300 dark:text-slate-600">-</span>
-                            ) : isDaysPayOnlyNonWorking && isOther ? (
-                              <span
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-700 text-[9px] font-bold whitespace-nowrap"
-                                title="Locked designation: Day's Pay only on non-working days including Saturdays"
-                              >
-                                <Lock className="w-2.5 h-2.5" />
-                                <span>Day&apos;s Pay</span>
-                              </span>
-                            ) : (
-                              <label
-                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer select-none transition ${
-                                  isRowSpecial
-                                    ? 'bg-emerald-600 text-white border-emerald-700'
-                                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isRowSpecial}
-                                  onChange={e => updateRowField(index, 'isSpecialAssignment', e.target.checked)}
-                                  className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:border-slate-600 cursor-pointer"
-                                />
-                                <span>Special</span>
-                              </label>
-                            )}
-                          </td>
-                        </>
-                      )}
-
-                      <td className="py-2 px-1 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRow(index)}
-                          className="p-1 text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 rounded cursor-pointer transition"
-                          title="Delete row"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        </div>
 
         {/* Timesheet Panel Footer Totals */}
         <div className="px-4 sm:px-5 py-3 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">

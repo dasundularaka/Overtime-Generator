@@ -244,6 +244,31 @@ service cloud.firestore {
       allow create, update: if isValidConfigId(notificationId) && isValidNotification(request.resource.data);
       allow delete: if isValidConfigId(notificationId);
     }
+
+    function isValidLeaveCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'isUnlimited'])
+        && data.keys().hasOnly([
+          'id', 'name', 'shortName', 'annualLimit', 'isUnlimited',
+          'description', 'order', 'isDefault', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.isUnlimited is bool
+        && (!('shortName' in data) || (data.shortName is string && data.shortName.size() <= 40))
+        && (!('annualLimit' in data) || data.annualLimit == null || ((data.annualLimit is int || data.annualLimit is float) && data.annualLimit >= 0 && data.annualLimit <= 366))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
+        && (!('order' in data) || (data.order is int || data.order is float))
+        && (!('isDefault' in data) || data.isDefault is bool)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Leave categories and annual leave allowances
+    match /leaveCategories/{categoryId} {
+      allow get, list: if true;
+      allow create, update: if isValidConfigId(categoryId) && isValidLeaveCategory(request.resource.data);
+      allow delete: if isValidConfigId(categoryId);
+    }
   }
 }
 

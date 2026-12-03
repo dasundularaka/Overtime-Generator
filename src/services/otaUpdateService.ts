@@ -1,4 +1,4 @@
-import { doc, getDocFromServer, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { registerSW } from 'virtual:pwa-register';
 import { db } from '../firebase/config';
 import { OperationType, handleFirestoreError } from '../firebase/errors';
@@ -352,13 +352,6 @@ export function initOtaUpdater(): () => void {
   const cleanups: Array<() => void> = [];
   let lastHandledBroadcastId: string | null = null;
   let cdnVerifyTimer: ReturnType<typeof setTimeout> | null = null;
-
-  // 1. Validate Firestore connectivity unobtrusively
-  getDocFromServer(doc(db, 'test', 'connection')).catch((error) => {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore connection offline during OTA init.');
-    }
-  });
 
   // 2. In dev preview, clean up any stale dev Service Workers from earlier sessions
   if (!import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {

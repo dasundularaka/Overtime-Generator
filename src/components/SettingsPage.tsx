@@ -45,12 +45,16 @@ import {
   Monitor,
   Moon,
   Contrast,
+  CalendarOff,
+  Edit2,
+  X,
 } from 'lucide-react';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { PasswordResetModal } from './PasswordResetModal';
 import {
   AppSettings,
+  ClaimRecord,
   FireworksStyle,
   FirstDayOfWeek,
   FontFamily,
@@ -58,6 +62,7 @@ import {
   HolidayCategory,
   HolidayCategoryColorKey,
   LampStyle,
+  LeaveCategory,
   OTDisplayFormat,
   ScreenAnimationSettings,
   SnowStyle,
@@ -65,6 +70,13 @@ import {
   ThemeMode,
   TimeFormat,
 } from '../types';
+import {
+  subscribeToLeaveCategories,
+  saveLeaveCategory,
+  deleteLeaveCategory,
+  subscribeToUserClaims,
+  computeUserLeaveBalances,
+} from '../services/leaveService';
 import {
   HOLIDAY_COLOR_PALETTE,
   subscribeToHolidayCategories,
@@ -131,6 +143,7 @@ import { HIGH_CONTRAST_ACCENTS, useTheme } from '../context/ThemeContext';
 
 type AdminSettingsCategoryId =
   | 'defaults'
+  | 'leaves'
   | 'formatting'
   | 'printer'
   | 'calendar'
@@ -141,7 +154,7 @@ type AdminSettingsCategoryId =
   | 'privacy'
   | 'appearance';
 
-type UserSettingsCategoryId = 'appearance' | 'protection' | 'security' | 'export';
+type UserSettingsCategoryId = 'leaves' | 'appearance' | 'protection' | 'security' | 'export';
 
 type AnySettingsCategoryId = AdminSettingsCategoryId | UserSettingsCategoryId;
 
@@ -269,6 +282,7 @@ export const SettingsPage: React.FC = () => {
   );
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({
     defaults: true,
+    leaves: true,
     formatting: true,
     calendar: true,
     email_automation: true,
@@ -574,6 +588,166 @@ export const SettingsPage: React.FC = () => {
     });
     return () => unsub();
   }, []);
+
+  // Leave Categories & User Leave Balance State
+  const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
+  const [userClaimsForLeave, setUserClaimsForLeave] = useState<ClaimRecord[]>([]);
+  const [leaveBalanceYear, setLeaveBalanceYear] = useState<number>(() => new Date().getFullYear());
+  const [editingLeaveId, setEditingLeaveId] = useState<string | null>(null);
+  const [leaveCatName, setLeaveCatName] = useState('');
+  const [leaveCatShortName, setLeaveCatShortName] = useState('');
+  const [leaveCatLimit, setLeaveCatLimit] = useState<string>('14');
+  const [leaveCatUnlimited, setLeaveCatUnlimited] = useState<boolean>(false);
+  const [leaveCatDescription, setLeaveCatDescription] = useState('');
+  const [isSavingLeaveCat, setIsSavingLeaveCat] = useState(false);
+  const [leaveCatFeedback, setLeaveCatFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [leaveCatToDelete, setLeaveCatToDelete] = useState<LeaveCategory | null>(null);
+  const [isDeletingLeaveCat, setIsDeletingLeaveCat] = useState(false);
+
+  useEffect(() => {
+    return subscribeToLeaveCategories(setLeaveCategories);
+  }, []);
+
+  useEffect(() => {
+    return subscribeToUserClaims(
+      currentUser?.uid,
+      userProfile?.employeeNumber || userProfile?.pfNumber,
+      setUserClaimsForLeave
+    );
+  }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
+
+  const myLeaveBalances = useMemo(
+    () => computeUserLeaveBalances(userClaimsForLeave, leaveCategories, leaveBalanceYear),
+    [userClaimsForLeave, leaveCategories, leaveBalanceYear]
+  );
+
+  const resetLeaveForm = () => {
+    setEditingLeaveId(null);
+    setLeaveCatName('');
+    setLeaveCatShortName('');
+    setLeaveCatLimit('14');
+    setLeaveCatUnlimited(false);
+    setLeaveCatDescription('');
+  };
+
+  const handleStartEditLeaveCategory = (cat: LeaveCategory) => {
+    setEditingLeaveId(cat.id);
+    setLeaveCatName(cat.name);
+    setLeaveCatShortName(cat.shortName || cat.name);
+    setLeaveCatUnlimited(Boolean(cat.isUnlimited || cat.annualLimit === null));
+    setLeaveCatLimit(
+      cat.isUnlimited || cat.annualLimit === null ? '14' : String(cat.annualLimit)
+    );
+    setLeaveCatDescription(cat.description || '');
+    setLeaveCatFeedback(null);
+  };
+
+  const handleSaveLeaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin || isSavingLeaveCat) return;
+    const cleanName = leaveCatName.trim();
+    if (!cleanName) {
+      setLeaveCatFeedback({ type: 'error', text: 'Please enter a leave category name.' });
+      return;
+    }
+    const parsedAmount = leaveCatUnlimited ? null : Math.max(0, Math.floor(Number(leaveCatLimit) || 0));
+    if (!leaveCatUnlimited && (!Number.isFinite(Number(leaveCatLimit)) || Number(leaveCatLimit) < 0)) {
+      setLeaveCatFeedback({ type: 'error', text: 'Please enter a valid non-negative leave allowance or choose Unlimited.' });
+      return;
+    }
+
+    const existing = editingLeaveId
+      ? leaveCategories.find((c) => c.id === editingLeaveId)
+      : undefined;
+
+    setIsSavingLeaveCat(true);
+    setLeaveCatFeedback(null);
+    try {
+      const saved = await saveLeaveCategory({
+        id: existing?.id,
+        name: cleanName,
+        shortName: leaveCatShortName.trim() || cleanName,
+        annualLimit: parsedAmount,
+        isUnlimited: leaveCatUnlimited,
+        description: leaveCatDescription.trim(),
+        order: existing?.order ?? leaveCategories.length + 1,
+        isDefault: existing?.isDefault ?? false,
+        createdAt: existing?.createdAt,
+      });
+
+      recordAuditLog({
+        action: existing ? 'LEAVE_CATEGORY_UPDATE' : 'LEAVE_CATEGORY_CREATE',
+        actionLabel: existing
+          ? `Updated Leave Category "${saved.name}"`
+          : `Created Leave Category "${saved.name}"`,
+        targetType: 'leave',
+        targetId: saved.id,
+        targetDescription: `${saved.name} (${saved.isUnlimited ? 'Unlimited' : `${saved.annualLimit} days`})`,
+        beforeState: existing
+          ? {
+              name: existing.name,
+              annualLimit: existing.annualLimit,
+              isUnlimited: existing.isUnlimited,
+            }
+          : undefined,
+        afterState: {
+          name: saved.name,
+          annualLimit: saved.annualLimit,
+          isUnlimited: saved.isUnlimited,
+        },
+      });
+
+      setLeaveCatFeedback({
+        type: 'success',
+        text: existing
+          ? `Updated "${saved.name}" leave category.`
+          : `Added "${saved.name}" leave category.`,
+      });
+      resetLeaveForm();
+    } catch (err: any) {
+      setLeaveCatFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to save leave category.',
+      });
+    } finally {
+      setIsSavingLeaveCat(false);
+    }
+  };
+
+  const handleConfirmDeleteLeaveCategory = async () => {
+    if (!leaveCatToDelete || !isAdmin) return;
+    setIsDeletingLeaveCat(true);
+    setLeaveCatFeedback(null);
+    try {
+      const target = leaveCatToDelete;
+      await deleteLeaveCategory(target.id);
+      if (editingLeaveId === target.id) {
+        resetLeaveForm();
+      }
+      recordAuditLog({
+        action: 'LEAVE_CATEGORY_DELETE',
+        actionLabel: `Deleted Leave Category "${target.name}"`,
+        targetType: 'leave',
+        targetId: target.id,
+        targetDescription: target.name,
+      });
+      setLeaveCatFeedback({
+        type: 'success',
+        text: `Deleted "${target.name}" leave category.`,
+      });
+      setLeaveCatToDelete(null);
+    } catch (err: any) {
+      setLeaveCatFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to delete leave category.',
+      });
+    } finally {
+      setIsDeletingLeaveCat(false);
+    }
+  };
 
   const initialSettingsRef = useRef<AppSettings>(getSettings());
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1053,6 +1227,29 @@ export const SettingsPage: React.FC = () => {
         ],
       },
       {
+        id: 'leaves',
+        group: 'claim',
+        title: 'Leave Management & Balance',
+        subtitle: 'Leave categories, limits & your balance',
+        description:
+          'Assign, edit, or delete leave categories with fixed or unlimited allowances and track your annual leave usage.',
+        icon: CalendarOff,
+        iconAccentClass: 'text-rose-600 dark:text-rose-400',
+        metaText: `${leaveCategories.length} Categories · ${leaveBalanceYear}`,
+        submenus: [
+          {
+            id: 'leaves_categories',
+            title: 'Assign & Edit Categories',
+            description: 'Create, update, or remove leave categories and annual quotas.',
+          },
+          {
+            id: 'leaves_balance',
+            title: 'My Leave Balance',
+            description: 'Inspect your personal total, used, and remaining leave balance.',
+          },
+        ],
+      },
+      {
         id: 'formatting',
         group: 'claim',
         title: 'Formatting & Output',
@@ -1316,11 +1513,31 @@ export const SettingsPage: React.FC = () => {
       themePreferences.mode,
       themePreferences.highContrastVariant,
       systemPrefersDark,
+      leaveCategories.length,
+      leaveBalanceYear,
     ]
   );
 
   const userCategories: SettingsCategoryItem[] = useMemo(
     () => [
+      {
+        id: 'leaves',
+        group: 'account',
+        title: 'My Leave Balance',
+        subtitle: 'Total, used & remaining leaves',
+        description:
+          'View your annual leave entitlements, used leave days across submitted claims, and remaining balance per category.',
+        icon: CalendarOff,
+        iconAccentClass: 'text-rose-600 dark:text-rose-400',
+        metaText: `${leaveCategories.length} Categories · ${leaveBalanceYear}`,
+        submenus: [
+          {
+            id: 'leaves_balance',
+            title: 'Leave Entitlements & Usage',
+            description: 'Personal total, used, and remaining leave balance by category.',
+          },
+        ],
+      },
       {
         id: 'appearance',
         group: 'account',
@@ -1426,6 +1643,8 @@ export const SettingsPage: React.FC = () => {
       themePreferences.mode,
       themePreferences.highContrastVariant,
       systemPrefersDark,
+      leaveCategories.length,
+      leaveBalanceYear,
     ]
   );
 
@@ -2533,6 +2752,406 @@ export const SettingsPage: React.FC = () => {
                     <span>{personalBackupStatus}</span>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ================= LEAVE BALANCE (ALL USERS) ================= */}
+            {activeSubmenuMeta.id === 'leaves_balance' && (
+              <div className="p-5 sm:p-6 space-y-5 animate-fade-in">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
+                      Annual Leave Entitlement &amp; Balance ({leaveBalanceYear})
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
+                      Calculated live from your submitted and saved timesheet claims for {leaveBalanceYear}.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="leaveBalanceYearSelect"
+                      className="text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black"
+                    >
+                      Year
+                    </label>
+                    <select
+                      id="leaveBalanceYearSelect"
+                      value={leaveBalanceYear}
+                      onChange={(e) => setLeaveBalanceYear(Number(e.target.value))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer tabular-nums"
+                    >
+                      {Array.from({ length: 5 }, (_, idx) => new Date().getFullYear() - 2 + idx).map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Overall Quick KPIs */}
+                {(() => {
+                  const limitedItems = myLeaveBalances.filter((b) => !b.isUnlimited);
+                  const totalQuota = limitedItems.reduce((acc, b) => acc + (b.totalAllowed || 0), 0);
+                  const totalUsedAll = myLeaveBalances.reduce((acc, b) => acc + b.used, 0);
+                  const totalLimitedUsed = limitedItems.reduce((acc, b) => acc + b.used, 0);
+                  const totalBalance = totalQuota - totalLimitedUsed;
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hc-dark:bg-black hc-light:bg-white">
+                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
+                          Total Quota (Capped)
+                        </div>
+                        <div className="mt-1 text-xl font-bold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                          {totalQuota} <span className="text-xs font-medium text-slate-500 dark:text-slate-400">days</span>
+                        </div>
+                      </div>
+                      <div className="p-4 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 hc-dark:bg-black hc-light:bg-white">
+                        <div className="text-[11px] font-medium text-rose-700 dark:text-rose-300 hc-dark:text-amber-300 hc-light:text-black">
+                          Used Leaves ({leaveBalanceYear})
+                        </div>
+                        <div className="mt-1 text-xl font-bold text-rose-700 dark:text-rose-300 hc-dark:text-amber-300 hc-light:text-black tabular-nums">
+                          {totalUsedAll} <span className="text-xs font-medium opacity-80">days</span>
+                        </div>
+                      </div>
+                      <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 hc-dark:bg-black hc-light:bg-white">
+                        <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hc-dark:text-amber-300 hc-light:text-black">
+                          Remaining Balance (Capped)
+                        </div>
+                        <div className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300 hc-dark:text-amber-300 hc-light:text-black tabular-nums">
+                          {totalBalance} <span className="text-xs font-medium opacity-80">days</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Per-Category Leave Breakdown */}
+                {myLeaveBalances.length === 0 ? (
+                  <div className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No leave categories have been configured yet.
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-zinc-950 hc-light:bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
+                            <th className="py-3 px-4">Leave Category</th>
+                            <th className="py-3 px-4 text-right">Total Allowed</th>
+                            <th className="py-3 px-4 text-right">Used</th>
+                            <th className="py-3 px-4 text-right">Balance</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                          {myLeaveBalances.map((item) => {
+                            const catMeta = leaveCategories.find((c) => c.id === item.categoryId);
+                            const isLow =
+                              !item.isUnlimited && item.balance !== null && item.balance <= 2 && item.balance >= 0;
+                            const isOver =
+                              !item.isUnlimited && item.balance !== null && item.balance < 0;
+                            const pct =
+                              !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
+                                ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
+                                : 0;
+                            return (
+                              <tr key={item.categoryId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                <td className="py-3.5 px-4">
+                                  <div className="font-semibold text-slate-900 dark:text-white hc-light:text-black">
+                                    {item.categoryName}
+                                  </div>
+                                  {catMeta?.description && (
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 mt-0.5">
+                                      {catMeta.description}
+                                    </div>
+                                  )}
+                                  {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
+                                    <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full transition-all ${
+                                          isOver
+                                            ? 'bg-rose-600'
+                                            : isLow
+                                            ? 'bg-amber-500'
+                                            : 'bg-emerald-500'
+                                        }`}
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-semibold text-slate-700 dark:text-slate-200 hc-light:text-black tabular-nums">
+                                  {item.isUnlimited ? (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
+                                      Unlimited
+                                    </span>
+                                  ) : (
+                                    `${item.totalAllowed} Days`
+                                  )}
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
+                                  {item.used} Days
+                                </td>
+                                <td className="py-3.5 px-4 text-right font-bold tabular-nums">
+                                  {item.isUnlimited ? (
+                                    <span className="text-indigo-700 dark:text-indigo-300">Unlimited</span>
+                                  ) : (
+                                    <span
+                                      className={
+                                        isOver
+                                          ? 'text-rose-600 dark:text-rose-400'
+                                          : isLow
+                                          ? 'text-amber-600 dark:text-amber-400'
+                                          : 'text-emerald-700 dark:text-emerald-400'
+                                      }
+                                    >
+                                      {item.balance} Days
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================= ADMIN SUBMENU: LEAVE CATEGORIES CRUD ================= */}
+            {isAdmin && activeSubmenuMeta.id === 'leaves_categories' && (
+              <div className="p-5 sm:p-6 space-y-6 animate-fade-in">
+                {leaveCatFeedback && (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+                      leaveCatFeedback.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                        : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                    }`}
+                  >
+                    {leaveCatFeedback.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{leaveCatFeedback.text}</span>
+                  </div>
+                )}
+
+                {/* Assign / Edit Form */}
+                <form
+                  onSubmit={handleSaveLeaveCategory}
+                  className="p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hc-dark:bg-black hc-light:bg-white space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
+                        {editingLeaveId ? 'Edit Leave Category' : 'Assign New Leave Category'}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 mt-0.5">
+                        Configure annual leave allowances or mark a category as Unlimited for staff claims.
+                      </p>
+                    </div>
+                    {editingLeaveId && (
+                      <button
+                        type="button"
+                        onClick={resetLeaveForm}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Cancel Edit</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                    <div className="md:col-span-4">
+                      <label
+                        htmlFor="leaveCatNameInput"
+                        className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Category Name *
+                      </label>
+                      <input
+                        id="leaveCatNameInput"
+                        type="text"
+                        required
+                        maxLength={60}
+                        placeholder="e.g. Annual Leave, Duty Leave"
+                        value={leaveCatName}
+                        onChange={(e) => setLeaveCatName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label
+                        htmlFor="leaveCatShortInput"
+                        className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Short Label
+                      </label>
+                      <input
+                        id="leaveCatShortInput"
+                        type="text"
+                        maxLength={30}
+                        placeholder="e.g. Annual"
+                        value={leaveCatShortName}
+                        onChange={(e) => setLeaveCatShortName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-3">
+                      <label
+                        htmlFor="leaveCatLimitInput"
+                        className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Amount of Leaves / Year
+                      </label>
+                      <input
+                        id="leaveCatLimitInput"
+                        type="number"
+                        min={0}
+                        max={366}
+                        disabled={leaveCatUnlimited}
+                        value={leaveCatUnlimited ? '' : leaveCatLimit}
+                        placeholder={leaveCatUnlimited ? 'Unlimited' : '14'}
+                        onChange={(e) => setLeaveCatLimit(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-400 text-xs font-semibold text-slate-900 dark:text-white tabular-nums outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2 flex items-center h-[38px]">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={leaveCatUnlimited}
+                          onChange={(e) => setLeaveCatUnlimited(e.target.checked)}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          Unlimited
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="flex-1">
+                      <label
+                        htmlFor="leaveCatDescInput"
+                        className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Description (Optional)
+                      </label>
+                      <input
+                        id="leaveCatDescInput"
+                        type="text"
+                        maxLength={160}
+                        placeholder="Brief note explaining eligibility or approval criteria"
+                        value={leaveCatDescription}
+                        onChange={(e) => setLeaveCatDescription(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSavingLeaveCat}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-60"
+                    >
+                      {editingLeaveId ? (
+                        <>
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isSavingLeaveCat ? 'Saving...' : 'Update Category'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{isSavingLeaveCat ? 'Adding...' : 'Assign Category'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Existing Categories List */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Configured Leave Categories ({leaveCategories.length})
+                    </h4>
+                  </div>
+
+                  {leaveCategories.length === 0 ? (
+                    <div className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No leave categories configured. Use the form above to add one.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white overflow-hidden">
+                      {leaveCategories.map((cat) => {
+                        const isUnlimited = cat.isUnlimited || cat.annualLimit === null;
+                        const isBeingEdited = editingLeaveId === cat.id;
+                        return (
+                          <div
+                            key={cat.id}
+                            className={`px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                              isBeingEdited ? 'bg-indigo-50/50 dark:bg-indigo-950/30' : ''
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold text-slate-900 dark:text-white hc-light:text-black">
+                                  {cat.name}
+                                </span>
+                                {cat.shortName && cat.shortName !== cat.name && (
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                                    {cat.shortName}
+                                  </span>
+                                )}
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                                    isUnlimited
+                                      ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                  }`}
+                                >
+                                  {isUnlimited ? 'Unlimited' : `${cat.annualLimit ?? 0} Days / Year`}
+                                </span>
+                              </div>
+                              {cat.description && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                  {cat.description}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditLeaveCategory(cat)}
+                                className="inline-flex items-center gap-1 px-3 min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setLeaveCatToDelete(cat)}
+                                className="inline-flex items-center gap-1 px-3 min-h-[34px] rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-xs font-semibold text-rose-700 dark:text-rose-300 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -5336,6 +5955,20 @@ export const SettingsPage: React.FC = () => {
           cancelText="Cancel"
           variant="info"
           isLoading={isSeedingHolidays}
+        />
+      )}
+
+      {isAdmin && (
+        <ConfirmationModal
+          isOpen={!!leaveCatToDelete}
+          onClose={() => setLeaveCatToDelete(null)}
+          onConfirm={handleConfirmDeleteLeaveCategory}
+          title="Delete Leave Category"
+          message={`Remove "${leaveCatToDelete?.name}" from configured leave categories? Past submitted claims referencing this label will preserve their text.`}
+          confirmText="Delete Category"
+          cancelText="Cancel"
+          variant="danger"
+          isLoading={isDeletingLeaveCat}
         />
       )}
     </div>

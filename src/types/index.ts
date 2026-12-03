@@ -46,6 +46,29 @@ export interface Holiday {
   createdAt: string;
 }
 
+export interface LeaveCategory {
+  id: string;
+  name: string;
+  shortName?: string;
+  annualLimit: number | null;
+  isUnlimited: boolean;
+  description?: string;
+  order?: number;
+  isDefault?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LeaveBalanceItem {
+  categoryId: string;
+  categoryName: string;
+  isUnlimited: boolean;
+  totalAllowed: number | null;
+  used: number;
+  balance: number | null;
+  year: number;
+}
+
 export interface Branch {
   id: string;
   name: string;
@@ -272,6 +295,7 @@ export interface ClaimRecord {
   year: number;
   claimDate: string;
   rows: OvertimeRow[];
+  timesheetSnapshotRows?: OvertimeRow[]; // Retains leave and attended non-claimed days for calendar & leave tracking
   totalMinutes: number;
   totalHoursFormatted: string;
   totalDecimalHours: number;
@@ -365,6 +389,10 @@ export type AuditActionType =
   | 'HOLIDAY_CATEGORY_CREATE'
   | 'HOLIDAY_CATEGORY_UPDATE'
   | 'HOLIDAY_CATEGORY_DELETE'
+  // Leave Categories
+  | 'LEAVE_CATEGORY_CREATE'
+  | 'LEAVE_CATEGORY_UPDATE'
+  | 'LEAVE_CATEGORY_DELETE'
   // Templates
   | 'TEMPLATE_CREATE'
   | 'TEMPLATE_UPDATE'
@@ -404,7 +432,7 @@ export interface AuditLogEntry {
   userDepartment?: string;
   userRole?: UserRole;
   // Target Information
-  targetType: 'user' | 'claim' | 'template' | 'holiday' | 'settings' | 'auth' | 'branch' | 'role' | 'department' | 'backup' | 'notification';
+  targetType: 'user' | 'claim' | 'template' | 'holiday' | 'leave' | 'settings' | 'auth' | 'branch' | 'role' | 'department' | 'backup' | 'notification';
   targetId?: string;
   targetDescription: string;
   // Before vs After changes comparison
