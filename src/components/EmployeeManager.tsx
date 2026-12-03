@@ -72,10 +72,6 @@ export const EmployeeManager: React.FC = () => {
   const [branch, setBranch] = useState(userProfile?.branch || 'Head Office - Colombo');
   const [branchCode, setBranchCode] = useState('');
   const [department, setDepartment] = useState(settings.defaultDepartment || 'IT & Infrastructure Operations');
-  const [hourlyRate, setHourlyRate] = useState<number | ''>('');
-  const [daysPay, setDaysPay] = useState<number | ''>('');
-  const [hourlyRateNonWorkingDays, setHourlyRateNonWorkingDays] = useState<number | ''>('');
-  const [totalRemuneration, setTotalRemuneration] = useState<number | ''>('');
   const [roleId, setRoleId] = useState<string>('');
   const [claimType, setClaimType] = useState<ClaimType>('OT');
   const [shiftStartTime, setShiftStartTime] = useState<string>('08:00');
@@ -106,10 +102,6 @@ export const EmployeeManager: React.FC = () => {
           branchCode: u.branchCode,
           roleId: u.roleId,
           department: u.department || 'Operations',
-          hourlyRate: u.hourlyRate,
-          daysPay: u.daysPay,
-          hourlyRateNonWorkingDays: u.hourlyRateNonWorkingDays,
-          totalRemuneration: u.totalRemuneration,
           claimType: u.claimType,
           shiftStartTime: u.shiftStartTime || '08:00',
           shiftEndTime: u.shiftEndTime || '16:45',
@@ -170,16 +162,6 @@ export const EmployeeManager: React.FC = () => {
     } else {
       setDepartment(departments.length > 0 ? departments[0].name : 'IT & Infrastructure Operations');
     }
-    if (firstRole && initialClaimType === 'OT') {
-      setHourlyRate(firstRole.hourlyRateWorkingDays);
-      setDaysPay(firstRole.daysPaymentNonWorkingDays);
-      setHourlyRateNonWorkingDays(firstRole.hourlyRateNonWorkingDays);
-    } else {
-      setHourlyRate('');
-      setDaysPay('');
-      setHourlyRateNonWorkingDays('');
-    }
-    setTotalRemuneration('');
     setShiftStartTime('08:00');
     setShiftEndTime('16:45');
     setFormError(null);
@@ -197,10 +179,6 @@ export const EmployeeManager: React.FC = () => {
     setClaimType(emp.claimType || 'OT');
     setShiftStartTime(emp.shiftStartTime || '08:00');
     setShiftEndTime(emp.shiftEndTime || '16:45');
-    setHourlyRate(emp.hourlyRate !== undefined ? emp.hourlyRate : '');
-    setDaysPay(emp.daysPay !== undefined ? emp.daysPay : '');
-    setHourlyRateNonWorkingDays(emp.hourlyRateNonWorkingDays !== undefined ? emp.hourlyRateNonWorkingDays : '');
-    setTotalRemuneration(emp.totalRemuneration !== undefined ? emp.totalRemuneration : '');
     setRoleId(emp.roleId || '');
     setFormError(null);
     setIsModalOpen(true);
@@ -214,15 +192,6 @@ export const EmployeeManager: React.FC = () => {
       setRoleId(found.id);
       const nextClaimType: ClaimType = found.claimType || claimType;
       setClaimType(nextClaimType);
-      if (nextClaimType === 'OT') {
-        setHourlyRate(found.hourlyRateWorkingDays);
-        setDaysPay(found.daysPaymentNonWorkingDays);
-        setHourlyRateNonWorkingDays(found.hourlyRateNonWorkingDays);
-      } else {
-        setHourlyRate('');
-        setDaysPay('');
-        setHourlyRateNonWorkingDays('');
-      }
       if (found.department) {
         setDepartment(found.department);
       }
@@ -269,10 +238,6 @@ export const EmployeeManager: React.FC = () => {
       assignedTemplateIds: getAssignedTemplateIdsForClaimType(claimType),
       shiftStartTime: claimType === 'OT' ? (shiftStartTime || '08:00') : undefined,
       shiftEndTime: claimType === 'OT' ? (shiftEndTime || '16:45') : undefined,
-      hourlyRate: claimType === 'OT' && hourlyRate !== '' ? Number(hourlyRate) : undefined,
-      daysPay: claimType === 'OT' && daysPay !== '' ? Number(daysPay) : undefined,
-      hourlyRateNonWorkingDays: claimType === 'OT' && hourlyRate !== '' ? Number(hourlyRate) : undefined,
-      totalRemuneration: claimType === 'OT' && totalRemuneration !== '' ? Number(totalRemuneration) : undefined,
       createdAt: editingEmployee?.createdAt || new Date().toISOString(),
       role: editingEmployee?.role || 'user',
       ...(isNew ? {
@@ -443,7 +408,7 @@ export const EmployeeManager: React.FC = () => {
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 hc-light:text-neutral-700 mt-1">
               {isAdmin
-                ? 'Full enterprise directory: Manage employees and system administrators with branch and role rate assignments.'
+                ? 'Full enterprise directory: Manage employees and system administrators with branch, department, and designation assignments.'
                 : `Showing verified employees and administrators assigned to your branch (${userAssignedBranch || 'Head Office'}).`}
             </p>
           </div>
@@ -644,20 +609,6 @@ export const EmployeeManager: React.FC = () => {
                         OT • Form 10756
                       </span>
                     </div>
-                    {(emp.hourlyRate || emp.daysPay) && (
-                      <div className="pt-1.5 flex flex-col gap-1 text-[11px] font-mono text-indigo-700 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/30 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border hc-dark:border-white/40 hc-amber:bg-amber-950/30 hc-amber:text-amber-200 hc-amber:border hc-amber:border-amber-400/50 p-2 rounded-xl">
-                        <div className="flex items-center justify-between">
-                          <span>Hourly Rate:</span>
-                          <strong>{emp.hourlyRate ? `Rs. ${Number(emp.hourlyRate).toFixed(2)}/h` : 'Default'}</strong>
-                        </div>
-                        {emp.daysPay && (
-                          <div className="flex items-center justify-between">
-                            <span>Days Pay:</span>
-                            <strong>Rs. {Number(emp.daysPay).toFixed(2)}</strong>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </>
                 )}
               </div>
@@ -732,7 +683,7 @@ export const EmployeeManager: React.FC = () => {
               {editingEmployee ? 'Edit Employee Profile' : 'Add New Employee'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
-              Configured with branch network and corporate role rates
+              Configured with branch network and corporate designation
             </p>
 
             <form onSubmit={handleSave} className="mt-5 space-y-3.5 text-xs">
@@ -815,7 +766,7 @@ export const EmployeeManager: React.FC = () => {
                   )}
                 </select>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
-                  Designation from database. Rates and department load automatically.
+                  Designation from database. Department and claim policy load automatically.
                 </span>
               </div>
 
@@ -872,45 +823,6 @@ export const EmployeeManager: React.FC = () => {
 
               {claimType === 'OT' ? (
                 <>
-                  {/* Overtime Rates Form 10756 Remuneration */}
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2">
-                    <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-white text-[11px]">
-                      <Banknote className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                      <span>Assigned Overtime Rates Matrix (Form 10756)</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label className="block font-semibold text-slate-600 dark:text-slate-300 text-[10px] mb-1">
-                          Hourly Rate (Rs.)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={hourlyRate}
-                          onChange={e => {
-                            const nextVal = e.target.value === '' ? '' : parseFloat(e.target.value);
-                            setHourlyRate(nextVal);
-                            setHourlyRateNonWorkingDays(nextVal);
-                          }}
-                          placeholder="1850.00"
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 dark:text-slate-300 text-[10px] mb-1">
-                          Days Pay (Rs.)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={daysPay}
-                          onChange={e => setDaysPay(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                          placeholder="12500.00"
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 font-mono text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
 
                   {/* Custom Shift Schedule Assignment */}
                   <div className="p-3 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2">

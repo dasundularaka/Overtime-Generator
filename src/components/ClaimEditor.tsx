@@ -64,6 +64,8 @@ import {
   generateMonthDates,
   getDaysInMonth,
   isWeekendDay,
+  isTimeInLateWindow,
+  isTimeInEarlyDepartureWindow,
   MONTH_NAMES,
   GENERAL_SHIFT_START,
   GENERAL_SHIFT_END,
@@ -292,6 +294,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const [otPaymentDueB, setOtPaymentDueB] = useState<number | ''>(
     toSafeRate(initialClaim?.otPaymentDueB)
   );
+  const [lastMonthRates, setLastMonthRates] = useState<{
+    hourlyRate?: number;
+    daysPay?: number;
+    month: string;
+    year: number;
+    isExactPrevMonth: boolean;
+  } | null>(null);
+  const [loadingLastMonthRates, setLoadingLastMonthRates] = useState<boolean>(false);
   const [isSpecialAssignedOt, setIsSpecialAssignedOt] = useState<boolean>(
     Array.isArray(initialClaim?.rows) ? initialClaim.rows.some(r => Boolean(r?.isSpecialAssignment)) : false
   );
@@ -555,6 +565,28 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return counts;
   }, [rows]);
 
+  // Detect Late Arrival (08:16–08:30 AM) & Early Departure (03:16–04:44 PM) on regular weekday working days
+  const getRowAttendanceFlags = (r: OvertimeRow) => {
+    if (!r || r.isLeave || !isWeekdayWorkingDay(r)) {
+      return { isLate: false, isEarlyDep: false, needsManagerApproval: false };
+    }
+    const safeStart = toSafeStr(r.startTime).trim();
+    const safeEnd = toSafeStr(r.endTime).trim();
+    const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const hasRelevantActivity = Boolean(
+      safeEnd ||
+      (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
+      (!isOpClaim && safeStart && safeStart !== defaultStart)
+    );
+    const isLate = hasRelevantActivity && isTimeInLateWindow(safeStart);
+    const isEarlyDep = Boolean(safeEnd) && isTimeInEarlyDepartureWindow(safeEnd);
+    return {
+      isLate,
+      isEarlyDep,
+      needsManagerApproval: isLate || isEarlyDep,
+    };
+  };
+
   // Comprehensive per-row validation and conflict detection for Day Cards & Table
   const getRowValidation = (r: OvertimeRow) => {
     if (r.isLeave) {
@@ -568,6 +600,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isDuplicateDate: false,
         isHolidayNotOverridden: false,
         isSatShortHours: false,
+        isUnapprovedLate: false,
+        isUnapprovedEarlyDep: false,
         issues: [] as string[],
         primaryIssue: null as string | null,
         friendlyMessage: null as string | null,
@@ -589,8 +623,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const hasEndTime = Boolean(safeEndTime.trim());
     const hasTimes = hasStartTime || hasEndTime;
 
+    const attendanceFlags = getRowAttendanceFlags(r);
+    const isApprovedByMgr = Boolean(r.approvedByManager);
+    const isUnapprovedLate = attendanceFlags.isLate && !isApprovedByMgr;
+    const isUnapprovedEarlyDep = attendanceFlags.isEarlyDep && !isApprovedByMgr;
+
     if (isOpClaim) {
-      // Form 10610 (OP) isolated row validation — no Form 10756 shift/OT/Saturday-6h rules
+      // Form 10610 (OP) isolated row validation — plus Manager Approval enforcement for Late / Early Dep.
       const isMissingTimeOut = hasStartTime && !hasEndTime;
       const isMissingTimeIn = !hasStartTime && hasEndTime;
       const isZeroDuration = Boolean(hasStartTime && hasEndTime && safeStartTime === safeEndTime);
@@ -621,6 +660,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         issues.push('Zero Duration');
         if (!friendlyMessage) {
           friendlyMessage = `Time In and Time Out are identical (${r.startTime}). Update one time or clear the entry.`;
+          focusTarget = 'endTime';
+        }
+      }
+      if (isUnapprovedLate) {
+        issues.push('Late (Approval Required)');
+        if (!friendlyMessage) {
+          friendlyMessage = 'Late arrival (08:16–08:30 AM) requires Manager Approval before claiming OP. Tick "Approved by Manager" to continue.';
+          focusTarget = 'startTime';
+        }
+      }
+      if (isUnapprovedEarlyDep) {
+        issues.push('Early Dep. (Approval Required)');
+        if (!friendlyMessage) {
+          friendlyMessage = 'Early departure (03:16–04:44 PM) requires Manager Approval before claiming OP. Tick "Approved by Manager" to continue.';
           focusTarget = 'endTime';
         }
       }
@@ -656,6 +709,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isDuplicateDate,
         isHolidayNotOverridden,
         isSatShortHours: false,
+        isUnapprovedLate,
+        isUnapprovedEarlyDep,
         issues,
         primaryIssue: issues[0] || null,
         friendlyMessage,
@@ -716,6 +771,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         focusTarget = 'endTime';
       }
     }
+    if (isUnapprovedLate) {
+      issues.push('Late (Approval Required)');
+      if (!friendlyMessage) {
+        friendlyMessage = 'Late arrival (08:16–08:30 AM) requires Manager Approval before claiming OT. Tick "Approved by Manager" to continue.';
+        focusTarget = 'startTime';
+      }
+    }
+    if (isUnapprovedEarlyDep) {
+      issues.push('Early Dep. (Approval Required)');
+      if (!friendlyMessage) {
+        friendlyMessage = 'Early departure (03:16–04:44 PM) requires Manager Approval before claiming OT. Tick "Approved by Manager" to continue.';
+        focusTarget = 'endTime';
+      }
+    }
     if (isMissingReason) {
       issues.push('Duties Required');
       if (!friendlyMessage) {
@@ -755,6 +824,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isDuplicateDate,
       isHolidayNotOverridden,
       isSatShortHours,
+      isUnapprovedLate,
+      isUnapprovedEarlyDep,
       issues,
       primaryIssue: issues[0] || null,
       friendlyMessage,
@@ -1299,40 +1370,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
 
 
-  // Standard non-admin users are strictly prevented from editing locked rates
-  const isRoleRatesLocked = !isAdmin && isTargetUserRatesLocked;
-
-  // Standard non-admin users CANNOT edit if locked (admins retain override edit capability)
-  const canEditRates = isAdmin || !isRoleRatesLocked;
-
-  // Enforce locked rates in form: if locked by admin, standard non-admin users cannot change rates
-  // Respect user's own assigned rates first; fall back to corporate role rates if user rates are empty.
-  useEffect(() => {
-    if (!isAdmin && isRoleRatesLocked) {
-      const safeUserHourly = toSafeRate(targetProfile?.hourlyRate);
-      const lockedHourly = safeUserHourly !== '' ? safeUserHourly : toSafeRate(userRelevantRole?.hourlyRateWorkingDays);
-      if (lockedHourly !== '') {
-        setHourlyRate(lockedHourly);
-      }
-
-      const safeUserDaysPay = toSafeRate(targetProfile?.daysPay);
-      const lockedDaysPay = safeUserDaysPay !== '' ? safeUserDaysPay : toSafeRate(userRelevantRole?.daysPaymentNonWorkingDays);
-      if (lockedDaysPay !== '') {
-        setDaysPay(lockedDaysPay);
-      }
-
-      const safeUserNonWorking = toSafeRate(targetProfile?.hourlyRateNonWorkingDays);
-      const lockedNonWorkingHourly = safeUserNonWorking !== '' ? safeUserNonWorking : toSafeRate(userRelevantRole?.hourlyRateNonWorkingDays);
-      if (lockedNonWorkingHourly !== '') {
-        setHourlyRateNonWorkingDays(lockedNonWorkingHourly);
-      }
-
-      const safeRemuneration = toSafeRate(targetProfile?.totalRemuneration);
-      if (safeRemuneration !== '') {
-        setTotalRemuneration(safeRemuneration);
-      }
-    }
-  }, [isAdmin, isRoleRatesLocked, userRelevantRole, targetProfile]);
+  // Relevant OT claimants enter their own Hourly Rate & Days Pay directly in New Claim
+  const canEditRates = !isOpClaim;
 
   // Sync profile details into form without wiping user-entered rows on async roleRates/allUsers updates
   useEffect(() => {
@@ -1426,25 +1465,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime, GENERAL_SHIFT_START));
         setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime, GENERAL_SHIFT_END));
 
-        // Match corporate role rates if user rates are blank or from assigned role
-        const targetRoleTitle = toSafeStr(targetProfile.roleName || targetProfile.designation).toLowerCase().trim();
-        const matchedRole = targetProfile.roleId
-          ? roleRates.find(r => r && r.id === targetProfile.roleId)
-          : roleRates.find(r => r && toSafeStr(r.name).toLowerCase().trim() === targetRoleTitle);
-
-        const userHourly = toSafeRate(targetProfile.hourlyRate);
-        const finalHourly = userHourly !== '' ? userHourly : toSafeRate(matchedRole?.hourlyRateWorkingDays);
-
-        const userDayPay = toSafeRate(targetProfile.daysPay);
-        const finalDayPay = userDayPay !== '' ? userDayPay : toSafeRate(matchedRole?.daysPaymentNonWorkingDays);
-
-        const userNonWorkingHourly = toSafeRate(targetProfile.hourlyRateNonWorkingDays);
-        const finalNonWorkingHourly = userNonWorkingHourly !== '' ? userNonWorkingHourly : toSafeRate(matchedRole?.hourlyRateNonWorkingDays);
-
-        setHourlyRate(finalHourly);
-        setDaysPay(finalDayPay);
-        setHourlyRateNonWorkingDays(finalNonWorkingHourly);
-        setTotalRemuneration(toSafeRate(targetProfile.totalRemuneration));
+        if (isNewContext) {
+          setHourlyRate('');
+          setDaysPay('');
+          setHourlyRateNonWorkingDays('');
+          setTotalRemuneration('');
+        }
       }
     }
 
@@ -1457,6 +1483,109 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setRows(generateFullMonthRows(lastPeriod.month, lastPeriod.year, nextClaimType === 'OP' ? false : isSpecialAssignedOt, nextClaimType));
     }
   }, [initialClaim, userProfile, selectedUserId, allUsers, roleRates]);
+
+  // Fetch & display Last Month's submitted OT rates for reference in New Claim
+  useEffect(() => {
+    if (isOpClaim) {
+      setLastMonthRates(null);
+      return;
+    }
+    const effectiveUid = toSafeStr(selectedUserId || currentUser?.uid || userProfile?.id).trim();
+    if (!effectiveUid) {
+      setLastMonthRates(null);
+      return;
+    }
+
+    const curMonthIdx = MONTH_NAMES.indexOf(claimMonth);
+    const safeMonthIdx = curMonthIdx >= 0 ? curMonthIdx : new Date().getMonth();
+    const safeYear = Number.isFinite(claimYear) ? claimYear : new Date().getFullYear();
+    const prevMonthIdx = safeMonthIdx === 0 ? 11 : safeMonthIdx - 1;
+    const prevYear = safeMonthIdx === 0 ? safeYear - 1 : safeYear;
+    const prevMonthName = MONTH_NAMES[prevMonthIdx];
+
+    let cancelled = false;
+    setLoadingLastMonthRates(true);
+
+    (async () => {
+      try {
+        const localList = getClaims(effectiveUid);
+        let cloudList: ClaimRecord[] = [];
+        try {
+          const q = query(collection(db, 'claims'), where('userId', '==', effectiveUid));
+          const snap = await getDocs(q);
+          cloudList = snap.docs.map(d => ({ ...d.data(), id: d.id } as ClaimRecord));
+        } catch (err) {
+          console.warn('Last month rates query note:', err);
+        }
+
+        if (cancelled) return;
+
+        const merged = new Map<string, ClaimRecord>();
+        cloudList.forEach(c => merged.set(c.id, c));
+        localList.forEach(c => {
+          if (!merged.has(c.id)) merged.set(c.id, c);
+        });
+
+        const withRates = Array.from(merged.values()).filter(c => {
+          if (!c || c.status === 'draft' || c.claimType === 'OP') return false;
+          const hasHr = typeof c.hourlyRate === 'number' && Number.isFinite(c.hourlyRate);
+          const hasDp = typeof c.daysPay === 'number' && Number.isFinite(c.daysPay);
+          return hasHr || hasDp;
+        });
+
+        const sortNewestFirst = (a: ClaimRecord, b: ClaimRecord) =>
+          new Date(b.updatedAt || b.createdAt || 0).getTime() -
+          new Date(a.updatedAt || a.createdAt || 0).getTime();
+
+        const exactMatches = withRates
+          .filter(c => c.month === prevMonthName && Number(c.year) === prevYear)
+          .sort(sortNewestFirst);
+
+        if (exactMatches.length > 0) {
+          const match = exactMatches[0];
+          setLastMonthRates({
+            hourlyRate: typeof match.hourlyRate === 'number' && Number.isFinite(match.hourlyRate) ? match.hourlyRate : undefined,
+            daysPay: typeof match.daysPay === 'number' && Number.isFinite(match.daysPay) ? match.daysPay : undefined,
+            month: match.month,
+            year: Number(match.year) || prevYear,
+            isExactPrevMonth: true,
+          });
+          return;
+        }
+
+        const currentPeriodScore = safeYear * 12 + safeMonthIdx;
+        const priorMatches = withRates
+          .map(c => {
+            const mIdx = MONTH_NAMES.indexOf(c.month);
+            const yNum = Number(c.year) || 0;
+            const score = yNum * 12 + (mIdx >= 0 ? mIdx : 0);
+            return { claim: c, score };
+          })
+          .filter(item => item.score < currentPeriodScore)
+          .sort((a, b) => (b.score !== a.score ? b.score - a.score : sortNewestFirst(a.claim, b.claim)));
+
+        if (priorMatches.length > 0) {
+          const match = priorMatches[0].claim;
+          setLastMonthRates({
+            hourlyRate: typeof match.hourlyRate === 'number' && Number.isFinite(match.hourlyRate) ? match.hourlyRate : undefined,
+            daysPay: typeof match.daysPay === 'number' && Number.isFinite(match.daysPay) ? match.daysPay : undefined,
+            month: match.month,
+            year: Number(match.year) || prevYear,
+            isExactPrevMonth: false,
+          });
+          return;
+        }
+
+        setLastMonthRates(null);
+      } finally {
+        if (!cancelled) setLoadingLastMonthRates(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedUserId, currentUser?.uid, userProfile?.id, claimMonth, claimYear, isOpClaim]);
 
   // Generate full month of dates and flag holidays & weekends
   function generateFullMonthRows(
@@ -1754,6 +1883,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.lateNote = '';
         target.isDaysPayment = false;
         target.daysPaymentAmount = 0;
+        target.approvedByManager = false;
         if (
           target.reason === current.holidayName ||
           target.reason === 'Saturday Duty' ||
@@ -1783,6 +1913,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.lateDeductionMinutes = 0;
         target.isLateDisqualified = false;
         target.lateNote = '';
+        target.approvedByManager = false;
         target.reason = defaultHolidayReason.trim() ? defaultHolidayReason.trim() : holName;
       } else {
         // Regular workday (Mon-Fri or Saturday)
@@ -1897,6 +2028,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         lateNote: '',
         isDaysPayment: false,
         daysPaymentAmount: 0,
+        approvedByManager: false,
       };
       return updated;
     });
@@ -2945,19 +3077,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       totalHoursFormatted,
       totalDecimalHours,
       otDaysCount,
-      totalRemuneration: !canEditRates && targetProfile?.totalRemuneration !== undefined && targetProfile.totalRemuneration !== ''
-        ? Number(targetProfile.totalRemuneration)
-        : ((totalRemuneration !== '' && !isNaN(Number(totalRemuneration))) ? Number(totalRemuneration) : undefined),
-      hourlyRate: !canEditRates
-        ? ((targetProfile?.hourlyRate !== undefined && targetProfile.hourlyRate !== '') ? Number(targetProfile.hourlyRate) : (userRelevantRole?.hourlyRateWorkingDays !== undefined ? Number(userRelevantRole.hourlyRateWorkingDays) : (hourlyRate !== '' ? Number(hourlyRate) : undefined)))
-        : ((hourlyRate !== '' && !isNaN(Number(hourlyRate))) ? Number(hourlyRate) : undefined),
-      daysPay: !canEditRates
-        ? ((targetProfile?.daysPay !== undefined && targetProfile.daysPay !== '') ? Number(targetProfile.daysPay) : (userRelevantRole?.daysPaymentNonWorkingDays !== undefined ? Number(userRelevantRole.daysPaymentNonWorkingDays) : (daysPay !== '' ? Number(daysPay) : undefined)))
-        : ((daysPay !== '' && !isNaN(Number(daysPay))) ? Number(daysPay) : undefined),
+      totalRemuneration: (totalRemuneration !== '' && !isNaN(Number(totalRemuneration))) ? Number(totalRemuneration) : undefined,
+      hourlyRate: (hourlyRate !== '' && !isNaN(Number(hourlyRate))) ? Number(hourlyRate) : undefined,
+      daysPay: (daysPay !== '' && !isNaN(Number(daysPay))) ? Number(daysPay) : undefined,
       hourlyRateNonWorkingDays: isDaysPayOnlyNonWorking
         ? undefined
-        : !canEditRates
-        ? ((targetProfile?.hourlyRate !== undefined && targetProfile.hourlyRate !== '') ? Number(targetProfile.hourlyRate) : (userRelevantRole?.hourlyRateWorkingDays !== undefined ? Number(userRelevantRole.hourlyRateWorkingDays) : (hourlyRate !== '' ? Number(hourlyRate) : undefined)))
         : ((hourlyRate !== '' && !isNaN(Number(hourlyRate))) ? Number(hourlyRate) : undefined),
       isRatesUnlocked: !isTargetUserRatesLocked,
       isRatesLocked: isTargetUserRatesLocked,
@@ -3021,6 +3145,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ho: r.isHolidayOverride,
           lv: r.isLeave,
           lt: r.leaveType,
+          abm: Boolean(r.approvedByManager),
         })),
         tot: draftClaim.totalMinutes,
         hr: draftClaim.hourlyRate,
@@ -3726,7 +3851,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           </div>
         </div>
       ) : (
-        /* Compact Two-Entry Overtime Payment Rates Island */
+        /* Compact Two-Entry Overtime Payment Rates Island with Last Month Rates Reference */
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs overflow-hidden">
           <button
             type="button"
@@ -3734,37 +3859,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div
-                className={`p-1.5 rounded-lg shrink-0 border ${
-                  isTargetUserRatesLocked
-                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
-                    : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60'
-                }`}
-              >
+              <div className="p-1.5 rounded-lg shrink-0 border bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
                 <Banknote className="w-3.5 h-3.5" />
               </div>
               <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
                 Overtime Payment Rates
               </span>
-              <span
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${
-                  isTargetUserRatesLocked
-                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
-                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                }`}
-              >
-                {isTargetUserRatesLocked ? (
-                  <>
-                    <Lock className="w-2.5 h-2.5" />
-                    <span>Locked</span>
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="w-2.5 h-2.5" />
-                    <span>Editable</span>
-                  </>
-                )}
-              </span>
+              {isDaysPayOnlyNonWorking && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>Day&apos;s Pay Only (Non-Working)</span>
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -3782,34 +3888,85 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           </button>
 
           {showRatesPanel && (
-            <div className="px-4 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 bg-slate-50/40 dark:bg-slate-800/40 hc-dark:bg-neutral-950 hc-amber:bg-neutral-950">
+            <div className="px-4 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 bg-slate-50/40 dark:bg-slate-800/40 hc-dark:bg-neutral-950 hc-amber:bg-neutral-950 space-y-2.5">
+              {/* Last Month Rates Reference Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-indigo-200/80 dark:border-indigo-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                  <span className="font-bold text-indigo-900 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200">
+                    {lastMonthRates
+                      ? lastMonthRates.isExactPrevMonth
+                        ? `Last Month Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
+                        : `Last Claimed Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
+                      : 'Last Month Rates:'}
+                  </span>
+                  {loadingLastMonthRates ? (
+                    <span className="text-slate-500 dark:text-slate-400 italic">Loading previous rates...</span>
+                  ) : lastMonthRates ? (
+                    <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100">
+                      <span>
+                        Hourly:{' '}
+                        {lastMonthRates.hourlyRate !== undefined
+                          ? `Rs. ${Number(lastMonthRates.hourlyRate).toFixed(2)}`
+                          : '—'}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600">&bull;</span>
+                      <span>
+                        Days Pay:{' '}
+                        {lastMonthRates.daysPay !== undefined
+                          ? `Rs. ${Number(lastMonthRates.daysPay).toFixed(2)}`
+                          : '—'}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300">
+                      No previous month claim rates found
+                    </span>
+                  )}
+                </div>
+
+                {lastMonthRates &&
+                  (lastMonthRates.hourlyRate !== undefined || lastMonthRates.daysPay !== undefined) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (lastMonthRates.hourlyRate !== undefined) {
+                          setHourlyRate(lastMonthRates.hourlyRate);
+                          setHourlyRateNonWorkingDays(lastMonthRates.hourlyRate);
+                        }
+                        if (lastMonthRates.daysPay !== undefined) {
+                          setDaysPay(lastMonthRates.daysPay);
+                        }
+                        markUserModified();
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>Use Last Month Rates</span>
+                    </button>
+                  )}
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between gap-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Hourly Rate <span className="text-rose-500">*</span>
                     </label>
-                    {!canEditRates && <Lock className="w-3 h-3 text-slate-400 shrink-0" />}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
-                      disabled={!canEditRates}
-                      readOnly={!canEditRates}
                       value={hourlyRate === '' || !Number.isFinite(Number(hourlyRate)) ? '' : hourlyRate}
                       onChange={e => {
-                        if (!canEditRates) return;
-                        setHourlyRate(toSafeRate(e.target.value));
+                        const nextHr = toSafeRate(e.target.value);
+                        setHourlyRate(nextHr);
+                        setHourlyRateNonWorkingDays(nextHr);
                         markUserModified();
                       }}
-                      placeholder="1850.00"
-                      className={`w-full rounded-lg border py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs ${
-                        !canEditRates
-                          ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-not-allowed select-none'
-                          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'
-                      }`}
+                      placeholder="Enter hourly rate"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -3819,27 +3976,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Days Pay <span className="text-rose-500">*</span>
                     </label>
-                    {!canEditRates && <Lock className="w-3 h-3 text-slate-400 shrink-0" />}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
-                      disabled={!canEditRates}
-                      readOnly={!canEditRates}
                       value={daysPay === '' || !Number.isFinite(Number(daysPay)) ? '' : daysPay}
                       onChange={e => {
-                        if (!canEditRates) return;
                         setDaysPay(toSafeRate(e.target.value));
                         markUserModified();
                       }}
-                      placeholder="12500.00"
-                      className={`w-full rounded-lg border py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs ${
-                        !canEditRates
-                          ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-not-allowed select-none'
-                          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'
-                      }`}
+                      placeholder="Enter days pay"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -4327,6 +4476,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 >
                   {visibleCardRows.map(({ row, originalIndex: index }, cardIdx) => {
                     const val = getRowValidation(row);
+                    const attFlags = getRowAttendanceFlags(row);
                     const hasVisualIssue = showValidationAttention && val.hasIssue;
                     const isScrolledTarget = highlightedErrorRowId === row.id && val.hasIssue;
                     const isLeave = Boolean(row.isLeave);
@@ -4409,6 +4559,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             >
                               {row.dayOfWeek || '-'}
                             </span>
+
+                            {attFlags.isLate && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs">
+                                Late
+                              </span>
+                            )}
+
+                            {attFlags.isEarlyDep && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs">
+                                Early Dep.
+                              </span>
+                            )}
 
                             {isCompleteCard && !hasVisualIssue && (
                               <span
@@ -4675,6 +4837,45 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 />
                               </div>
                             </div>
+
+                            {/* Late Arrival / Early Departure Manager Approval Gate (Applies to OT & OP) */}
+                            {attFlags.needsManagerApproval && (
+                              <div
+                                className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
+                                  row.approvedByManager
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                    : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                  {attFlags.isLate && (
+                                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                      Late
+                                    </span>
+                                  )}
+                                  {attFlags.isEarlyDep && (
+                                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                      Early Dep.
+                                    </span>
+                                  )}
+                                  <span className="font-semibold">
+                                    {row.approvedByManager
+                                      ? 'Manager approval granted'
+                                      : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
+                                  </span>
+                                </div>
+
+                                <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(row.approvedByManager)}
+                                    onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
+                                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
+                                  />
+                                  <span>Approved by Manager</span>
+                                </label>
+                              </div>
+                            )}
 
                             {/* Friendly Inline Error Guidance */}
                             {hasVisualIssue && val.friendlyMessage && (
@@ -4951,6 +5152,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/30 hc-amber:divide-amber-400/30 hc-light:divide-black/30 text-xs">
                 {rows.map((row, index) => {
                   const val = getRowValidation(row);
+                  const attFlags = getRowAttendanceFlags(row);
                   const hasVisualIssue = showValidationAttention && val.hasIssue;
                   const isScrolledTarget = highlightedErrorRowId === row.id && val.hasIssue;
                   const isLeave = Boolean(row.isLeave);
@@ -5020,6 +5222,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             {row.dayOfWeek || '-'}
                           </span>
                         </div>
+                        {attFlags.needsManagerApproval && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {attFlags.isLate && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white">
+                                Late
+                              </span>
+                            )}
+                            {attFlags.isEarlyDep && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white">
+                                Early Dep.
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-2 px-1.5 text-center">
@@ -5109,6 +5325,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               : 'border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-800 dark:text-white hc-amber:text-amber-100 hc-light:text-black'
                           }`}
                         />
+                        {attFlags.needsManagerApproval && (
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
+                            <label
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-bold cursor-pointer select-none transition ${
+                                row.approvedByManager
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                                  : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(row.approvedByManager)}
+                                onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
+                                className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                              />
+                              <span>Approved by Manager</span>
+                            </label>
+                          </div>
+                        )}
                         {hasVisualIssue && val.friendlyMessage && (
                           <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">
                             <span className="truncate">{val.friendlyMessage}</span>

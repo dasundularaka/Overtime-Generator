@@ -44,6 +44,30 @@ export function timeStringToMinutes(timeStr: string): number {
   return hours * 60 + minutes;
 }
 
+// Attendance condition bounds (in minutes from midnight)
+export const LATE_WINDOW_START_MINUTES = 8 * 60 + 16; // 08:16 AM (496)
+export const LATE_WINDOW_END_MINUTES = 8 * 60 + 30;   // 08:30 AM (510)
+export const EARLY_DEP_WINDOW_START_MINUTES = 15 * 60 + 16; // 03:16 PM (916)
+export const EARLY_DEP_WINDOW_END_MINUTES = 16 * 60 + 44;   // 04:44 PM (1004)
+
+/**
+ * Checks whether an entered Time In ("HH:mm") falls strictly between 08:15 AM and 08:31 AM (08:16 AM - 08:30 AM).
+ */
+export function isTimeInLateWindow(startTime?: string): boolean {
+  if (!startTime || !startTime.trim()) return false;
+  const min = timeStringToMinutes(startTime);
+  return min >= LATE_WINDOW_START_MINUTES && min <= LATE_WINDOW_END_MINUTES;
+}
+
+/**
+ * Checks whether an entered Time Out ("HH:mm") falls strictly between 03:14 PM and 04:45 PM (03:16 PM - 04:44 PM).
+ */
+export function isTimeInEarlyDepartureWindow(endTime?: string): boolean {
+  if (!endTime || !endTime.trim()) return false;
+  const min = timeStringToMinutes(endTime);
+  return min >= EARLY_DEP_WINDOW_START_MINUTES && min <= EARLY_DEP_WINDOW_END_MINUTES;
+}
+
 /**
  * Formats minutes into HH:MM or decimal.
  */

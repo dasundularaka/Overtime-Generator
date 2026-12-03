@@ -188,6 +188,7 @@ export interface OvertimeRow {
   isHolidayOverride?: boolean; // When ticked, user can enter in/out times and claim OT on holidays
   nonWorkingDayOtMinutes?: number;
   approvedBy?: string;
+  approvedByManager?: boolean; // Required manager approval tickbox for Late (08:16-08:30) or Early Dep. (15:16-16:44)
 }
 
 export interface FieldConfig {
