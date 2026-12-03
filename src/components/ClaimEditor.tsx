@@ -1484,10 +1484,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
   }, [initialClaim, userProfile, selectedUserId, allUsers, roleRates]);
 
-  // Fetch & display Last Month's submitted OT rates for reference in New Claim
+  // Fetch & display Last Month's submitted OT rates for reference in New Claim (only for rates-unlocked users)
   useEffect(() => {
-    if (isOpClaim) {
+    if (isOpClaim || isTargetUserRatesLocked) {
       setLastMonthRates(null);
+      setLoadingLastMonthRates(false);
       return;
     }
     const effectiveUid = toSafeStr(selectedUserId || currentUser?.uid || userProfile?.id).trim();
@@ -1585,7 +1586,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedUserId, currentUser?.uid, userProfile?.id, claimMonth, claimYear, isOpClaim]);
+  }, [selectedUserId, currentUser?.uid, userProfile?.id, claimMonth, claimYear, isOpClaim, isTargetUserRatesLocked]);
 
   // Generate full month of dates and flag holidays & weekends
   function generateFullMonthRows(
@@ -3889,62 +3890,64 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
           {showRatesPanel && (
             <div className="px-4 pb-3 pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 bg-slate-50/40 dark:bg-slate-800/40 hc-dark:bg-neutral-950 hc-amber:bg-neutral-950 space-y-2.5">
-              {/* Last Month Rates Reference Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-indigo-200/80 dark:border-indigo-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px]">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-                  <span className="font-bold text-indigo-900 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200">
-                    {lastMonthRates
-                      ? lastMonthRates.isExactPrevMonth
-                        ? `Last Month Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
-                        : `Last Claimed Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
-                      : 'Last Month Rates:'}
-                  </span>
-                  {loadingLastMonthRates ? (
-                    <span className="text-slate-500 dark:text-slate-400 italic">Loading previous rates...</span>
-                  ) : lastMonthRates ? (
-                    <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100">
-                      <span>
-                        Hourly:{' '}
-                        {lastMonthRates.hourlyRate !== undefined
-                          ? `Rs. ${Number(lastMonthRates.hourlyRate).toFixed(2)}`
-                          : '—'}
-                      </span>
-                      <span className="text-slate-300 dark:text-slate-600">&bull;</span>
-                      <span>
-                        Days Pay:{' '}
-                        {lastMonthRates.daysPay !== undefined
-                          ? `Rs. ${Number(lastMonthRates.daysPay).toFixed(2)}`
-                          : '—'}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300">
-                      No previous month claim rates found
+              {/* Last Month Rates Reference Strip (only for rates-unlocked users) */}
+              {!isTargetUserRatesLocked && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-indigo-200/80 dark:border-indigo-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                    <span className="font-bold text-indigo-900 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200">
+                      {lastMonthRates
+                        ? lastMonthRates.isExactPrevMonth
+                          ? `Last Month Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
+                          : `Last Claimed Rates (${lastMonthRates.month} ${lastMonthRates.year}):`
+                        : 'Last Month Rates:'}
                     </span>
-                  )}
-                </div>
+                    {loadingLastMonthRates ? (
+                      <span className="text-slate-500 dark:text-slate-400 italic">Loading previous rates...</span>
+                    ) : lastMonthRates ? (
+                      <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100">
+                        <span>
+                          Hourly:{' '}
+                          {lastMonthRates.hourlyRate !== undefined
+                            ? `Rs. ${Number(lastMonthRates.hourlyRate).toFixed(2)}`
+                            : '—'}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-600">&bull;</span>
+                        <span>
+                          Days Pay:{' '}
+                          {lastMonthRates.daysPay !== undefined
+                            ? `Rs. ${Number(lastMonthRates.daysPay).toFixed(2)}`
+                            : '—'}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300">
+                        No previous month claim rates found
+                      </span>
+                    )}
+                  </div>
 
-                {lastMonthRates &&
-                  (lastMonthRates.hourlyRate !== undefined || lastMonthRates.daysPay !== undefined) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (lastMonthRates.hourlyRate !== undefined) {
-                          setHourlyRate(lastMonthRates.hourlyRate);
-                          setHourlyRateNonWorkingDays(lastMonthRates.hourlyRate);
-                        }
-                        if (lastMonthRates.daysPay !== undefined) {
-                          setDaysPay(lastMonthRates.daysPay);
-                        }
-                        markUserModified();
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
-                    >
-                      <Check className="w-3 h-3" />
-                      <span>Use Last Month Rates</span>
-                    </button>
-                  )}
-              </div>
+                  {lastMonthRates &&
+                    (lastMonthRates.hourlyRate !== undefined || lastMonthRates.daysPay !== undefined) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (lastMonthRates.hourlyRate !== undefined) {
+                            setHourlyRate(lastMonthRates.hourlyRate);
+                            setHourlyRateNonWorkingDays(lastMonthRates.hourlyRate);
+                          }
+                          if (lastMonthRates.daysPay !== undefined) {
+                            setDaysPay(lastMonthRates.daysPay);
+                          }
+                          markUserModified();
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Use Last Month Rates</span>
+                      </button>
+                    )}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
