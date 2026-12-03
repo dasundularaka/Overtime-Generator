@@ -192,6 +192,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const prevCompleteRowIdsRef = useRef<Set<string>>(new Set());
   const hasInitializedCompleteMapRef = useRef<boolean>(false);
   const lastEditedMetaRef = useRef<{ rowId: string; field: string } | null>(null);
+  const hasRateOverrideRef = useRef<boolean>(false);
 
   // Refs for smooth auto-scrolling & focusing on validation errors
   const employeeHeaderRef = useRef<HTMLDivElement | null>(null);
@@ -1392,8 +1393,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
 
 
-  // Unlocked OT claimants can enter & edit their Hourly Rate & Days Pay; locked users see fixed rates read-only
-  const canEditRates = !isOpClaim && !isTargetUserRatesLocked;
+  // Admins/Super Admins can always edit/override rates in New Claim; standard users can edit only when rates are unlocked
+  const canEditRates = !isOpClaim && (isAdmin || isSuperAdmin || !isTargetUserRatesLocked);
 
   // Sync profile details into form without wiping user-entered rows on async roleRates/allUsers updates
   useEffect(() => {
@@ -1407,6 +1408,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       initializedClaimKeyRef.current = claimKey;
 
       hasUserModifiedRef.current = false;
+      hasRateOverrideRef.current = true;
       setHasUserModified(false);
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
@@ -1452,6 +1454,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isNewContext) {
       initializedClaimKeyRef.current = claimKey;
       hasUserModifiedRef.current = false;
+      hasRateOverrideRef.current = false;
       setHasUserModified(false);
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
@@ -1513,14 +1516,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
   }, [initialClaim, userProfile, selectedUserId, allUsers, roleRates]);
 
-  // Enforce fixed rates whenever target role or profile is locked (preserve snapshot for submitted claims)
+  // Enforce fixed rates whenever target role or profile is locked (preserve admin overrides & submitted claim snapshots)
   useEffect(() => {
     if (isOpClaim || !isTargetUserRatesLocked || !lockedFixedRates) return;
     if (initialClaim && initialClaim.status !== 'draft') return;
+    if ((isAdmin || isSuperAdmin) && hasRateOverrideRef.current) return;
     setHourlyRate(lockedFixedRates.hourlyRate);
     setDaysPay(lockedFixedRates.daysPay);
     setHourlyRateNonWorkingDays(0);
-  }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim]);
+  }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim, isAdmin, isSuperAdmin]);
 
   // Fetch & display Last Month's submitted OT rates for reference in New Claim (only for rates-unlocked users)
   useEffect(() => {
@@ -1756,6 +1760,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       if (primaryDraft.otPaymentDueB !== undefined) setOtPaymentDueB(primaryDraft.otPaymentDueB);
       // Only restore draft's custom rates if user is an admin or if rates are unlocked
       if (canEditRates) {
+        if (primaryDraft.hourlyRate !== undefined || primaryDraft.daysPay !== undefined) {
+          hasRateOverrideRef.current = true;
+        }
         if (primaryDraft.hourlyRate !== undefined) setHourlyRate(primaryDraft.hourlyRate);
         if (primaryDraft.daysPay !== undefined) setDaysPay(primaryDraft.daysPay);
         if (primaryDraft.hourlyRateNonWorkingDays !== undefined) setHourlyRateNonWorkingDays(primaryDraft.hourlyRateNonWorkingDays);
@@ -3906,8 +3913,17 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               </span>
               {isDaysPayOnlyNonWorking && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
-                  <Lock className="w-2.5 h-2.5" />
-                  <span>Rates Locked &bull; Day&apos;s Pay Only (Non-Working)</span>
+                  {isAdmin || isSuperAdmin ? (
+                    <>
+                      <Unlock className="w-2.5 h-2.5" />
+                      <span>Rates Locked &bull; Admin Override</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>Rates Locked &bull; Day&apos;s Pay Only (Non-Working)</span>
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -3986,6 +4002,33 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                       </button>
                     )}
                 </div>
+              ) : isAdmin || isSuperAdmin ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px] text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Unlock className="w-3.5 h-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                    <span className="font-semibold">
+                      Admin Override Enabled: Fixed role/profile rates are loaded by default, and you can modify them below.
+                    </span>
+                  </div>
+                  {lockedFixedRates &&
+                    (Number(hourlyRate || 0) !== Number(lockedFixedRates.hourlyRate || 0) ||
+                      Number(daysPay || 0) !== Number(lockedFixedRates.daysPay || 0)) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hasRateOverrideRef.current = false;
+                          setHourlyRate(lockedFixedRates.hourlyRate);
+                          setDaysPay(lockedFixedRates.daysPay);
+                          setHourlyRateNonWorkingDays(0);
+                          markUserModified();
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset to Fixed</span>
+                      </button>
+                    )}
+                </div>
               ) : (
                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 hc-dark:border-white/60 hc-amber:border-amber-400/60 text-[11px] text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
                   <Lock className="w-3.5 h-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
@@ -4001,7 +4044,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Hourly Rate {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
-                    {!canEditRates && <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />}
+                    {!canEditRates ? (
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    ) : isTargetUserRatesLocked ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                        Admin Override
+                      </span>
+                    ) : null}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
@@ -4013,9 +4062,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                       value={hourlyRate === '' || !Number.isFinite(Number(hourlyRate)) ? '' : hourlyRate}
                       onChange={e => {
                         if (!canEditRates) return;
+                        hasRateOverrideRef.current = true;
                         const nextHr = toSafeRate(e.target.value);
                         setHourlyRate(nextHr);
-                        setHourlyRateNonWorkingDays(nextHr);
+                        setHourlyRateNonWorkingDays(isDaysPayOnlyNonWorking ? 0 : nextHr);
                         markUserModified();
                       }}
                       placeholder="Enter hourly rate"
@@ -4029,7 +4079,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Days Pay {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
-                    {!canEditRates && <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />}
+                    {!canEditRates ? (
+                      <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    ) : isTargetUserRatesLocked ? (
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                        Admin Override
+                      </span>
+                    ) : null}
                   </div>
                   <div className="relative">
                     <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
@@ -4041,6 +4097,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                       value={daysPay === '' || !Number.isFinite(Number(daysPay)) ? '' : daysPay}
                       onChange={e => {
                         if (!canEditRates) return;
+                        hasRateOverrideRef.current = true;
                         setDaysPay(toSafeRate(e.target.value));
                         markUserModified();
                       }}
