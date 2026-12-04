@@ -9,7 +9,14 @@ import {
   Settings,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ClaimRecord, LeaveCategory, RoleRate, TemplateConfig } from '../types';
+import {
+  AttendancePolicySettings,
+  ClaimRecord,
+  Holiday,
+  LeaveCategory,
+  RoleRate,
+  TemplateConfig,
+} from '../types';
 import { NavigationTab } from './Navbar';
 import { getCallingName } from '../utils/userNameHelper';
 import {
@@ -23,6 +30,12 @@ import {
   subscribeToLeaveCategories,
   subscribeToUserClaims,
 } from '../services/leaveService';
+import { DEFAULT_ANNUAL_HOLIDAYS, subscribeToHolidays } from '../services/holidayService';
+import {
+  computeMonthlyLateEarlyUsage,
+  getCachedAttendancePolicySettings,
+  subscribeToAttendancePolicySettings,
+} from '../services/attendancePolicyService';
 import { subscribeToTemplates } from '../services/templateService';
 import { resolveTemplateForClaimType } from '../utils/defaultTemplate';
 import { generateOvertimePdf } from '../utils/pdfGenerator';
@@ -93,6 +106,16 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
   const [claimsLoaded, setClaimsLoaded] = useState<boolean>(false);
   const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
   const [roleRates, setRoleRates] = useState<RoleRate[]>([]);
+  const [calendarHolidays, setCalendarHolidays] = useState<Holiday[]>(() =>
+    DEFAULT_ANNUAL_HOLIDAYS.map((h, i) => ({
+      ...h,
+      id: h.date || `hol_${i}`,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }))
+  );
+  const [attendancePolicy, setAttendancePolicy] = useState<AttendancePolicySettings>(() =>
+    getCachedAttendancePolicySettings()
+  );
   const [templates, setTemplates] = useState<TemplateConfig[]>(() => [getActiveTemplate()]);
   const [downloadingClaimId, setDownloadingClaimId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -107,6 +130,10 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
       }
     );
     const unsubLeaves = subscribeToLeaveCategories(setLeaveCategories);
+    const unsubHolidays = subscribeToHolidays((list) => {
+      if (list.length > 0) setCalendarHolidays(list);
+    });
+    const unsubAttPolicy = subscribeToAttendancePolicySettings(setAttendancePolicy);
     fetchRoleRatesFromFirestore().then(setRoleRates).catch(() => {});
     const unsubRoles = subscribeToRoleRates(setRoleRates);
     const unsubTemplates = subscribeToTemplates((list) => {
@@ -116,6 +143,8 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
     return () => {
       unsubClaims();
       unsubLeaves();
+      unsubHolidays();
+      unsubAttPolicy();
       unsubRoles();
       unsubTemplates();
     };
@@ -235,24 +264,65 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
     };
   }, [lastMonthSubmittedClaims, isOpUser, settings.otDisplayFormat]);
 
-  // Annual Leave Balances for Current Year
+  const holidayDateSet = useMemo(() => {
+    const s = new Set<string>();
+    calendarHolidays.forEach((h) => {
+      const ds = (h?.date || '').trim();
+      if (ds) s.add(ds);
+    });
+    return s;
+  }, [calendarHolidays]);
+
+  // Annual Leave Balances for Current Year (working-day-only, clamped >= 0, A-Z)
   const leaveBalances = useMemo(
-    () => computeUserLeaveBalances(userClaims, leaveCategories, currentYear, undefined, matchedRole),
-    [userClaims, leaveCategories, currentYear, matchedRole]
+    () =>
+      computeUserLeaveBalances(
+        userClaims,
+        leaveCategories,
+        currentYear,
+        undefined,
+        matchedRole,
+        holidayDateSet
+      ),
+    [userClaims, leaveCategories, currentYear, matchedRole, holidayDateSet]
   );
 
   const leaveTotals = useMemo(() => {
     const capped = leaveBalances.filter((b) => !b.isUnlimited);
     const totalQuota = capped.reduce((acc, b) => acc + (b.totalAllowed || 0), 0);
     const totalUsedAll = Math.round(leaveBalances.reduce((acc, b) => acc + b.used, 0) * 100) / 100;
-    const totalUsedCapped = capped.reduce((acc, b) => acc + b.used, 0);
-    const totalBalance = Math.round((totalQuota - totalUsedCapped) * 100) / 100;
+    const totalBalance =
+      Math.round(capped.reduce((acc, b) => acc + Math.max(0, b.balance ?? 0), 0) * 100) / 100;
     return {
       totalQuota: Math.round(totalQuota * 100) / 100,
       totalUsedAll,
       totalBalance,
     };
   }, [leaveBalances]);
+
+  const lastMonthLateEarly = useMemo(
+    () =>
+      computeMonthlyLateEarlyUsage(
+        userClaims,
+        lastMonthPeriod.year,
+        lastMonthPeriod.monthIndex,
+        attendancePolicy,
+        {
+          shiftStartTime: userProfile?.shiftStartTime,
+          shiftEndTime: userProfile?.shiftEndTime,
+          holidayDates: holidayDateSet,
+        }
+      ).summary,
+    [
+      userClaims,
+      lastMonthPeriod.year,
+      lastMonthPeriod.monthIndex,
+      attendancePolicy,
+      userProfile?.shiftStartTime,
+      userProfile?.shiftEndTime,
+      holidayDateSet,
+    ]
+  );
 
   // Attendance Breakdown scoped strictly to Last Month
   const lastMonthAttendance = useMemo(() => {
@@ -649,6 +719,14 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                 </div>
               </div>
 
+              <div className="px-5 py-2.5 border-t border-slate-200/50 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2 tabular-nums flex-wrap">
+                <span>Late + Early Dep. Quota</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  {lastMonthLateEarly.isUnlimited
+                    ? `${lastMonthLateEarly.combinedUsed} Used (Unlimited)`
+                    : `${String(lastMonthLateEarly.combinedUsed).padStart(2, '0')} / ${String(lastMonthLateEarly.maxAllowed ?? 3).padStart(2, '0')} (Late ${lastMonthLateEarly.lateCount} · Early ${lastMonthLateEarly.earlyDepCount})`}
+                </span>
+              </div>
               {lastMonthAttendance.managerApprovedCount > 0 && (
                 <div className="px-5 py-2.5 border-t border-slate-200/50 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between tabular-nums">
                   <span>Manager-Approved Late / Early Dep.</span>
@@ -905,15 +983,9 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                     Leave Summary &amp; Balances &mdash; {currentYear}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Includes full leave entries and 0.5 Half Day (Privilege / Casual) deductions
+                    Working days only &bull; Includes full leave entries and 0.5 Half Day deductions (A&ndash;Z)
                   </p>
                 </div>
-                {leaveTotals.totalBalance < 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
-                    <AlertCircle className="w-3.5 h-3.5" />
-                    <span>Exceeds Quota</span>
-                  </span>
-                )}
               </div>
 
               {leaveBalances.length === 0 ? (
@@ -933,12 +1005,13 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                     </thead>
                     <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
                       {leaveBalances.map((item) => {
-                        const isOver = !item.isUnlimited && item.balance !== null && item.balance < 0;
+                        const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
+                        const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
                         const isLow =
                           !item.isUnlimited &&
-                          item.balance !== null &&
-                          item.balance >= 0 &&
-                          item.balance <= 2;
+                          safeBalance !== null &&
+                          safeBalance > 0 &&
+                          safeBalance <= 2;
                         const pct =
                           !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
                             ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
@@ -957,7 +1030,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                                 <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                                   <div
                                     className={`h-full rounded-full transition-all ${
-                                      isOver ? 'bg-rose-600' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
+                                      isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
                                     }`}
                                     style={{ width: `${pct}%` }}
                                   />
@@ -976,14 +1049,14 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                               ) : (
                                 <span
                                   className={
-                                    isOver
-                                      ? 'text-rose-600 dark:text-rose-400'
+                                    isEmpty
+                                      ? 'text-slate-400 dark:text-slate-500'
                                       : isLow
                                       ? 'text-amber-600 dark:text-amber-400'
                                       : 'text-emerald-700 dark:text-emerald-400'
                                   }
                                 >
-                                  {item.balance} d
+                                  {safeBalance} d
                                 </span>
                               )}
                             </td>

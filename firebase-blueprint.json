@@ -422,6 +422,19 @@
       },
       "required": ["id", "snow", "fireworks", "lamp", "updatedAt"]
     },
+    "AttendancePolicySettings": {
+      "title": "Attendance Policy Settings",
+      "description": "Super Admin managed monthly combined allocation for Late Attendance and Early Departure occurrences",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "monthlyLateEarlyMaxTotal": { "type": "number" },
+        "isUnlimited": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "monthlyLateEarlyMaxTotal", "isUnlimited", "updatedAt"]
+    },
     "LeaveCategory": {
       "title": "Leave Category",
       "description": "Admin-configured leave type and annual leave allowance (or unlimited)",

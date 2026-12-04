@@ -53,6 +53,7 @@ import {
   Holiday,
   LeaveCategory,
   RoleRate,
+  AttendancePolicySettings,
 } from '../types';
 import {
   calculateShiftOvertime,
@@ -112,6 +113,11 @@ import {
   subscribeToUserClaims,
   computeUserLeaveBalances,
 } from '../services/leaveService';
+import {
+  computeMonthlyLateEarlyUsage,
+  getCachedAttendancePolicySettings,
+  subscribeToAttendancePolicySettings,
+} from '../services/attendancePolicyService';
 
 function toSafeStr(val: unknown, fallback = ''): string {
   if (typeof val === 'string') return val;
@@ -346,12 +352,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const [tempHolidayReason, setTempHolidayReason] = useState<string>('');
   const [reasonsSavedSuccess, setReasonsSavedSuccess] = useState<boolean>(false);
 
-  // Leave Categories & Personal Balance State
+  // Leave Categories, Attendance Monthly Limits & Personal Balance State
   const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
   const [userClaimsHistory, setUserClaimsHistory] = useState<ClaimRecord[]>([]);
+  const [attendancePolicy, setAttendancePolicy] = useState<AttendancePolicySettings>(() =>
+    getCachedAttendancePolicySettings()
+  );
 
   useEffect(() => {
     return subscribeToLeaveCategories(setLeaveCategories);
+  }, []);
+
+  useEffect(() => {
+    return subscribeToAttendancePolicySettings(setAttendancePolicy);
   }, []);
 
   useEffect(() => {
@@ -544,6 +557,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return map;
   }, [calendarHolidays]);
 
+  const holidayDateSet = useMemo(() => {
+    return new Set<string>(Array.from(holidayMap.keys()));
+  }, [holidayMap]);
+
+  // Helper: Check whether a row's calendar date falls on a weekend (Sat/Sun) or public/bank holiday.
+  // Leaves apply strictly to working days only and are never deducted on weekends or holidays.
+  const isDateWeekendOrHolidayForLeave = (r: OvertimeRow): boolean => {
+    const cleanDate = toSafeStr(r.date).trim();
+    const dow = r.dayOfWeek || getDayOfWeek(cleanDate);
+    if (dow === 'Sat' || dow === 'Sun' || (cleanDate && isWeekendDay(cleanDate))) return true;
+    if (r.holidayUnmarkedByUser) return false;
+    if (cleanDate && holidayMap.has(cleanDate)) return true;
+    return false;
+  };
+
   // Helper: Detect if a row is marked as Leave
   const isRowLeave = (r: OvertimeRow): boolean => Boolean(r.isLeave);
 
@@ -583,6 +611,38 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
     return counts;
   }, [rows]);
+
+  // Combined Monthly Late Attendance & Early Departure Allocation (both summed together <= maxTotal, e.g. 03)
+  const claimMonthIndex = useMemo(() => {
+    const idx = MONTH_NAMES.indexOf(claimMonth);
+    return idx >= 0 ? idx : 0;
+  }, [claimMonth]);
+
+  const monthlyLateEarlyData = useMemo(() => {
+    return computeMonthlyLateEarlyUsage(
+      userClaimsHistory,
+      claimYear,
+      claimMonthIndex,
+      attendancePolicy,
+      {
+        liveRowsOverlay: rows,
+        isOpClaim,
+        shiftStartTime: userShiftStartTime || GENERAL_SHIFT_START,
+        shiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
+        holidayDates: holidayDateSet,
+      }
+    );
+  }, [
+    userClaimsHistory,
+    claimYear,
+    claimMonthIndex,
+    attendancePolicy,
+    rows,
+    isOpClaim,
+    userShiftStartTime,
+    userShiftEndTime,
+    holidayDateSet,
+  ]);
 
   // Helper: Check if arrival is midday 12:00 PM - 12:30 PM (eligible for Half Day 01st Session + afternoon/evening Out)
   const isMiddayHalfDayInTime = (startStr?: string): boolean => {
@@ -646,8 +706,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Comprehensive per-row validation and conflict detection for Day Cards & Table
   const getRowValidation = (r: OvertimeRow) => {
     if (r.isLeave) {
+      const isWorkingDayLeave = !isDateWeekendOrHolidayForLeave(r);
+      const isMissingLeaveType = isWorkingDayLeave && !toSafeStr(r.leaveType).trim();
+      const leaveIssues: string[] = [];
+      let leaveFriendlyMsg: string | null = null;
+      if (isMissingLeaveType) {
+        leaveIssues.push('Leave Category Required');
+        leaveFriendlyMsg = 'Select an available leave category with remaining balance for this working day.';
+      }
       return {
-        hasIssue: false,
+        hasIssue: leaveIssues.length > 0,
         hasSameSession: false,
         isMissingTimeOut: false,
         isMissingTimeIn: false,
@@ -658,13 +726,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate: false,
         isUnapprovedEarlyDep: false,
+        isLateEarlyLimitExceeded: false,
         isHalfDayConflict: false,
         isHalfDayOutError: false,
         isHalfDayInError: false,
         isMissingHalfDayLeaveType: false,
-        issues: [] as string[],
-        primaryIssue: null as string | null,
-        friendlyMessage: null as string | null,
+        isMissingLeaveType,
+        issues: leaveIssues,
+        primaryIssue: leaveIssues[0] || null,
+        friendlyMessage: leaveFriendlyMsg,
         focusTarget: null as 'date' | 'reason' | 'startTime' | 'endTime' | 'holidayOverride' | null,
       };
     }
@@ -695,9 +765,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     );
 
     const attendanceFlags = getRowAttendanceFlags(r);
+    const rowLateEarlyStatus = monthlyLateEarlyData.rowStatusById.get(r.id);
+    const isLateEarlyLimitExceeded = Boolean(
+      attendanceFlags.needsManagerApproval && rowLateEarlyStatus?.exceedsMonthlyQuota
+    );
     const isApprovedByMgr = Boolean(r.approvedByManager);
-    const isUnapprovedLate = attendanceFlags.isLate && !isApprovedByMgr;
-    const isUnapprovedEarlyDep = attendanceFlags.isEarlyDep && !isApprovedByMgr;
+    const isUnapprovedLate = !isLateEarlyLimitExceeded && attendanceFlags.isLate && !isApprovedByMgr;
+    const isUnapprovedEarlyDep = !isLateEarlyLimitExceeded && attendanceFlags.isEarlyDep && !isApprovedByMgr;
 
     if (isOpClaim) {
       // Form 10610 (OP) isolated row validation — plus Manager Approval & Half Day enforcement
@@ -758,8 +832,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       if (isMissingHalfDayLeaveType) {
         issues.push('Half Day Leave Required');
         if (!friendlyMessage) {
-          friendlyMessage = `${halfDayInfo.label}: Select Privilege Leave or Casual Leave to deduct 0.5 day.`;
+          friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
           focusTarget = 'endTime';
+        }
+      }
+      if (isLateEarlyLimitExceeded) {
+        issues.push('Monthly Late/Early Limit Exceeded');
+        if (!friendlyMessage) {
+          const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
+          friendlyMessage = `Monthly Late Attendance & Early Departure limit reached (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')} combined per month). Adjust attendance time or clear entry.`;
+          focusTarget = attendanceFlags.isLate ? 'startTime' : 'endTime';
         }
       }
       if (isUnapprovedLate) {
@@ -810,10 +892,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate,
         isUnapprovedEarlyDep,
+        isLateEarlyLimitExceeded,
         isHalfDayConflict,
         isHalfDayOutError,
         isHalfDayInError,
         isMissingHalfDayLeaveType,
+        isMissingLeaveType: false,
         issues,
         primaryIssue: issues[0] || null,
         friendlyMessage,
@@ -904,8 +988,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isMissingHalfDayLeaveType) {
       issues.push('Half Day Leave Required');
       if (!friendlyMessage) {
-        friendlyMessage = `${halfDayInfo.label}: Select Privilege Leave or Casual Leave to deduct 0.5 day.`;
+        friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
         focusTarget = 'endTime';
+      }
+    }
+    if (isLateEarlyLimitExceeded) {
+      issues.push('Monthly Late/Early Limit Exceeded');
+      if (!friendlyMessage) {
+        const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
+        friendlyMessage = `Monthly Late Attendance & Early Departure limit reached (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')} combined per month). Adjust attendance time or clear entry.`;
+        focusTarget = attendanceFlags.isLate ? 'startTime' : 'endTime';
       }
     }
     if (isUnapprovedLate) {
@@ -963,10 +1055,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isSatShortHours,
       isUnapprovedLate,
       isUnapprovedEarlyDep,
+      isLateEarlyLimitExceeded,
       isHalfDayConflict,
       isHalfDayOutError,
       isHalfDayInError,
       isMissingHalfDayLeaveType,
+      isMissingLeaveType: false,
       issues,
       primaryIssue: issues[0] || null,
       friendlyMessage,
@@ -976,7 +1070,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   const rowsWithIssues = useMemo(() => {
     return rows.filter(r => getRowValidation(r).hasIssue);
-  }, [rows, holidayMap, dateOccurrences, userShiftStartTime, userShiftEndTime, isOpClaim]);
+  }, [rows, holidayMap, dateOccurrences, userShiftStartTime, userShiftEndTime, isOpClaim, monthlyLateEarlyData, attendancePolicy]);
 
   const rowsWithIssuesCount = rowsWithIssues.length;
 
@@ -2003,8 +2097,27 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
 
       if (status === 'leave') {
+        const cleanDate = toSafeStr(target.date).trim();
+        const isWkOrHol =
+          isSat ||
+          isSun ||
+          (cleanDate && isWeekendDay(cleanDate)) ||
+          (!target.holidayUnmarkedByUser && Boolean(cleanDate && holidayMap.has(cleanDate)));
+
         target.isLeave = true;
-        target.leaveType = target.leaveType || leaveCategories[0]?.name || 'Full Day';
+        if (isWkOrHol) {
+          // Leaves only apply to working days; never assign/deduct leave category on weekends/holidays
+          target.leaveType = undefined;
+        } else if (current.isLeave && toSafeStr(current.leaveType).trim()) {
+          target.leaveType = current.leaveType;
+        } else {
+          // Pick first leave category (sorted A-Z) that still has available balance
+          const firstAvailableCat = leaveCategories.find((cat) => {
+            const isHalfCat = cat.id === 'half_day' || cat.name.toLowerCase().includes('half');
+            return getLeaveCategoryAvailability(cat.name, current, isHalfCat ? 0.5 : 1).canSelect;
+          });
+          target.leaveType = firstAvailableCat?.name || undefined;
+        }
         target.isHoliday = false;
         target.holidayName = undefined;
         target.holidayMarkedByUser = false;
@@ -2145,6 +2258,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const updateRowLeaveType = (index: number, leaveType: string) => {
+    const currentRow = rows[index];
+    if (!currentRow) return;
+    if (isDateWeekendOrHolidayForLeave(currentRow)) return;
+    if (leaveType) {
+      const isHalfCat = leaveType.toLowerCase().includes('half');
+      const avail = getLeaveCategoryAvailability(leaveType, currentRow, isHalfCat ? 0.5 : 1);
+      const isSame = toSafeStr(currentRow.leaveType).trim().toLowerCase() === leaveType.trim().toLowerCase();
+      if (!avail.canSelect && !isSame) return;
+    }
     markUserModified();
     setRows(prevRows => {
       const updated = [...prevRows];
@@ -2152,13 +2274,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       updated[index] = {
         ...updated[index],
         isLeave: true,
-        leaveType,
+        leaveType: leaveType || undefined,
       };
       return updated;
     });
   };
 
   const updateRowHalfDayLeaveType = (index: number, halfDayLeaveType: string) => {
+    const currentRow = rows[index];
+    if (!currentRow) return;
+    if (halfDayLeaveType) {
+      const avail = getLeaveCategoryAvailability(halfDayLeaveType, currentRow, 0.5);
+      const isSame = toSafeStr(currentRow.halfDayLeaveType).trim().toLowerCase() === halfDayLeaveType.trim().toLowerCase();
+      if (!avail.canSelect && !isSame) return;
+    }
     markUserModified();
     setRows(prevRows => {
       const updated = [...prevRows];
@@ -2322,7 +2451,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const holMatch = cleanDate ? holidayMap.get(cleanDate) : undefined;
         const checkHol = Boolean(holMatch) || newDow === 'Sun';
 
-        if (!target.isLeave) {
+        if (target.isLeave) {
+          const newIsWkOrHol = newDow === 'Sat' || newDow === 'Sun' || checkHol;
+          if (newIsWkOrHol) {
+            target.leaveType = undefined;
+          } else if (!target.leaveType) {
+            const firstAvailableCat = leaveCategories.find((cat) => {
+              const isHalfCat = cat.id === 'half_day' || cat.name.toLowerCase().includes('half');
+              return getLeaveCategoryAvailability(cat.name, current, isHalfCat ? 0.5 : 1).canSelect;
+            });
+            target.leaveType = firstAvailableCat?.name || undefined;
+          }
+        } else {
           if (checkHol) {
             target.isHoliday = true;
             const holName = holMatch?.name || (newDow === 'Sun' ? 'Sunday' : 'Holiday');
@@ -2923,8 +3063,74 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   }, [rows, holidayMap, isOpClaim]);
 
   const userLeaveBalances = useMemo(() => {
-    return computeUserLeaveBalances(userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole);
-  }, [userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole]);
+    return computeUserLeaveBalances(
+      userClaimsHistory,
+      leaveCategories,
+      claimYear,
+      rows,
+      userRelevantRole,
+      holidayDateSet
+    );
+  }, [userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole, holidayDateSet]);
+
+  const getLeaveCategoryAvailability = (
+    catName: string,
+    currentRow: OvertimeRow,
+    requiredDeduction: number
+  ): {
+    canSelect: boolean;
+    remainingAfterAllRows: number | null;
+    isUnlimited: boolean;
+    totalAllowed: number | null;
+    used: number;
+  } => {
+    const cleanTarget = catName.trim().toLowerCase();
+    const balItem = userLeaveBalances.find(
+      b =>
+        b.categoryName.toLowerCase() === cleanTarget ||
+        b.categoryId.toLowerCase() === cleanTarget
+    );
+    if (!balItem || balItem.isUnlimited || balItem.totalAllowed === null) {
+      return {
+        canSelect: true,
+        remainingAfterAllRows: null,
+        isUnlimited: true,
+        totalAllowed: null,
+        used: balItem?.used ?? 0,
+      };
+    }
+
+    const isWorkingLeaveRow = !isDateWeekendOrHolidayForLeave(currentRow);
+    let currentRowContribution = 0;
+    if (isWorkingLeaveRow) {
+      if (
+        currentRow.isLeave &&
+        toSafeStr(currentRow.leaveType).trim().toLowerCase() === balItem.categoryName.toLowerCase()
+      ) {
+        const isHalfCat =
+          balItem.categoryId === 'half_day' ||
+          balItem.categoryName.toLowerCase().includes('half');
+        currentRowContribution = isHalfCat ? 0.5 : 1;
+      } else if (
+        !currentRow.isLeave &&
+        currentRow.halfDaySession &&
+        toSafeStr(currentRow.halfDayLeaveType).trim().toLowerCase() === balItem.categoryName.toLowerCase()
+      ) {
+        currentRowContribution = 0.5;
+      }
+    }
+
+    const availableBeforeThisRow =
+      Math.round((balItem.totalAllowed - balItem.used + currentRowContribution) * 100) / 100;
+    const canSelect = availableBeforeThisRow > 0 && availableBeforeThisRow >= requiredDeduction;
+    return {
+      canSelect,
+      remainingAfterAllRows: Math.max(0, balItem.balance ?? 0),
+      isUnlimited: false,
+      totalAllowed: balItem.totalAllowed,
+      used: balItem.used,
+    };
+  };
 
   const summary = useMemo(() => {
     if (isOpClaim) {
@@ -4871,78 +5077,125 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         </div>
 
                         {/* Leave Mode Panel */}
-                        {isLeave && (
-                          <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 space-y-2.5 text-xs flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-sky-900 dark:text-sky-200 inline-flex items-center gap-1.5">
-                                <CalendarOff className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                                <span>On Leave</span>
-                              </span>
-                              <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                                Excluded from PDF
-                              </span>
-                            </div>
+                        {isLeave && (() => {
+                          const isLeaveNonWorkingDay = isDateWeekendOrHolidayForLeave(row);
+                          const selectedLeaveType = isLeaveNonWorkingDay ? '' : toSafeStr(row.leaveType).trim();
+                          const matchedBal = selectedLeaveType
+                            ? userLeaveBalances.find(
+                                (b) => b.categoryName.toLowerCase() === selectedLeaveType.toLowerCase()
+                              )
+                            : null;
 
-                            <div className="grid grid-cols-2 gap-2 items-center">
-                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Leave Type:</label>
-                              <select
-                                value={row.leaveType || leaveCategories[0]?.name || 'Full Day'}
-                                onChange={e => updateRowLeaveType(index, e.target.value)}
-                                className="rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer"
-                              >
-                                {leaveCategories.map((cat) => (
-                                  <option key={cat.id} value={cat.name}>
-                                    {cat.name}
-                                  </option>
-                                ))}
-                                {row.leaveType &&
-                                  !leaveCategories.some(
-                                    (cat) => cat.name.toLowerCase() === row.leaveType?.toLowerCase()
-                                  ) && (
-                                    <option value={row.leaveType}>{row.leaveType}</option>
-                                  )}
-                              </select>
-                            </div>
+                          return (
+                            <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 space-y-2.5 text-xs flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-sky-900 dark:text-sky-200 inline-flex items-center gap-1.5">
+                                  <CalendarOff className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                                  <span>On Leave</span>
+                                </span>
+                                <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                                  Excluded from PDF
+                                </span>
+                              </div>
 
-                            {(() => {
-                              const currentLeaveLabel = (row.leaveType || leaveCategories[0]?.name || 'Full Day').toLowerCase();
-                              const matchedBal = userLeaveBalances.find(
-                                (b) => b.categoryName.toLowerCase() === currentLeaveLabel
-                              );
-                              if (!matchedBal) return null;
-                              return (
-                                <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between text-[11px] tabular-nums">
-                                  <span className="text-slate-600 dark:text-slate-300 font-medium">
-                                    {matchedBal.categoryName} ({claimYear})
-                                  </span>
-                                  {matchedBal.isUnlimited ? (
-                                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                                      Used {matchedBal.used} &bull; Unlimited
-                                    </span>
-                                  ) : (
-                                    <span
-                                      className={`font-semibold ${
-                                        (matchedBal.balance ?? 0) < 0
-                                          ? 'text-rose-600 dark:text-rose-400'
-                                          : 'text-emerald-700 dark:text-emerald-400'
+                              {isLeaveNonWorkingDay ? (
+                                <div className="px-2.5 py-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-sky-200/80 dark:border-sky-800/60 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                  Weekend / Public Holiday &mdash; Leave categories apply to working days only. This day is not deducted from your leave balance.
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-2 gap-2 items-center">
+                                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                      Leave Type:
+                                    </label>
+                                    <select
+                                      value={selectedLeaveType}
+                                      onChange={e => updateRowLeaveType(index, e.target.value)}
+                                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer ${
+                                        hasVisualIssue && val.isMissingLeaveType
+                                          ? 'border-rose-500 ring-1 ring-rose-400'
+                                          : 'border-sky-300 dark:border-sky-700'
                                       }`}
                                     >
-                                      Used {matchedBal.used} / {matchedBal.totalAllowed} &bull; Bal {matchedBal.balance}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })()}
+                                      {!selectedLeaveType && (
+                                        <option value="">Select leave...</option>
+                                      )}
+                                      {leaveCategories.map((cat) => {
+                                        const isHalfCat =
+                                          cat.id === 'half_day' ||
+                                          cat.name.toLowerCase().includes('half');
+                                        const avail = getLeaveCategoryAvailability(
+                                          cat.name,
+                                          row,
+                                          isHalfCat ? 0.5 : 1
+                                        );
+                                        const isSelected =
+                                          selectedLeaveType.toLowerCase() === cat.name.toLowerCase();
+                                        const isDisabled = !avail.canSelect && !isSelected;
+                                        return (
+                                          <option
+                                            key={cat.id}
+                                            value={cat.name}
+                                            disabled={isDisabled}
+                                            style={
+                                              isDisabled
+                                                ? { color: '#9ca3af', backgroundColor: '#f3f4f6' }
+                                                : undefined
+                                            }
+                                            className={
+                                              isDisabled
+                                                ? 'text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800'
+                                                : ''
+                                            }
+                                          >
+                                            {cat.name}{isDisabled ? ' (0 balance)' : ''}
+                                          </option>
+                                        );
+                                      })}
+                                      {selectedLeaveType &&
+                                        !leaveCategories.some(
+                                          (cat) => cat.name.toLowerCase() === selectedLeaveType.toLowerCase()
+                                        ) && (
+                                          <option value={selectedLeaveType}>{selectedLeaveType}</option>
+                                        )}
+                                    </select>
+                                  </div>
 
-                            <input
-                              type="text"
-                              value={toSafeStr(row.reason)}
-                              onChange={e => updateRowField(index, 'reason', e.target.value)}
-                              placeholder="Optional leave note (not printed)..."
-                              className="w-full rounded-lg border border-sky-200 dark:border-sky-800/60 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                            />
-                          </div>
-                        )}
+                                  {matchedBal && (
+                                    <div className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between text-[11px] tabular-nums">
+                                      <span className="text-slate-600 dark:text-slate-300 font-medium">
+                                        {matchedBal.categoryName} ({claimYear})
+                                      </span>
+                                      {matchedBal.isUnlimited ? (
+                                        <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                                          Used {matchedBal.used} &bull; Unlimited
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={`font-semibold ${
+                                            Math.max(0, matchedBal.balance ?? 0) <= 0
+                                              ? 'text-slate-400 dark:text-slate-500'
+                                              : 'text-emerald-700 dark:text-emerald-400'
+                                          }`}
+                                        >
+                                          Used {matchedBal.used} / {matchedBal.totalAllowed} &bull; Bal {Math.max(0, matchedBal.balance ?? 0)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+
+                              <input
+                                type="text"
+                                value={toSafeStr(row.reason)}
+                                onChange={e => updateRowField(index, 'reason', e.target.value)}
+                                placeholder="Optional leave note (not printed)..."
+                                className="w-full rounded-lg border border-sky-200 dark:border-sky-800/60 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                              />
+                            </div>
+                          );
+                        })()}
 
                         {/* Holiday Banner */}
                         {!isLeave && isHol && (
@@ -5100,16 +5353,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 </div>
                               </div>
 
-                              {/* Half Day Leave Session Detection & 0.5 Privilege / Casual Leave Deduction */}
+                              {/* Half Day Leave Session Detection & 0.5 Deduction Across All Leave Categories (A-Z) */}
                               {halfDayInfo.session && !halfDayInfo.isConflictBothSessions && (() => {
-                                const privCat = leaveCategories.find(
-                                  c => c.id === 'privilege_leave' || c.name.toLowerCase().includes('privilege')
-                                );
-                                const casCat = leaveCategories.find(
-                                  c => c.id === 'casual_leave' || c.name.toLowerCase().includes('casual')
-                                );
-                                const privOptionValue = privCat?.name || 'Privilege Leave';
-                                const casOptionValue = casCat?.name || 'Casual Leave';
                                 const selectedVal = toSafeStr(row.halfDayLeaveType).trim();
                                 const matchedHdBal = selectedVal
                                   ? userLeaveBalances.find(
@@ -5148,8 +5393,35 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                         }`}
                                       >
                                         <option value="">Select leave...</option>
-                                        <option value={privOptionValue}>{privOptionValue}</option>
-                                        <option value={casOptionValue}>{casOptionValue}</option>
+                                        {leaveCategories.map((cat) => {
+                                          const avail = getLeaveCategoryAvailability(cat.name, row, 0.5);
+                                          const isSelected =
+                                            selectedVal.toLowerCase() === cat.name.toLowerCase();
+                                          const isDisabled = !avail.canSelect && !isSelected;
+                                          return (
+                                            <option
+                                              key={cat.id}
+                                              value={cat.name}
+                                              disabled={isDisabled}
+                                              style={
+                                                isDisabled
+                                                  ? { color: '#9ca3af', backgroundColor: '#f3f4f6' }
+                                                  : undefined
+                                              }
+                                              className={
+                                                isDisabled
+                                                  ? 'text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800'
+                                                  : ''
+                                              }
+                                            >
+                                              {cat.name}{isDisabled ? ' (0 balance)' : ''}
+                                            </option>
+                                          );
+                                        })}
+                                        {selectedVal &&
+                                          !leaveCategories.some(
+                                            cat => cat.name.toLowerCase() === selectedVal.toLowerCase()
+                                          ) && <option value={selectedVal}>{selectedVal}</option>}
                                       </select>
                                     </div>
 
@@ -5165,12 +5437,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                         ) : (
                                           <span
                                             className={`font-semibold ${
-                                              (matchedHdBal.balance ?? 0) < 0
-                                                ? 'text-rose-600 dark:text-rose-400'
+                                              Math.max(0, matchedHdBal.balance ?? 0) <= 0
+                                                ? 'text-slate-400 dark:text-slate-500'
                                                 : 'text-emerald-700 dark:text-emerald-400'
                                             }`}
                                           >
-                                            Used {matchedHdBal.used} / {matchedHdBal.totalAllowed} &bull; Bal {matchedHdBal.balance}
+                                            Used {matchedHdBal.used} / {matchedHdBal.totalAllowed} &bull; Bal {Math.max(0, matchedHdBal.balance ?? 0)}
                                           </span>
                                         )}
                                       </div>
@@ -5179,44 +5451,73 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 );
                               })()}
 
-                              {/* Late Arrival / Early Departure Manager Approval Gate (Applies to OT & OP) */}
-                              {attFlags.needsManagerApproval && (
-                                <div
-                                  className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
-                                    row.approvedByManager
-                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
-                                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                    {attFlags.isLate && (
-                                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
-                                        Late
-                                      </span>
-                                    )}
-                                    {attFlags.isEarlyDep && (
-                                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
-                                        Early Dep.
-                                      </span>
-                                    )}
-                                    <span className="font-semibold">
-                                      {row.approvedByManager
-                                        ? 'Manager approval granted'
-                                        : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
-                                    </span>
-                                  </div>
+                              {/* Late Arrival / Early Departure Monthly Combined Quota & Manager Approval Gate */}
+                              {attFlags.needsManagerApproval && (() => {
+                                const rowLateEarlyStatus = monthlyLateEarlyData.rowStatusById.get(row.id);
+                                const isQuotaExceeded = Boolean(rowLateEarlyStatus?.exceedsMonthlyQuota);
+                                const maxCapLabel = attendancePolicy.isUnlimited
+                                  ? '∞'
+                                  : String(attendancePolicy.monthlyLateEarlyMaxTotal).padStart(2, '0');
+                                const rowCountDisplay = rowLateEarlyStatus?.cumulativeAfterRow ?? monthlyLateEarlyData.summary.combinedUsed;
 
-                                  <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(row.approvedByManager)}
-                                      onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
-                                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
-                                    />
-                                    <span>Approved by Manager</span>
-                                  </label>
-                                </div>
-                              )}
+                                return (
+                                  <div
+                                    className={`p-2.5 rounded-xl border text-[11px] space-y-1.5 transition ${
+                                      isQuotaExceeded
+                                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-950 dark:text-rose-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white'
+                                        : row.approvedByManager
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                        : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                        {attFlags.isLate && (
+                                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                            Late
+                                          </span>
+                                        )}
+                                        {attFlags.isEarlyDep && (
+                                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                            Early Dep.
+                                          </span>
+                                        )}
+                                        <span className="font-semibold">
+                                          {isQuotaExceeded
+                                            ? `Monthly limit exceeded (${rowCountDisplay}/${maxCapLabel})`
+                                            : row.approvedByManager
+                                            ? 'Manager approval granted'
+                                            : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
+                                        </span>
+                                      </div>
+
+                                      {!isQuotaExceeded && (
+                                        <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
+                                          <input
+                                            type="checkbox"
+                                            checked={Boolean(row.approvedByManager)}
+                                            onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
+                                            className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
+                                          />
+                                          <span>Approved by Manager</span>
+                                        </label>
+                                      )}
+                                    </div>
+
+                                    <div className="text-[10px] opacity-85 tabular-nums flex items-center justify-between gap-2 flex-wrap">
+                                      <span>
+                                        Monthly Quota: {String(monthlyLateEarlyData.summary.combinedUsed).padStart(2, '0')} / {maxCapLabel} combined
+                                        {' '}(Late {monthlyLateEarlyData.summary.lateCount} + Early Dep. {monthlyLateEarlyData.summary.earlyDepCount})
+                                      </span>
+                                      {isQuotaExceeded && (
+                                        <span className="font-bold text-rose-700 dark:text-rose-300">
+                                          Cannot claim above {maxCapLabel}/mo
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
 
                             {/* Friendly Inline Error Guidance */}
                             {hasVisualIssue && val.friendlyMessage && (

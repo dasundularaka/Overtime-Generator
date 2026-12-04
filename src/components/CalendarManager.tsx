@@ -1136,8 +1136,10 @@ export const CalendarManager: React.FC = () => {
                   {inspectedDay.submission.row.isLeave ? (
                     <div className="text-xs text-rose-900 dark:text-rose-200 space-y-1">
                       <div>
-                        <span className="font-semibold">Leave Category:</span>{' '}
-                        {inspectedDay.submission.row.leaveType || 'Leave'}
+                        <span className="font-semibold">Leave Status:</span>{' '}
+                        {inspectedDay.holiday || inspectedDay.isSat || inspectedDay.isSun
+                          ? 'Off-Day Leave (No deduction — Weekend / Holiday)'
+                          : inspectedDay.submission.row.leaveType || 'Leave'}
                       </div>
                       {inspectedDay.submission.row.reason && (
                         <div>

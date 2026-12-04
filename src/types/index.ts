@@ -413,6 +413,7 @@ export type AuditActionType =
   | 'CALENDAR_SETTINGS_UPDATE'
   | 'ANIMATION_SETTINGS_UPDATE'
   | 'THEME_SETTINGS_UPDATE'
+  | 'ATTENDANCE_POLICY_UPDATE'
   | 'DATA_BACKUP_EXPORT'
   | 'DATA_BACKUP_RESTORE'
   | 'DATA_FACTORY_RESET'
@@ -553,6 +554,18 @@ export interface ThemePreferences {
   reduceTransparency: boolean;
   underlineLinks: boolean;
   updatedAt?: string;
+}
+
+// ---------------- Attendance Policy & Monthly Quotas ----------------
+
+export interface AttendancePolicySettings {
+  id: 'attendancePolicy';
+  /** Maximum combined count of Late Attendance + Early Departure occurrences per calendar month (not each). Default: 3 */
+  monthlyLateEarlyMaxTotal: number;
+  /** Optional Super Admin toggle to allow unlimited Late / Early Departure occurrences per month */
+  isUnlimited: boolean;
+  updatedAt: string;
+  updatedBy?: string;
 }
 
 

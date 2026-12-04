@@ -48,17 +48,20 @@ import {
   CalendarOff,
   Edit2,
   X,
+  Lock,
 } from 'lucide-react';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { PasswordResetModal } from './PasswordResetModal';
 import {
   AppSettings,
+  AttendancePolicySettings,
   ClaimRecord,
   FireworksStyle,
   FirstDayOfWeek,
   FontFamily,
   HighContrastVariant,
+  Holiday,
   HolidayCategory,
   HolidayCategoryColorKey,
   LampStyle,
@@ -84,6 +87,13 @@ import {
   computeUserLeaveBalances,
 } from '../services/leaveService';
 import {
+  DEFAULT_ATTENDANCE_POLICY_SETTINGS,
+  computeMonthlyLateEarlyUsage,
+  getCachedAttendancePolicySettings,
+  saveAttendancePolicySettings,
+  subscribeToAttendancePolicySettings,
+} from '../services/attendancePolicyService';
+import {
   HOLIDAY_COLOR_PALETTE,
   subscribeToHolidayCategories,
   saveHolidayCategory,
@@ -95,7 +105,7 @@ import {
   saveCalendarSettings,
   getFirstDayOfWeekLabel,
 } from '../services/calendarSettingsService';
-import { saveHoliday, seedStandardHolidays } from '../services/holidayService';
+import { DEFAULT_ANNUAL_HOLIDAYS, saveHoliday, seedStandardHolidays, subscribeToHolidays } from '../services/holidayService';
 import {
   getSettings,
   saveSettings,
@@ -105,7 +115,7 @@ import {
   resetAllApplicationData,
   getActiveTemplate,
 } from '../utils/storage';
-import { DAYS_FULL, DAYS_SHORT } from '../utils/timeCalculations';
+import { DAYS_FULL, DAYS_SHORT, MONTH_NAMES } from '../utils/timeCalculations';
 import { subscribeToTemplates, setDefaultTemplateInFirestore } from '../services/templateService';
 import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
@@ -595,11 +605,34 @@ export const SettingsPage: React.FC = () => {
     return () => unsub();
   }, []);
 
-  // Leave Categories & User Leave Balance State
+  // Leave Categories, Attendance Monthly Limits & User Leave Balance State
   const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
   const [roleRates, setRoleRates] = useState<RoleRate[]>([]);
   const [userClaimsForLeave, setUserClaimsForLeave] = useState<ClaimRecord[]>([]);
+  const [calendarHolidaysForLeave, setCalendarHolidaysForLeave] = useState<Holiday[]>(() =>
+    DEFAULT_ANNUAL_HOLIDAYS.map((h, idx) => ({
+      ...h,
+      id: h.date || `hol_${idx}`,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }))
+  );
   const [leaveBalanceYear, setLeaveBalanceYear] = useState<number>(() => new Date().getFullYear());
+  const [lateEarlyMonthIdx, setLateEarlyMonthIdx] = useState<number>(() => new Date().getMonth());
+  const [attendancePolicy, setAttendancePolicy] = useState<AttendancePolicySettings>(() =>
+    getCachedAttendancePolicySettings()
+  );
+  const [policyMaxInput, setPolicyMaxInput] = useState<string>(() =>
+    String(getCachedAttendancePolicySettings().monthlyLateEarlyMaxTotal)
+  );
+  const [policyUnlimitedInput, setPolicyUnlimitedInput] = useState<boolean>(() =>
+    Boolean(getCachedAttendancePolicySettings().isUnlimited)
+  );
+  const [isSavingAttPolicy, setIsSavingAttPolicy] = useState(false);
+  const [attPolicyFeedback, setAttPolicyFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const [editingLeaveId, setEditingLeaveId] = useState<string | null>(null);
   const [leaveCatName, setLeaveCatName] = useState('');
   const [leaveCatShortName, setLeaveCatShortName] = useState('');
@@ -619,6 +652,22 @@ export const SettingsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    return subscribeToHolidays((list) => {
+      if (list.length > 0) {
+        setCalendarHolidaysForLeave(list);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return subscribeToAttendancePolicySettings((cfg) => {
+      setAttendancePolicy(cfg);
+      setPolicyMaxInput(String(cfg.monthlyLateEarlyMaxTotal));
+      setPolicyUnlimitedInput(Boolean(cfg.isUnlimited));
+    });
+  }, []);
+
+  useEffect(() => {
     fetchRoleRatesFromFirestore().then(setRoleRates).catch(() => {});
     return subscribeToRoleRates(setRoleRates);
   }, []);
@@ -630,6 +679,15 @@ export const SettingsPage: React.FC = () => {
       setUserClaimsForLeave
     );
   }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
+
+  const holidayDateSetForLeave = useMemo(() => {
+    const s = new Set<string>();
+    calendarHolidaysForLeave.forEach((h) => {
+      const ds = (h?.date || '').trim();
+      if (ds) s.add(ds);
+    });
+    return s;
+  }, [calendarHolidaysForLeave]);
 
   const matchedUserRole = useMemo(
     () => matchUserRoleRate(userProfile, roleRates),
@@ -643,10 +701,95 @@ export const SettingsPage: React.FC = () => {
         leaveCategories,
         leaveBalanceYear,
         undefined,
-        matchedUserRole
+        matchedUserRole,
+        holidayDateSetForLeave
       ),
-    [userClaimsForLeave, leaveCategories, leaveBalanceYear, matchedUserRole]
+    [userClaimsForLeave, leaveCategories, leaveBalanceYear, matchedUserRole, holidayDateSetForLeave]
   );
+
+  const myMonthlyLateEarly = useMemo(
+    () =>
+      computeMonthlyLateEarlyUsage(
+        userClaimsForLeave,
+        leaveBalanceYear,
+        lateEarlyMonthIdx,
+        attendancePolicy,
+        {
+          shiftStartTime: userProfile?.shiftStartTime,
+          shiftEndTime: userProfile?.shiftEndTime,
+          holidayDates: holidayDateSetForLeave,
+        }
+      ).summary,
+    [
+      userClaimsForLeave,
+      leaveBalanceYear,
+      lateEarlyMonthIdx,
+      attendancePolicy,
+      userProfile?.shiftStartTime,
+      userProfile?.shiftEndTime,
+      holidayDateSetForLeave,
+    ]
+  );
+
+  const handleSaveAttendancePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSuperAdmin || isSavingAttPolicy) return;
+    const numericVal = Number(policyMaxInput);
+    if (!policyUnlimitedInput && (!Number.isFinite(numericVal) || numericVal < 0 || numericVal > 31)) {
+      setAttPolicyFeedback({
+        type: 'error',
+        text: 'Please enter a monthly combined limit between 0 and 31, or select Unlimited.',
+      });
+      return;
+    }
+
+    setIsSavingAttPolicy(true);
+    setAttPolicyFeedback(null);
+    const prev = attendancePolicy;
+    try {
+      const saved = await saveAttendancePolicySettings(
+        {
+          monthlyLateEarlyMaxTotal: policyUnlimitedInput
+            ? prev.monthlyLateEarlyMaxTotal
+            : Math.floor(numericVal),
+          isUnlimited: policyUnlimitedInput,
+        },
+        userProfile?.name || currentUser?.email || 'Super Admin'
+      );
+
+      recordAuditLog({
+        action: 'ATTENDANCE_POLICY_UPDATE',
+        actionLabel: 'Updated Monthly Late & Early Departure Allocation',
+        targetType: 'leave',
+        targetId: 'attendancePolicy',
+        targetDescription: saved.isUnlimited
+          ? 'Monthly Late + Early Departure Limit: Unlimited'
+          : `Monthly Late + Early Departure Combined Limit: ${String(saved.monthlyLateEarlyMaxTotal).padStart(2, '0')} / month`,
+        beforeState: {
+          monthlyLateEarlyMaxTotal: prev.monthlyLateEarlyMaxTotal,
+          isUnlimited: prev.isUnlimited,
+        },
+        afterState: {
+          monthlyLateEarlyMaxTotal: saved.monthlyLateEarlyMaxTotal,
+          isUnlimited: saved.isUnlimited,
+        },
+      });
+
+      setAttPolicyFeedback({
+        type: 'success',
+        text: saved.isUnlimited
+          ? 'Monthly Late & Early Departure allocation updated to Unlimited.'
+          : `Saved combined monthly limit: ${String(saved.monthlyLateEarlyMaxTotal).padStart(2, '0')} occurrences / month (Late + Early Dep. total).`,
+      });
+    } catch (err: any) {
+      setAttPolicyFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to save monthly Late & Early Departure allocation.',
+      });
+    } finally {
+      setIsSavingAttPolicy(false);
+    }
+  };
 
   const resetLeaveForm = () => {
     setEditingLeaveId(null);
@@ -2818,10 +2961,11 @@ export const SettingsPage: React.FC = () => {
                 {/* Overall Quick KPIs */}
                 {(() => {
                   const limitedItems = myLeaveBalances.filter((b) => !b.isUnlimited);
-                  const totalQuota = limitedItems.reduce((acc, b) => acc + (b.totalAllowed || 0), 0);
-                  const totalUsedAll = myLeaveBalances.reduce((acc, b) => acc + b.used, 0);
-                  const totalLimitedUsed = limitedItems.reduce((acc, b) => acc + b.used, 0);
-                  const totalBalance = totalQuota - totalLimitedUsed;
+                  const totalQuota = Math.round(limitedItems.reduce((acc, b) => acc + (b.totalAllowed || 0), 0) * 100) / 100;
+                  const totalUsedAll = Math.round(myLeaveBalances.reduce((acc, b) => acc + b.used, 0) * 100) / 100;
+                  const totalBalance = Math.round(
+                    limitedItems.reduce((acc, b) => acc + Math.max(0, b.balance ?? 0), 0) * 100
+                  ) / 100;
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hc-dark:bg-black hc-light:bg-white">
@@ -2852,6 +2996,79 @@ export const SettingsPage: React.FC = () => {
                   );
                 })()}
 
+                {/* Monthly Late Attendance & Early Departure Combined Quota Card */}
+                <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hc-dark:bg-black hc-light:bg-white space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white hc-light:text-black">
+                        Monthly Late Attendance &amp; Early Departure Allocation
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Combined monthly cap across Late Arrival (08:16–08:30 AM) and Early Departure (03:16–04:44 PM)
+                      </p>
+                    </div>
+                    <select
+                      aria-label="Late & Early Departure Month"
+                      value={lateEarlyMonthIdx}
+                      onChange={(e) => setLateEarlyMonthIdx(Number(e.target.value))}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                    >
+                      {MONTH_NAMES.map((mName, idx) => (
+                        <option key={mName} value={idx}>
+                          {mName} {leaveBalanceYear}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
+                        Monthly Cap (Both Combined)
+                      </span>
+                      <span className="mt-0.5 font-bold text-sm text-slate-900 dark:text-white block">
+                        {myMonthlyLateEarly.isUnlimited
+                          ? 'Unlimited'
+                          : `${String(myMonthlyLateEarly.maxAllowed ?? 3).padStart(2, '0')} Total`}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
+                        Late Arrivals Used
+                      </span>
+                      <span className="mt-0.5 font-bold text-sm text-rose-700 dark:text-rose-300 block">
+                        {String(myMonthlyLateEarly.lateCount).padStart(2, '0')}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
+                        Early Departures Used
+                      </span>
+                      <span className="mt-0.5 font-bold text-sm text-rose-700 dark:text-rose-300 block">
+                        {String(myMonthlyLateEarly.earlyDepCount).padStart(2, '0')}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
+                        Remaining ({MONTH_NAMES[lateEarlyMonthIdx]})
+                      </span>
+                      <span
+                        className={`mt-0.5 font-bold text-sm block ${
+                          myMonthlyLateEarly.isUnlimited
+                            ? 'text-indigo-700 dark:text-indigo-300'
+                            : (myMonthlyLateEarly.remaining ?? 0) === 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {myMonthlyLateEarly.isUnlimited
+                          ? 'Unlimited'
+                          : `${String(myMonthlyLateEarly.remaining ?? 0).padStart(2, '0')} Left (${myMonthlyLateEarly.combinedUsed} Used)`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Per-Category Leave Breakdown */}
                 {myLeaveBalances.length === 0 ? (
                   <div className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -2863,7 +3080,7 @@ export const SettingsPage: React.FC = () => {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-zinc-950 hc-light:bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
-                            <th className="py-3 px-4">Leave Category</th>
+                            <th className="py-3 px-4">Leave Category (A&ndash;Z)</th>
                             <th className="py-3 px-4 text-right">Total Allowed</th>
                             <th className="py-3 px-4 text-right">Used</th>
                             <th className="py-3 px-4 text-right">Balance</th>
@@ -2872,10 +3089,10 @@ export const SettingsPage: React.FC = () => {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                           {myLeaveBalances.map((item) => {
                             const catMeta = leaveCategories.find((c) => c.id === item.categoryId);
+                            const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
+                            const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
                             const isLow =
-                              !item.isUnlimited && item.balance !== null && item.balance <= 2 && item.balance >= 0;
-                            const isOver =
-                              !item.isUnlimited && item.balance !== null && item.balance < 0;
+                              !item.isUnlimited && safeBalance !== null && safeBalance > 0 && safeBalance <= 2;
                             const pct =
                               !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
                                 ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
@@ -2900,8 +3117,8 @@ export const SettingsPage: React.FC = () => {
                                     <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                                       <div
                                         className={`h-full rounded-full transition-all ${
-                                          isOver
-                                            ? 'bg-rose-600'
+                                          isEmpty
+                                            ? 'bg-slate-400'
                                             : isLow
                                             ? 'bg-amber-500'
                                             : 'bg-emerald-500'
@@ -2929,14 +3146,14 @@ export const SettingsPage: React.FC = () => {
                                   ) : (
                                     <span
                                       className={
-                                        isOver
-                                          ? 'text-rose-600 dark:text-rose-400'
+                                        isEmpty
+                                          ? 'text-slate-400 dark:text-slate-500'
                                           : isLow
                                           ? 'text-amber-600 dark:text-amber-400'
                                           : 'text-emerald-700 dark:text-emerald-400'
                                       }
                                     >
-                                      {item.balance} Days
+                                      {safeBalance} Days
                                     </span>
                                   )}
                                 </td>
@@ -3183,6 +3400,111 @@ export const SettingsPage: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Super Admin Monthly Allocation: Late Attendance & Early Departure */}
+                <form
+                  onSubmit={handleSaveAttendancePolicy}
+                  className="p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hc-dark:bg-black hc-light:bg-white space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
+                          Late Attendance &amp; Early Departure &mdash; Monthly Allocation
+                        </h3>
+                        {!isSuperAdmin && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                            <Lock className="w-3 h-3" />
+                            <span>Super Admin Only</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 mt-0.5">
+                        Monthly combined maximum for Late Arrival (08:16&ndash;08:30 AM) + Early Departure (03:16&ndash;04:44 PM). Both summed together cannot exceed this limit per calendar month (not per type).
+                      </p>
+                    </div>
+                  </div>
+
+                  {attPolicyFeedback && (
+                    <div
+                      className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+                        attPolicyFeedback.type === 'success'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                          : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                      }`}
+                    >
+                      {attPolicyFeedback.type === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{attPolicyFeedback.text}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor="lateEarlyMaxInput"
+                        className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Combined Monthly Limit (Late + Early Dep. Sum)
+                      </label>
+                      <input
+                        id="lateEarlyMaxInput"
+                        type="number"
+                        min={0}
+                        max={31}
+                        disabled={!isSuperAdmin || policyUnlimitedInput}
+                        value={policyUnlimitedInput ? '' : policyMaxInput}
+                        placeholder={policyUnlimitedInput ? 'Unlimited' : '3'}
+                        onChange={(e) => setPolicyMaxInput(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-400 text-xs font-bold text-slate-900 dark:text-white tabular-nums outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3 flex items-center h-[38px]">
+                      <label
+                        className={`inline-flex items-center gap-2 select-none ${
+                          isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!isSuperAdmin}
+                          checked={policyUnlimitedInput}
+                          onChange={(e) => setPolicyUnlimitedInput(e.target.checked)}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          Unlimited
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="sm:col-span-4 flex sm:justify-end">
+                      {isSuperAdmin ? (
+                        <button
+                          type="submit"
+                          disabled={isSavingAttPolicy}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60 w-full sm:w-auto"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isSavingAttPolicy ? 'Saving...' : 'Save Monthly Limit'}</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          Active limit:{' '}
+                          <strong className="text-slate-800 dark:text-slate-200">
+                            {attendancePolicy.isUnlimited
+                              ? 'Unlimited'
+                              : `${String(attendancePolicy.monthlyLateEarlyMaxTotal).padStart(2, '0')} / month`}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </form>
               </div>
             )}
 

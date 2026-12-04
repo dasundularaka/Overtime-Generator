@@ -14,11 +14,17 @@ import { db } from '../firebase/config';
 import { ClaimRecord, LeaveBalanceItem, LeaveCategory, OvertimeRow, RoleRate } from '../types';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { getClaims } from '../utils/storage';
+import { DEFAULT_ANNUAL_HOLIDAYS } from './holidayService';
+import { getDayOfWeek, isWeekendDay } from '../utils/timeCalculations';
 
 const LEAVE_CATEGORIES_COLLECTION = 'leaveCategories';
 const LOCAL_CACHE_KEY = 'ot_claim_leave_categories_v1';
 const INITIALIZED_MARKER_KEY = 'ot_claim_leave_categories_seeded_v1';
 const PRIVILEGE_MIGRATION_MARKER_KEY = 'ot_claim_leave_privilege_added_v1';
+
+const DEFAULT_HOLIDAY_DATE_SET = new Set<string>(
+  DEFAULT_ANNUAL_HOLIDAYS.map((h) => h.date)
+);
 
 export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
   {
@@ -94,12 +100,9 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
 ];
 
 export function sortLeaveCategories(list: LeaveCategory[]): LeaveCategory[] {
-  return [...list].sort((a, b) => {
-    const oa = typeof a.order === 'number' ? a.order : 999;
-    const ob = typeof b.order === 'number' ? b.order : 999;
-    if (oa !== ob) return oa - ob;
-    return a.name.localeCompare(b.name);
-  });
+  return [...list].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  );
 }
 
 function normalizeLeaveCategory(raw: Partial<LeaveCategory> & { id: string }): LeaveCategory {
@@ -142,7 +145,7 @@ function readCachedLeaveCategories(): LeaveCategory[] {
   } catch {
     // ignore storage errors
   }
-  return DEFAULT_LEAVE_CATEGORIES;
+  return sortLeaveCategories(DEFAULT_LEAVE_CATEGORIES);
 }
 
 function writeCachedLeaveCategories(categories: LeaveCategory[]): void {
@@ -211,7 +214,7 @@ export function subscribeToLeaveCategories(
           const wasSeededBefore = localStorage.getItem(INITIALIZED_MARKER_KEY) === 'true';
           if (!wasSeededBefore) {
             void ensureInitialSeededIfNeeded();
-            onUpdate(DEFAULT_LEAVE_CATEGORIES);
+            onUpdate(sortLeaveCategories(DEFAULT_LEAVE_CATEGORIES));
           } else {
             writeCachedLeaveCategories([]);
             onUpdate([]);
@@ -544,16 +547,48 @@ export function resolveEffectiveLeaveQuota(
 }
 
 /**
+ * Determines whether a date is a working day eligible for leave deduction
+ * (Mon–Fri excluding weekends and public/bank holidays).
+ */
+export function isWorkingDayForLeave(
+  dateStr: string,
+  row?: Partial<OvertimeRow> | null,
+  holidayDates?: Set<string>
+): boolean {
+  const cleanDate = (dateStr || '').trim();
+  if (!cleanDate) return true;
+  const dow = (row?.dayOfWeek || getDayOfWeek(cleanDate)).trim();
+  if (dow === 'Sat' || dow === 'Sun' || isWeekendDay(cleanDate)) {
+    return false;
+  }
+  if (row?.holidayUnmarkedByUser) {
+    return true;
+  }
+  const effectiveHolidays =
+    holidayDates && holidayDates.size > 0 ? holidayDates : DEFAULT_HOLIDAY_DATE_SET;
+  if (effectiveHolidays.has(cleanDate)) {
+    return false;
+  }
+  if (!row?.isLeave && (row?.isHoliday || row?.holidayMarkedByUser)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Computes Total, Used, and Balance leaves per category for a user in a given year.
- * Accepts optional liveRowsOverlay (from an open ClaimEditor draft) and matched RoleRate
- * ("Different than Usual" overrides). Deducts 1.0 for full leaves and 0.5 for Half Day sessions.
+ * Accepts optional liveRowsOverlay (from an open ClaimEditor draft), matched RoleRate
+ * ("Different than Usual" overrides), and holidayDates Set.
+ * Leaves on weekends or holidays are ignored (never deducted).
+ * Deducts 1.0 for full leaves and 0.5 for Half Day sessions, clamped to >= 0.
  */
 export function computeUserLeaveBalances(
   claims: ClaimRecord[],
   categories: LeaveCategory[],
   year: number,
   liveRowsOverlay?: OvertimeRow[],
-  roleRate?: RoleRate | null
+  roleRate?: RoleRate | null,
+  holidayDates?: Set<string>
 ): LeaveBalanceItem[] {
   const dateMap = buildAuthoritativeDateMap(claims, year);
 
@@ -597,9 +632,13 @@ export function computeUserLeaveBalances(
   }
 
   const usedByCatId = new Map<string, number>();
-  dateMap.forEach(({ row }) => {
+  dateMap.forEach(({ row }, dateStr) => {
     if (!row) return;
+    // Leaves apply strictly to working days — never deduct on weekends or holidays
+    if (!isWorkingDayForLeave(dateStr, row, holidayDates)) return;
+
     if (row.isLeave) {
+      if (!(row.leaveType || '').trim()) return;
       const matched = matchLeaveCategory(row.leaveType, categories);
       if (!matched) return;
       const deduction = matched.id === 'half_day' || (row.leaveType || '').toLowerCase().includes('half') ? 0.5 : 1;
@@ -619,7 +658,7 @@ export function computeUserLeaveBalances(
     const balance =
       isUnlimited || totalAllowed === null
         ? null
-        : Math.round((totalAllowed - used) * 100) / 100;
+        : Math.max(0, Math.round((totalAllowed - used) * 100) / 100);
 
     return {
       categoryId: cat.id,

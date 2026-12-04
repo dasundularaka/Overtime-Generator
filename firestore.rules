@@ -186,14 +186,27 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
     }
 
-    // Global system metadata (OTA release signal, email activity toggles & screen animations)
+    function isValidAttendancePolicySettings(data) {
+      return data.keys().hasAll(['id', 'monthlyLateEarlyMaxTotal', 'isUnlimited', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'monthlyLateEarlyMaxTotal', 'isUnlimited', 'updatedAt', 'updatedBy'])
+        && data.id == 'attendancePolicy'
+        && (data.monthlyLateEarlyMaxTotal is int || data.monthlyLateEarlyMaxTotal is float)
+        && data.monthlyLateEarlyMaxTotal >= 0
+        && data.monthlyLateEarlyMaxTotal <= 31
+        && data.isUnlimited is bool
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+    }
+
+    // Global system metadata (OTA release signal, email activity toggles, screen animations & attendance policy)
     match /systemConfig/{configId} {
       allow get: if isValidConfigId(configId);
       allow list: if false;
       allow create, update: if isValidConfigId(configId) && (
         (configId == 'emailActivitySettings' && isValidEmailActivitySettings(request.resource.data)) ||
         (configId == 'animationSettings' && isValidAnimationSettings(request.resource.data)) ||
-        (configId != 'emailActivitySettings' && configId != 'animationSettings' && isValidAppRelease(request.resource.data))
+        (configId == 'attendancePolicy' && isValidAttendancePolicySettings(request.resource.data)) ||
+        (configId != 'emailActivitySettings' && configId != 'animationSettings' && configId != 'attendancePolicy' && isValidAppRelease(request.resource.data))
       );
       allow delete: if false;
     }
