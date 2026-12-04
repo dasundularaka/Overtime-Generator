@@ -11,8 +11,10 @@ import {
   Lock,
   Unlock,
   Banknote,
+  CalendarOff,
+  ShieldAlert,
 } from 'lucide-react';
-import { RoleRate, ClaimType } from '../types';
+import { RoleRate, ClaimType, LeaveCategory, RoleLeaveOverride } from '../types';
 import { getClaimTypeFormMeta } from '../utils/defaultTemplate';
 import {
   fetchRoleRatesFromFirestore,
@@ -21,12 +23,16 @@ import {
   deleteRoleRate,
   toggleRoleRateLock,
 } from '../utils/branchRoleManager';
+import { subscribeToLeaveCategories } from '../services/leaveService';
+import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
 import { CardGridSkeleton } from './Skeleton';
 
 export const RoleManagement: React.FC = () => {
+  const { isSuperAdmin } = useAuth();
   const [roles, setRoles] = useState<RoleRate[]>([]);
+  const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -41,6 +47,8 @@ export const RoleManagement: React.FC = () => {
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
   const [hourlyRateWorkingDays, setHourlyRateWorkingDays] = useState<number | ''>(0);
   const [daysPaymentNonWorkingDays, setDaysPaymentNonWorkingDays] = useState<number | ''>(0);
+  const [isLeaveOverrideEnabled, setIsLeaveOverrideEnabled] = useState<boolean>(false);
+  const [leaveOverrides, setLeaveOverrides] = useState<Record<string, RoleLeaveOverride>>({});
 
   // Delete State
   const [roleToDelete, setRoleToDelete] = useState<RoleRate | null>(null);
@@ -61,10 +69,35 @@ export const RoleManagement: React.FC = () => {
       setLoading(false);
     });
 
+    const unsubLeaves = subscribeToLeaveCategories(cats => {
+      setLeaveCategories(cats);
+    });
+
     return () => {
       unsub();
+      unsubLeaves();
     };
   }, []);
+
+  const buildMergedOverrides = (existing?: Record<string, RoleLeaveOverride>): Record<string, RoleLeaveOverride> => {
+    const merged: Record<string, RoleLeaveOverride> = {};
+    leaveCategories.forEach(cat => {
+      const ov = existing?.[cat.id];
+      if (ov) {
+        merged[cat.id] = {
+          isUnlimited: Boolean(ov.isUnlimited || ov.annualLimit === null),
+          annualLimit: ov.isUnlimited ? null : (ov.annualLimit ?? cat.annualLimit ?? 0),
+        };
+      } else {
+        const isUnl = Boolean(cat.isUnlimited || cat.annualLimit === null);
+        merged[cat.id] = {
+          isUnlimited: isUnl,
+          annualLimit: isUnl ? null : (cat.annualLimit ?? 0),
+        };
+      }
+    });
+    return merged;
+  };
 
   const openCreateModal = () => {
     setEditingRole(null);
@@ -74,6 +107,8 @@ export const RoleManagement: React.FC = () => {
     setIsRatesLocked(false);
     setHourlyRateWorkingDays(0);
     setDaysPaymentNonWorkingDays(0);
+    setIsLeaveOverrideEnabled(false);
+    setLeaveOverrides(buildMergedOverrides());
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -86,6 +121,8 @@ export const RoleManagement: React.FC = () => {
     setIsRatesLocked(Boolean(r.isRatesLocked));
     setHourlyRateWorkingDays(r.hourlyRateWorkingDays ?? 0);
     setDaysPaymentNonWorkingDays(r.daysPaymentNonWorkingDays ?? 0);
+    setIsLeaveOverrideEnabled(Boolean(r.isLeaveOverrideEnabled));
+    setLeaveOverrides(buildMergedOverrides(r.leaveOverrides));
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -164,6 +201,35 @@ export const RoleManagement: React.FC = () => {
       }
     }
 
+    let effectiveLeaveOverrideEnabled = Boolean(editingRole?.isLeaveOverrideEnabled);
+    let effectiveLeaveOverrides = editingRole?.leaveOverrides;
+
+    if (isSuperAdmin) {
+      effectiveLeaveOverrideEnabled = isLeaveOverrideEnabled;
+      if (isLeaveOverrideEnabled) {
+        const cleanedOverrides: Record<string, RoleLeaveOverride> = {};
+        leaveCategories.forEach(cat => {
+          const entry = leaveOverrides[cat.id];
+          if (entry) {
+            const isUnl = Boolean(entry.isUnlimited || entry.annualLimit === null);
+            cleanedOverrides[cat.id] = {
+              isUnlimited: isUnl,
+              annualLimit: isUnl
+                ? null
+                : Math.round(Math.max(0, Number(entry.annualLimit) || 0) * 100) / 100,
+            };
+          } else {
+            const isUnl = Boolean(cat.isUnlimited || cat.annualLimit === null);
+            cleanedOverrides[cat.id] = {
+              isUnlimited: isUnl,
+              annualLimit: isUnl ? null : (cat.annualLimit ?? 0),
+            };
+          }
+        });
+        effectiveLeaveOverrides = cleanedOverrides;
+      }
+    }
+
     setIsSaving(true);
     try {
       const payload: RoleRate = {
@@ -185,6 +251,8 @@ export const RoleManagement: React.FC = () => {
             : (editingRole?.hourlyRateNonWorkingDays ?? 0),
         ...(editingRole?.specialHourlyRate !== undefined ? { specialHourlyRate: editingRole.specialHourlyRate } : {}),
         isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
+        isLeaveOverrideEnabled: effectiveLeaveOverrideEnabled,
+        ...(effectiveLeaveOverrides ? { leaveOverrides: effectiveLeaveOverrides } : {}),
         createdAt: editingRole?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -420,6 +488,21 @@ export const RoleManagement: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {/* Leave Policy Summary Indicator */}
+              <div className="mt-2.5 flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 hc-dark:bg-neutral-900 hc-amber:bg-black border border-slate-200/80 dark:border-slate-700/80 hc-dark:border-white/40 hc-amber:border-amber-400/50 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hc-dark:text-neutral-200 hc-amber:text-amber-200/80 font-medium">
+                  <CalendarOff className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
+                  <span>Leave Policy</span>
+                </span>
+                <span className={`font-bold ${
+                  role.isLeaveOverrideEnabled
+                    ? 'text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-200'
+                    : 'text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/70'
+                }`}>
+                  {role.isLeaveOverrideEnabled ? 'Different than Usual (Custom)' : 'Standard Leave Quotas'}
+                </span>
+              </div>
             </div>
 
             {role.claimType !== 'OP' ? (
@@ -681,6 +764,150 @@ export const RoleManagement: React.FC = () => {
                   </p>
                 </div>
               )}
+
+              {/* Leave Entitlements Policy ("Different than Usual" - Super Admin Only) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hc-dark:bg-neutral-900 hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-black hc-dark:text-white hc-dark:border hc-dark:border-white shrink-0">
+                      <CalendarOff className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-xs text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Leave Entitlements Policy
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 leading-relaxed mt-0.5">
+                        Customize annual leave counts for this role if they differ from standard norms.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label
+                    className={`inline-flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition ${
+                      isSuperAdmin
+                        ? isLeaveOverrideEnabled
+                          ? 'bg-indigo-600 text-white border-indigo-600 cursor-pointer'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 cursor-pointer hover:border-indigo-400'
+                        : 'bg-slate-100 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-75'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isLeaveOverrideEnabled}
+                      disabled={!isSuperAdmin}
+                      onChange={e => {
+                        if (!isSuperAdmin) return;
+                        const next = e.target.checked;
+                        setIsLeaveOverrideEnabled(next);
+                        if (next) {
+                          setLeaveOverrides(prev => buildMergedOverrides(prev));
+                        }
+                      }}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                    />
+                    <span>Different than Usual</span>
+                  </label>
+                </div>
+
+                {!isSuperAdmin && (
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-[11px] text-amber-800 dark:text-amber-200">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span>Super Admin Only — Only Super Admins can enable or edit role-level leave counts.</span>
+                  </div>
+                )}
+
+                {leaveCategories.length > 0 && (
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    {leaveCategories.map(cat => {
+                      const ov = leaveOverrides[cat.id] || {
+                        isUnlimited: Boolean(cat.isUnlimited || cat.annualLimit === null),
+                        annualLimit: cat.annualLimit ?? 0,
+                      };
+                      const canEditThisRole = isSuperAdmin && isLeaveOverrideEnabled;
+                      const displayUnlimited = isLeaveOverrideEnabled
+                        ? ov.isUnlimited
+                        : Boolean(cat.isUnlimited || cat.annualLimit === null);
+                      const displayVal = isLeaveOverrideEnabled
+                        ? (ov.annualLimit ?? 0)
+                        : (cat.annualLimit ?? 0);
+
+                      return (
+                        <div
+                          key={cat.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                            canEditThisRole
+                              ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+                              : 'bg-slate-100/80 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800 opacity-75'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 block truncate">
+                              {cat.name}
+                            </span>
+                            {!isLeaveOverrideEnabled && (
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                Standard default
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <label
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                                canEditThisRole ? 'text-slate-700 dark:text-slate-300 cursor-pointer' : 'text-slate-400 cursor-not-allowed'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={displayUnlimited}
+                                disabled={!canEditThisRole}
+                                onChange={e => {
+                                  if (!canEditThisRole) return;
+                                  const isUnl = e.target.checked;
+                                  setLeaveOverrides(prev => ({
+                                    ...prev,
+                                    [cat.id]: {
+                                      isUnlimited: isUnl,
+                                      annualLimit: isUnl
+                                        ? null
+                                        : (prev[cat.id]?.annualLimit ?? cat.annualLimit ?? 7),
+                                    },
+                                  }));
+                                }}
+                                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                              />
+                              <span>Unlimited</span>
+                            </label>
+
+                            <div className="w-20">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.5"
+                                disabled={!canEditThisRole || displayUnlimited}
+                                value={displayUnlimited ? '' : displayVal}
+                                placeholder={displayUnlimited ? '∞' : '0'}
+                                onChange={e => {
+                                  if (!canEditThisRole) return;
+                                  const parsed = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                  setLeaveOverrides(prev => ({
+                                    ...prev,
+                                    [cat.id]: {
+                                      isUnlimited: false,
+                                      annualLimit: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                                    },
+                                  }));
+                                }}
+                                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-right font-mono font-bold text-slate-900 dark:text-white disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400 tabular-nums"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-end gap-2">
                 <button

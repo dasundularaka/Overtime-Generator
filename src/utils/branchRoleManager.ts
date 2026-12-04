@@ -379,6 +379,47 @@ export async function toggleRoleRateLock(roleId: string, isLocked: boolean): Pro
   }
 }
 
+/**
+ * Matches a UserProfile (or designation string) to its configured corporate RoleRate.
+ */
+export function matchUserRoleRate(
+  profile?: { roleId?: string; roleName?: string; designation?: string } | null,
+  roleRates: RoleRate[] = [],
+  fallbackDesignation?: string
+): RoleRate | null {
+  if (!profile && !fallbackDesignation) return null;
+  if (profile?.roleId) {
+    const byId = roleRates.find(r => r.id === profile.roleId);
+    if (byId) return byId;
+  }
+  if (profile?.roleName) {
+    const targetRoleName = profile.roleName.toLowerCase().trim();
+    const byRoleName = roleRates.find(r => (r.name || '').toLowerCase().trim() === targetRoleName);
+    if (byRoleName) return byRoleName;
+  }
+  const title = (profile?.designation || fallbackDesignation || '').toLowerCase().trim();
+  if (title) {
+    const byDesig = roleRates.find(r => (r.name || '').toLowerCase().trim() === title);
+    if (byDesig) return byDesig;
+    const bySub = roleRates.find(r => {
+      const rn = (r.name || '').toLowerCase().trim();
+      return (rn.length > 2 && title.includes(rn)) || (title.length > 2 && rn.includes(title));
+    });
+    if (bySub) return bySub;
+  }
+  const fallbackDef = DEFAULT_ROLE_RATES.find(dr => {
+    const drn = dr.name.toLowerCase().trim();
+    return dr.id === profile?.roleId || (title && (drn === title || title.includes(drn) || drn.includes(title)));
+  });
+  if (fallbackDef) {
+    const liveRole = roleRates.find(
+      r => r.id === fallbackDef.id || (r.name && r.name.toLowerCase().trim() === fallbackDef.name.toLowerCase().trim())
+    );
+    return liveRole || fallbackDef;
+  }
+  return null;
+}
+
 // ---------------- Departments Helpers ----------------
 
 export const DEFAULT_DEPARTMENTS: Department[] = [

@@ -22,6 +22,7 @@ import { initAutomatedUserCreationListener } from './services/automatedDispatchT
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OTAUpdateBanner } from './components/OTAUpdateBanner';
 import { NotificationCenter } from './components/NotificationCenter';
+import { MyProfilePage } from './components/MyProfilePage';
 import { LiveNotificationToast } from './components/LiveNotificationToast';
 import {
   consumeRestoredTabAfterOta,
@@ -45,6 +46,7 @@ const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }>
   employees: { message: 'Loading Employee Registry...', subMessage: 'Synchronizing staff records...' },
   designer: { message: 'Loading Template Calibration Designer...', subMessage: 'Loading precision millimeter canvas...' },
   notifications: { message: 'Loading Notifications...', subMessage: 'Syncing broadcast alerts & incoming messages...' },
+  profile: { message: 'Loading My Profile...', subMessage: 'Summarizing personal details, claims & leave balances...' },
   settings: { message: 'Loading System Settings...', subMessage: 'Loading shift hours and system preferences...' },
 };
 
@@ -392,6 +394,16 @@ function AppContent() {
           {activeTab === 'designer' && isSuperAdmin && <TemplateDesigner />}
 
           {activeTab === 'notifications' && <NotificationCenter />}
+
+          {activeTab === 'profile' && (
+            <MyProfilePage
+              onNavigate={(tab) => {
+                if (tab === 'new-claim') handleStartFreshClaim();
+                else transitionToTab(tab);
+              }}
+              onEditClaim={handleEditClaim}
+            />
+          )}
 
           {activeTab === 'settings' && <SettingsPage />}
         </ErrorBoundary>

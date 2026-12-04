@@ -64,12 +64,18 @@ import {
   LampStyle,
   LeaveCategory,
   OTDisplayFormat,
+  RoleRate,
   ScreenAnimationSettings,
   SnowStyle,
   TemplateConfig,
   ThemeMode,
   TimeFormat,
 } from '../types';
+import {
+  fetchRoleRatesFromFirestore,
+  matchUserRoleRate,
+  subscribeToRoleRates,
+} from '../utils/branchRoleManager';
 import {
   subscribeToLeaveCategories,
   saveLeaveCategory,
@@ -591,6 +597,7 @@ export const SettingsPage: React.FC = () => {
 
   // Leave Categories & User Leave Balance State
   const [leaveCategories, setLeaveCategories] = useState<LeaveCategory[]>([]);
+  const [roleRates, setRoleRates] = useState<RoleRate[]>([]);
   const [userClaimsForLeave, setUserClaimsForLeave] = useState<ClaimRecord[]>([]);
   const [leaveBalanceYear, setLeaveBalanceYear] = useState<number>(() => new Date().getFullYear());
   const [editingLeaveId, setEditingLeaveId] = useState<string | null>(null);
@@ -612,6 +619,11 @@ export const SettingsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    fetchRoleRatesFromFirestore().then(setRoleRates).catch(() => {});
+    return subscribeToRoleRates(setRoleRates);
+  }, []);
+
+  useEffect(() => {
     return subscribeToUserClaims(
       currentUser?.uid,
       userProfile?.employeeNumber || userProfile?.pfNumber,
@@ -619,9 +631,21 @@ export const SettingsPage: React.FC = () => {
     );
   }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
 
+  const matchedUserRole = useMemo(
+    () => matchUserRoleRate(userProfile, roleRates),
+    [userProfile, roleRates]
+  );
+
   const myLeaveBalances = useMemo(
-    () => computeUserLeaveBalances(userClaimsForLeave, leaveCategories, leaveBalanceYear),
-    [userClaimsForLeave, leaveCategories, leaveBalanceYear]
+    () =>
+      computeUserLeaveBalances(
+        userClaimsForLeave,
+        leaveCategories,
+        leaveBalanceYear,
+        undefined,
+        matchedUserRole
+      ),
+    [userClaimsForLeave, leaveCategories, leaveBalanceYear, matchedUserRole]
   );
 
   const resetLeaveForm = () => {
@@ -653,7 +677,9 @@ export const SettingsPage: React.FC = () => {
       setLeaveCatFeedback({ type: 'error', text: 'Please enter a leave category name.' });
       return;
     }
-    const parsedAmount = leaveCatUnlimited ? null : Math.max(0, Math.floor(Number(leaveCatLimit) || 0));
+    const parsedAmount = leaveCatUnlimited
+      ? null
+      : Math.round(Math.max(0, Number(leaveCatLimit) || 0) * 100) / 100;
     if (!leaveCatUnlimited && (!Number.isFinite(Number(leaveCatLimit)) || Number(leaveCatLimit) < 0)) {
       setLeaveCatFeedback({ type: 'error', text: 'Please enter a valid non-negative leave allowance or choose Unlimited.' });
       return;
@@ -2857,8 +2883,13 @@ export const SettingsPage: React.FC = () => {
                             return (
                               <tr key={item.categoryId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                                 <td className="py-3.5 px-4">
-                                  <div className="font-semibold text-slate-900 dark:text-white hc-light:text-black">
-                                    {item.categoryName}
+                                  <div className="font-semibold text-slate-900 dark:text-white hc-light:text-black flex items-center gap-2 flex-wrap">
+                                    <span>{item.categoryName}</span>
+                                    {item.isRoleCustom && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70">
+                                        Role Custom
+                                      </span>
+                                    )}
                                   </div>
                                   {catMeta?.description && (
                                     <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 mt-0.5">

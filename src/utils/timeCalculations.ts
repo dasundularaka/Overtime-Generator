@@ -47,6 +47,10 @@ export function timeStringToMinutes(timeStr: string): number {
 // Attendance condition bounds (in minutes from midnight)
 export const LATE_WINDOW_START_MINUTES = 8 * 60 + 16; // 08:16 AM (496)
 export const LATE_WINDOW_END_MINUTES = 8 * 60 + 30;   // 08:30 AM (510)
+export const HALF_DAY_FIRST_START_MINUTES = 8 * 60 + 31;  // 08:31 AM (511)
+export const HALF_DAY_FIRST_END_MINUTES = 12 * 60 + 30;   // 12:30 PM (750)
+export const HALF_DAY_SECOND_START_MINUTES = 12 * 60 + 30; // 12:30 PM (750)
+export const HALF_DAY_SECOND_END_MINUTES = 15 * 60 + 15;   // 03:15 PM (915)
 export const EARLY_DEP_WINDOW_START_MINUTES = 15 * 60 + 16; // 03:16 PM (916)
 export const EARLY_DEP_WINDOW_END_MINUTES = 16 * 60 + 44;   // 04:44 PM (1004)
 
@@ -66,6 +70,75 @@ export function isTimeInEarlyDepartureWindow(endTime?: string): boolean {
   if (!endTime || !endTime.trim()) return false;
   const min = timeStringToMinutes(endTime);
   return min >= EARLY_DEP_WINDOW_START_MINUTES && min <= EARLY_DEP_WINDOW_END_MINUTES;
+}
+
+export interface HalfDayDetectionResult {
+  session: 'first' | 'second' | null;
+  isFirstSessionTriggered: boolean;
+  isSecondSessionTriggered: boolean;
+  isConflictBothSessions: boolean;
+  isOutBeforeShiftEndError: boolean;
+  isInAfterCutoffError: boolean;
+  label: string | null;
+}
+
+/**
+ * Detects Half Day (01st Session) and Half Day (02nd Session) on regular weekday working days:
+ * - 01st Session: In time between 08:31 AM and 12:30 PM -> Out time MUST be on or after shiftEndStr (default 16:45).
+ * - 02nd Session: Out time between 12:30 PM and 03:15 PM -> In time MUST be on or before 08:30 AM.
+ */
+export function detectHalfDaySession(
+  startTime?: string,
+  endTime?: string,
+  shiftEndStr: string = GENERAL_SHIFT_END
+): HalfDayDetectionResult {
+  const safeStart = (startTime || '').trim();
+  const safeEnd = (endTime || '').trim();
+  const hasStart = Boolean(safeStart);
+  const hasEnd = Boolean(safeEnd);
+
+  const startMin = hasStart ? timeStringToMinutes(safeStart) : -1;
+  const endMin = hasEnd ? timeStringToMinutes(safeEnd) : -1;
+  const shiftEndMin = timeStringToMinutes(shiftEndStr || GENERAL_SHIFT_END);
+
+  const isFirstSessionTriggered =
+    hasStart && startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+  const isSecondSessionTriggered =
+    hasEnd && endMin >= HALF_DAY_SECOND_START_MINUTES && endMin <= HALF_DAY_SECOND_END_MINUTES;
+
+  const isConflictBothSessions = isFirstSessionTriggered && isSecondSessionTriggered;
+
+  // For 01st session: Out time (when provided) must be on or after shift end (or overnight next-day early morning where endMin < startMin)
+  const isOutBeforeShiftEndError =
+    isFirstSessionTriggered &&
+    hasEnd &&
+    endMin >= startMin &&
+    endMin < shiftEndMin;
+
+  // For 02nd session: In time must be entered and <= 08:30 AM
+  const isInAfterCutoffError =
+    isSecondSessionTriggered &&
+    (!hasStart || startMin > LATE_WINDOW_END_MINUTES);
+
+  let session: 'first' | 'second' | null = null;
+  let label: string | null = null;
+  if (isFirstSessionTriggered) {
+    session = 'first';
+    label = 'Half Day (01ˢᵗ Session)';
+  } else if (isSecondSessionTriggered) {
+    session = 'second';
+    label = 'Half Day (02ⁿᵈ Session)';
+  }
+
+  return {
+    session,
+    isFirstSessionTriggered,
+    isSecondSessionTriggered,
+    isConflictBothSessions,
+    isOutBeforeShiftEndError,
+    isInAfterCutoffError,
+    label,
+  };
 }
 
 /**
@@ -227,7 +300,16 @@ export function calculateShiftOvertime(
   let lateNote = '';
 
   const morningShiftStartMin = timeStringToMinutes(shiftStartStr || GENERAL_SHIFT_START);
-  if (startMin > morningShiftStartMin + 30) {
+  const isHalfDayFirstSession =
+    startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+
+  if (isHalfDayFirstSession) {
+    // 01st Session Half Day (08:31 AM - 12:30 PM): requires Out >= shift end time; post-shift OT remains eligible
+    if (!isOvernight && endMin < shiftEndMin) {
+      rawOtMinutes = 0;
+    }
+    lateNote = 'Half Day (01ˢᵗ Session)';
+  } else if (startMin > morningShiftStartMin + 30) {
     isLateDisqualified = true;
     rawOtMinutes = 0;
     lateNote = `Late arrival after ${formatMinutesToTime(morningShiftStartMin + 30, 'hhmm')} (No OT allocated)`;

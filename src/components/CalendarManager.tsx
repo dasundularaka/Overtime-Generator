@@ -268,6 +268,7 @@ export const CalendarManager: React.FC = () => {
       if (isWorkingDay) {
         if (row.isLeave) submissionKind = 'leave';
         else if (isClaimedRow) submissionKind = 'claimed';
+        else if (row.halfDaySession) submissionKind = 'leave';
         else if (isAttended) submissionKind = 'attended_no_claim';
       } else if (isClaimedRow) {
         submissionKind = 'claimed';
@@ -807,6 +808,8 @@ export const CalendarManager: React.FC = () => {
                         submissionKind = 'leave';
                       } else if (isClaimedRow) {
                         submissionKind = 'claimed';
+                      } else if (row.halfDaySession) {
+                        submissionKind = 'leave';
                       } else if (isAttended) {
                         submissionKind = 'attended_no_claim';
                       }
@@ -861,11 +864,13 @@ export const CalendarManager: React.FC = () => {
 
                   const submissionTooltip =
                     submissionKind === 'claimed'
-                      ? `Claimed (${subEntry?.claim.claimNumber || 'Submission'})`
+                      ? `Claimed${subEntry?.row.halfDaySession ? ' (Half Day)' : ''} (${subEntry?.claim.claimNumber || 'Submission'})`
                       : submissionKind === 'attended_no_claim'
                       ? 'Attended (No Claim)'
                       : submissionKind === 'leave'
-                      ? `Leave (${subEntry?.row.leaveType || 'Leave'})`
+                      ? subEntry?.row.halfDaySession
+                        ? `${subEntry.row.halfDaySession === 'first' ? 'Half Day (01ˢᵗ Session)' : 'Half Day (02ⁿᵈ Session)'} • -0.5 ${subEntry.row.halfDayLeaveType || 'Leave'}`
+                        : `Leave (${subEntry?.row.leaveType || 'Leave'})`
                       : null;
 
                   const titleText = [
@@ -1121,7 +1126,9 @@ export const CalendarManager: React.FC = () => {
                         : inspectedDay.submissionKind === 'attended_no_claim'
                         ? `Attended (No Claim) • ${inspectedDay.submission.claim.status}`
                         : inspectedDay.submissionKind === 'leave'
-                        ? `On Leave • ${inspectedDay.submission.row.leaveType || 'Leave'}`
+                        ? inspectedDay.submission.row.halfDaySession
+                          ? `${inspectedDay.submission.row.halfDaySession === 'first' ? 'Half Day (01ˢᵗ Session)' : 'Half Day (02ⁿᵈ Session)'}`
+                          : `On Leave • ${inspectedDay.submission.row.leaveType || 'Leave'}`
                         : inspectedDay.submission.claim.status}
                     </span>
                   </div>
@@ -1163,6 +1170,18 @@ export const CalendarManager: React.FC = () => {
                             : ' • No OT Claim'}
                         </span>
                       </div>
+                      {inspectedDay.submission.row.halfDaySession && (
+                        <div className="col-span-2 p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                          <span className="font-bold">
+                            {inspectedDay.submission.row.halfDaySession === 'first'
+                              ? 'Half Day (01ˢᵗ Session)'
+                              : 'Half Day (02ⁿᵈ Session)'}
+                          </span>
+                          <span className="font-mono font-bold">
+                            -0.5 {inspectedDay.submission.row.halfDayLeaveType || 'Leave'}
+                          </span>
+                        </div>
+                      )}
                       {inspectedDay.submission.row.reason && (
                         <div className="col-span-2 p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
                           <span className="text-slate-500 dark:text-slate-400 block">Duties / Reason</span>

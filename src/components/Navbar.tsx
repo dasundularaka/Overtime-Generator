@@ -47,6 +47,7 @@ export type NavigationTab =
   | 'history'
   | 'designer'
   | 'notifications'
+  | 'profile'
   | 'settings'
   | 'audit';
 
@@ -401,6 +402,14 @@ export const Navbar: React.FC<NavbarProps> = ({
       color: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
     },
     {
+      id: 'profile' as NavigationTab,
+      label: 'My Profile',
+      description: 'Personal data, OT/OP claim summary & leave balances',
+      icon: User,
+      badge: 'Profile',
+      color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
+    },
+    {
       id: 'settings' as NavigationTab,
       label: 'System Settings',
       description: 'Default template, print offsets & view options',
@@ -412,6 +421,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // Operations dropdown items (Standard Non-Admin Users)
   const userMenuItems = [
+    {
+      id: 'profile' as NavigationTab,
+      label: 'My Profile',
+      description: 'Personal data, OT/OP claim summary & leave balances',
+      icon: User,
+      badge: 'Profile',
+      color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
+    },
     {
       id: 'notifications' as NavigationTab,
       label: 'Notifications',
@@ -622,7 +639,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setIsProfileMenuOpen(!isProfileMenuOpen);
                   }}
                   className={`flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 hc-light:bg-slate-100 hc-dark:bg-black hc-amber:bg-black border px-1.5 sm:px-2.5 py-1.5 rounded-xl transition cursor-pointer ${
-                    isProfileMenuOpen
+                    isProfileMenuOpen || activeTab === 'profile'
                       ? 'border-indigo-500 bg-slate-800 hc-light:bg-slate-200 ring-1 ring-indigo-500/30'
                       : 'border-slate-700/80 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/50 hover:bg-slate-800 hc-light:hover:bg-slate-200 hover:border-slate-600'
                   }`}
@@ -781,6 +798,20 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 onClick={() => {
                   setIsProfileMenuOpen(false);
+                  onSelectTab('profile');
+                }}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 hc-light:bg-black hc-light:text-white text-indigo-200 hc-amber:text-amber-200 border border-indigo-500/40 hc-light:border-black transition text-left cursor-pointer font-bold"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <User className="w-4 h-4 text-indigo-400 hc-light:text-white" />
+                  <span>My Profile &amp; Summary</span>
+                </span>
+                <ChevronRight className="w-4 h-4 opacity-80" />
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsProfileMenuOpen(false);
                   onSelectTab('settings');
                 }}
                 className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hc-light:text-black hc-amber:text-amber-200 hover:text-white hc-light:hover:text-black hover:bg-slate-800/80 hc-light:hover:bg-zinc-100 transition text-left cursor-pointer border border-transparent hover:border-slate-700 hc-light:hover:border-black"
@@ -896,6 +927,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                         },
                       ]
                     : []),
+                  {
+                    id: 'profile' as NavigationTab,
+                    label: 'My Profile',
+                    desc: 'Claims, leaves & info',
+                    icon: User,
+                    color: 'text-indigo-400 hc-light:text-black',
+                    activeBg: 'bg-indigo-900/40 hc-light:bg-black hc-light:text-white border-indigo-500 text-indigo-200',
+                  },
                   {
                     id: 'notifications' as NavigationTab,
                     label: 'Notifications',

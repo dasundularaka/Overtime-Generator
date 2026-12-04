@@ -11,13 +11,14 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { ClaimRecord, LeaveBalanceItem, LeaveCategory, OvertimeRow } from '../types';
+import { ClaimRecord, LeaveBalanceItem, LeaveCategory, OvertimeRow, RoleRate } from '../types';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { getClaims } from '../utils/storage';
 
 const LEAVE_CATEGORIES_COLLECTION = 'leaveCategories';
 const LOCAL_CACHE_KEY = 'ot_claim_leave_categories_v1';
 const INITIALIZED_MARKER_KEY = 'ot_claim_leave_categories_seeded_v1';
+const PRIVILEGE_MIGRATION_MARKER_KEY = 'ot_claim_leave_privilege_added_v1';
 
 export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
   {
@@ -31,13 +32,23 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
     isDefault: true,
   },
   {
+    id: 'privilege_leave',
+    name: 'Privilege Leave',
+    shortName: 'Privilege',
+    annualLimit: 14,
+    isUnlimited: false,
+    description: 'Earned privilege leave eligible for full or 0.5 half-day deduction',
+    order: 2,
+    isDefault: true,
+  },
+  {
     id: 'casual_leave',
     name: 'Casual Leave',
     shortName: 'Casual',
     annualLimit: 7,
     isUnlimited: false,
-    description: 'Short-notice personal or casual leave',
-    order: 2,
+    description: 'Short-notice personal or casual leave (full or 0.5 half-day)',
+    order: 3,
     isDefault: true,
   },
   {
@@ -47,7 +58,7 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
     annualLimit: 7,
     isUnlimited: false,
     description: 'Sick or medical recovery leave',
-    order: 3,
+    order: 4,
     isDefault: true,
   },
   {
@@ -57,7 +68,7 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
     annualLimit: null,
     isUnlimited: true,
     description: 'Approved brief daytime absence',
-    order: 4,
+    order: 5,
     isDefault: true,
   },
   {
@@ -67,7 +78,7 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
     annualLimit: null,
     isUnlimited: true,
     description: 'Morning or afternoon half-day leave',
-    order: 5,
+    order: 6,
     isDefault: true,
   },
   {
@@ -77,7 +88,7 @@ export const DEFAULT_LEAVE_CATEGORIES: LeaveCategory[] = [
     annualLimit: null,
     isUnlimited: true,
     description: 'General full-day leave',
-    order: 6,
+    order: 7,
     isDefault: true,
   },
 ];
@@ -98,7 +109,7 @@ function normalizeLeaveCategory(raw: Partial<LeaveCategory> & { id: string }): L
     raw.annualLimit === undefined;
   const parsedLimit =
     !isUnlimited && typeof raw.annualLimit === 'number' && Number.isFinite(raw.annualLimit)
-      ? Math.max(0, Math.floor(raw.annualLimit))
+      ? Math.round(Math.max(0, raw.annualLimit) * 100) / 100
       : null;
 
   return {
@@ -212,6 +223,22 @@ export function subscribeToLeaveCategories(
         snapshot.forEach((docSnap) => {
           list.push(normalizeLeaveCategory({ ...(docSnap.data() as LeaveCategory), id: docSnap.id }));
         });
+        // One-time seed of Privilege Leave if collection existed before Privilege Leave was added
+        const hasPrivilege = list.some(
+          (c) => c.id === 'privilege_leave' || c.name.toLowerCase().includes('privilege')
+        );
+        if (!hasPrivilege && localStorage.getItem(PRIVILEGE_MIGRATION_MARKER_KEY) !== 'true') {
+          localStorage.setItem(PRIVILEGE_MIGRATION_MARKER_KEY, 'true');
+          const privDef = DEFAULT_LEAVE_CATEGORIES.find((c) => c.id === 'privilege_leave');
+          if (privDef) {
+            const nowIso = new Date().toISOString();
+            const fullPriv = normalizeLeaveCategory({ ...privDef, createdAt: nowIso, updatedAt: nowIso });
+            setDoc(doc(db, LEAVE_CATEGORIES_COLLECTION, fullPriv.id), sanitizeFirestoreData(fullPriv)).catch(() => {});
+            list.push(fullPriv);
+          }
+        } else {
+          localStorage.setItem(PRIVILEGE_MIGRATION_MARKER_KEY, 'true');
+        }
         const sorted = sortLeaveCategories(list);
         writeCachedLeaveCategories(sorted);
         onUpdate(sorted);
@@ -461,6 +488,7 @@ export function buildAuthoritativeDateMap(
       const incomingHasData =
         rowIsClaimed ||
         Boolean(row.isLeave) ||
+        Boolean(row.halfDaySession) ||
         (row.totalMinutes || 0) > 0 ||
         (row.totalWorkMinutes || 0) > 0 ||
         (row.daysPaymentAmount || 0) > 0 ||
@@ -493,14 +521,39 @@ export function buildAuthoritativeDateMap(
 }
 
 /**
+ * Resolves the effective annual limit & unlimited flag for a category after applying
+ * any RoleRate "Different than Usual" overrides.
+ */
+export function resolveEffectiveLeaveQuota(
+  category: LeaveCategory,
+  roleRate?: RoleRate | null
+): { isUnlimited: boolean; totalAllowed: number | null; isRoleCustom: boolean } {
+  if (roleRate?.isLeaveOverrideEnabled && roleRate.leaveOverrides && roleRate.leaveOverrides[category.id]) {
+    const ov = roleRate.leaveOverrides[category.id];
+    const isUnlimited = Boolean(ov.isUnlimited || ov.annualLimit === null || ov.annualLimit === undefined);
+    const totalAllowed = isUnlimited
+      ? null
+      : Math.round(Math.max(0, Number(ov.annualLimit) || 0) * 100) / 100;
+    return { isUnlimited, totalAllowed, isRoleCustom: true };
+  }
+  const isUnlimited = Boolean(category.isUnlimited || category.annualLimit === null);
+  const totalAllowed = isUnlimited
+    ? null
+    : Math.round(Math.max(0, Number(category.annualLimit) || 0) * 100) / 100;
+  return { isUnlimited, totalAllowed, isRoleCustom: false };
+}
+
+/**
  * Computes Total, Used, and Balance leaves per category for a user in a given year.
- * Accepts optional liveRowsOverlay (from an open ClaimEditor draft) so balance previews stay live.
+ * Accepts optional liveRowsOverlay (from an open ClaimEditor draft) and matched RoleRate
+ * ("Different than Usual" overrides). Deducts 1.0 for full leaves and 0.5 for Half Day sessions.
  */
 export function computeUserLeaveBalances(
   claims: ClaimRecord[],
   categories: LeaveCategory[],
   year: number,
-  liveRowsOverlay?: OvertimeRow[]
+  liveRowsOverlay?: OvertimeRow[],
+  roleRate?: RoleRate | null
 ): LeaveBalanceItem[] {
   const dateMap = buildAuthoritativeDateMap(claims, year);
 
@@ -512,7 +565,7 @@ export function computeUserLeaveBalances(
       const existing = dateMap.get(dateStr);
       if (existing) {
         dateMap.set(dateStr, { claim: existing.claim, row, isClaimedRow: existing.isClaimedRow });
-      } else if (row.isLeave) {
+      } else if (row.isLeave || row.halfDaySession) {
         dateMap.set(dateStr, {
           claim: {
             id: 'live',
@@ -545,17 +598,28 @@ export function computeUserLeaveBalances(
 
   const usedByCatId = new Map<string, number>();
   dateMap.forEach(({ row }) => {
-    if (!row?.isLeave) return;
-    const matched = matchLeaveCategory(row.leaveType, categories);
-    if (!matched) return;
-    usedByCatId.set(matched.id, (usedByCatId.get(matched.id) || 0) + 1);
+    if (!row) return;
+    if (row.isLeave) {
+      const matched = matchLeaveCategory(row.leaveType, categories);
+      if (!matched) return;
+      const deduction = matched.id === 'half_day' || (row.leaveType || '').toLowerCase().includes('half') ? 0.5 : 1;
+      usedByCatId.set(matched.id, Math.round(((usedByCatId.get(matched.id) || 0) + deduction) * 100) / 100);
+      return;
+    }
+    if (row.halfDaySession && row.halfDayLeaveType) {
+      const matched = matchLeaveCategory(row.halfDayLeaveType, categories);
+      if (!matched) return;
+      usedByCatId.set(matched.id, Math.round(((usedByCatId.get(matched.id) || 0) + 0.5) * 100) / 100);
+    }
   });
 
   return sortLeaveCategories(categories).map((cat) => {
-    const used = usedByCatId.get(cat.id) || 0;
-    const isUnlimited = cat.isUnlimited || cat.annualLimit === null;
-    const totalAllowed = isUnlimited ? null : Math.max(0, Number(cat.annualLimit) || 0);
-    const balance = isUnlimited || totalAllowed === null ? null : totalAllowed - used;
+    const used = Math.round((usedByCatId.get(cat.id) || 0) * 100) / 100;
+    const { isUnlimited, totalAllowed, isRoleCustom } = resolveEffectiveLeaveQuota(cat, roleRate);
+    const balance =
+      isUnlimited || totalAllowed === null
+        ? null
+        : Math.round((totalAllowed - used) * 100) / 100;
 
     return {
       categoryId: cat.id,
@@ -565,6 +629,7 @@ export function computeUserLeaveBalances(
       used,
       balance,
       year,
+      isRoleCustom,
     };
   });
 }

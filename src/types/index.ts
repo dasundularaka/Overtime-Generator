@@ -67,6 +67,12 @@ export interface LeaveBalanceItem {
   used: number;
   balance: number | null;
   year: number;
+  isRoleCustom?: boolean;
+}
+
+export interface RoleLeaveOverride {
+  annualLimit: number | null;
+  isUnlimited: boolean;
 }
 
 export interface Branch {
@@ -101,6 +107,8 @@ export interface RoleRate {
   hourlyRateNonWorkingDays: number; // Hourly Rate in Non-Working Days (Rs.)
   specialHourlyRate?: number; // Special assignment hourly rate (Rs.)
   isRatesLocked?: boolean; // When true, OT rates are locked for users with this role in New Claim tab
+  isLeaveOverrideEnabled?: boolean; // "Different than Usual" — allows Super Admins to override system leave counts for this role
+  leaveOverrides?: Record<string, RoleLeaveOverride>; // Per-leave-category limits keyed by LeaveCategory.id
   createdAt: string;
   updatedAt?: string;
 }
@@ -204,6 +212,8 @@ export interface OvertimeRow {
   holidayUnmarkedByUser?: boolean;
   isLeave?: boolean; // When true, day is marked as Leave (excluded from OT calculations and PDF print)
   leaveType?: string; // e.g. 'Full Day', 'Half Day', 'Annual Leave', 'Casual Leave', 'Medical Leave', 'Short Leave'
+  halfDaySession?: 'first' | 'second' | null; // Auto-detected Half Day (01st Session: 08:31-12:30 In, 02nd Session: 12:30-15:15 Out)
+  halfDayLeaveType?: string; // 'Privilege Leave' or 'Casual Leave' selected by user for 0.5 deduction
   isDaysPayment?: boolean; // true for non-working weekdays, Saturdays, Sundays, Holidays
   daysPaymentAmount?: number; // amount paid for this day
   reason: string;

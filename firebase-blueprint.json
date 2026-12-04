@@ -439,6 +439,26 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "name", "isUnlimited"]
+    },
+    "RoleRate": {
+      "title": "Corporate Role & Policy",
+      "description": "Corporate role designation, claim type, fixed/unlocked OT rate policy, and per-role leave quota overrides",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "claimType": { "type": "string", "enum": ["OT", "OP"] },
+        "hourlyRateWorkingDays": { "type": "number" },
+        "daysPaymentNonWorkingDays": { "type": "number" },
+        "hourlyRateNonWorkingDays": { "type": "number" },
+        "isRatesLocked": { "type": "boolean" },
+        "isLeaveOverrideEnabled": { "type": "boolean" },
+        "leaveOverrides": { "type": "object" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name"]
     }
   },
   "firestore": {
@@ -507,6 +527,12 @@
         "$ref": "#/entities/LeaveCategory"
       },
       "description": "Admin-assigned leave categories and annual limits (including unlimited)"
+    },
+    "/roles/{roleId}": {
+      "schema": {
+        "$ref": "#/entities/RoleRate"
+      },
+      "description": "Corporate roles, OT/OP claim policies, rate locks, and Super Admin per-role leave quota overrides"
     }
   }
 }

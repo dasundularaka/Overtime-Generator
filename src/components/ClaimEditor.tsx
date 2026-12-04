@@ -63,6 +63,8 @@ import {
   isWeekendDay,
   isTimeInLateWindow,
   isTimeInEarlyDepartureWindow,
+  detectHalfDaySession,
+  timeStringToMinutes,
   MONTH_NAMES,
   GENERAL_SHIFT_START,
   GENERAL_SHIFT_END,
@@ -99,6 +101,7 @@ import {
   subscribeToRoleRates,
   getLocalRoleRates,
   DEFAULT_ROLE_RATES,
+  matchUserRoleRate,
 } from '../utils/branchRoleManager';
 import { sendClaimSubmittedEmailViaMake } from '../services/makeEmailService';
 import { refreshEmailActivitySettingsFromFirestore } from '../services/emailActivityService';
@@ -352,12 +355,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   }, []);
 
   useEffect(() => {
-    return subscribeToUserClaims(
-      currentUser?.uid,
-      userProfile?.employeeNumber || userProfile?.pfNumber,
-      setUserClaimsHistory
-    );
-  }, [currentUser?.uid, userProfile?.employeeNumber, userProfile?.pfNumber]);
+    const uidToTrack = selectedUserId || currentUser?.uid;
+    const pfToTrack = employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber;
+    return subscribeToUserClaims(uidToTrack, pfToTrack, setUserClaimsHistory);
+  }, [selectedUserId, currentUser?.uid, employeeNumber, userProfile?.employeeNumber, userProfile?.pfNumber]);
 
   const handleOpenDefaultReasonsModal = () => {
     setTempWeekdayReason(toSafeStr(defaultWeekdayReason));
@@ -583,6 +584,38 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return counts;
   }, [rows]);
 
+  // Helper: Check if arrival is midday 12:00 PM - 12:30 PM (eligible for Half Day 01st Session + afternoon/evening Out)
+  const isMiddayHalfDayInTime = (startStr?: string): boolean => {
+    const trimmed = toSafeStr(startStr).trim();
+    if (!trimmed) return false;
+    const mins = timeStringToMinutes(trimmed);
+    return mins >= 720 && mins <= 750;
+  };
+
+  // Detect Half Day (01st Session: 08:31-12:30 In with Out >= shift end, 02nd Session: 12:30-15:15 Out with In <= 08:30)
+  const getRowHalfDayInfo = (r: OvertimeRow) => {
+    const emptyRes = {
+      session: null as 'first' | 'second' | null,
+      isFirstSessionTriggered: false,
+      isSecondSessionTriggered: false,
+      isConflictBothSessions: false,
+      isOutBeforeShiftEndError: false,
+      isInAfterCutoffError: false,
+      label: null as string | null,
+    };
+    if (!r || r.isLeave || !isWeekdayWorkingDay(r)) {
+      return emptyRes;
+    }
+    const safeStart = toSafeStr(r.startTime).trim();
+    const safeEnd = toSafeStr(r.endTime).trim();
+    const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const hasRelevantActivity = Boolean(
+      safeEnd || (safeStart && safeStart !== defaultStart)
+    );
+    if (!hasRelevantActivity) return emptyRes;
+    return detectHalfDaySession(safeStart, safeEnd, userShiftEndTime || GENERAL_SHIFT_END);
+  };
+
   // Detect Late Arrival (08:16–08:30 AM) & Early Departure (03:16–04:44 PM) on regular weekday working days
   const getRowAttendanceFlags = (r: OvertimeRow) => {
     if (!r || r.isLeave || !isWeekdayWorkingDay(r)) {
@@ -591,13 +624,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const safeStart = toSafeStr(r.startTime).trim();
     const safeEnd = toSafeStr(r.endTime).trim();
     const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const halfDayInfo = getRowHalfDayInfo(r);
     const hasRelevantActivity = Boolean(
       safeEnd ||
       (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
       (!isOpClaim && safeStart && safeStart !== defaultStart)
     );
     const isLate = hasRelevantActivity && isTimeInLateWindow(safeStart);
-    const isEarlyDep = Boolean(safeEnd) && isTimeInEarlyDepartureWindow(safeEnd);
+    // 01st Session Half Day requires Out >= shift end time (not Early Dep. manager override)
+    const isEarlyDep =
+      !halfDayInfo.isFirstSessionTriggered &&
+      Boolean(safeEnd) &&
+      isTimeInEarlyDepartureWindow(safeEnd);
     return {
       isLate,
       isEarlyDep,
@@ -620,6 +658,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate: false,
         isUnapprovedEarlyDep: false,
+        isHalfDayConflict: false,
+        isHalfDayOutError: false,
+        isHalfDayInError: false,
+        isMissingHalfDayLeaveType: false,
         issues: [] as string[],
         primaryIssue: null as string | null,
         friendlyMessage: null as string | null,
@@ -636,10 +678,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const dow = r.dayOfWeek || getDayOfWeek(safeDate);
     const isSat = dow === 'Sat';
     const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const effectiveShiftEnd = userShiftEndTime || GENERAL_SHIFT_END;
 
     const hasStartTime = Boolean(safeStartTime.trim());
     const hasEndTime = Boolean(safeEndTime.trim());
     const hasTimes = hasStartTime || hasEndTime;
+
+    const halfDayInfo = getRowHalfDayInfo(r);
+    const isHalfDayConflict = halfDayInfo.isConflictBothSessions;
+    const isHalfDayOutError = !isHalfDayConflict && halfDayInfo.isOutBeforeShiftEndError;
+    const isHalfDayInError = !isHalfDayConflict && halfDayInfo.isInAfterCutoffError;
+    const isMissingHalfDayLeaveType = Boolean(
+      halfDayInfo.session &&
+      !isHalfDayConflict &&
+      !toSafeStr(r.halfDayLeaveType).trim()
+    );
 
     const attendanceFlags = getRowAttendanceFlags(r);
     const isApprovedByMgr = Boolean(r.approvedByManager);
@@ -647,7 +700,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const isUnapprovedEarlyDep = attendanceFlags.isEarlyDep && !isApprovedByMgr;
 
     if (isOpClaim) {
-      // Form 10610 (OP) isolated row validation — plus Manager Approval enforcement for Late / Early Dep.
+      // Form 10610 (OP) isolated row validation — plus Manager Approval & Half Day enforcement
       const isMissingTimeOut = hasStartTime && !hasEndTime;
       const isMissingTimeIn = !hasStartTime && hasEndTime;
       const isZeroDuration = Boolean(hasStartTime && hasEndTime && safeStartTime === safeEndTime);
@@ -678,6 +731,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         issues.push('Zero Duration');
         if (!friendlyMessage) {
           friendlyMessage = `Time In and Time Out are identical (${r.startTime}). Update one time or clear the entry.`;
+          focusTarget = 'endTime';
+        }
+      }
+      if (isHalfDayConflict) {
+        issues.push('Half Day Conflict');
+        if (!friendlyMessage) {
+          friendlyMessage = 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
+          focusTarget = 'endTime';
+        }
+      }
+      if (isHalfDayOutError) {
+        issues.push('Out < Shift End');
+        if (!friendlyMessage) {
+          friendlyMessage = `Half Day (01ˢᵗ Session): Time Out must be marked on or after shift end (${effectiveShiftEnd}).`;
+          focusTarget = 'endTime';
+        }
+      }
+      if (isHalfDayInError) {
+        issues.push('In > 08:30 AM');
+        if (!friendlyMessage) {
+          friendlyMessage = 'Half Day (02ⁿᵈ Session): Time In must be marked on or before 08:30 AM.';
+          focusTarget = 'startTime';
+        }
+      }
+      if (isMissingHalfDayLeaveType) {
+        issues.push('Half Day Leave Required');
+        if (!friendlyMessage) {
+          friendlyMessage = `${halfDayInfo.label}: Select Privilege Leave or Casual Leave to deduct 0.5 day.`;
           focusTarget = 'endTime';
         }
       }
@@ -729,6 +810,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate,
         isUnapprovedEarlyDep,
+        isHalfDayConflict,
+        isHalfDayOutError,
+        isHalfDayInError,
+        isMissingHalfDayLeaveType,
         issues,
         primaryIssue: issues[0] || null,
         friendlyMessage,
@@ -738,7 +823,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
     const inPeriod = hasStartTime ? parse24To12(safeStartTime).period : null;
     const outPeriod = hasEndTime ? parse24To12(safeEndTime).period : null;
-    const hasSameSession = Boolean(hasStartTime && hasEndTime && inPeriod === outPeriod);
+    const startMins = hasStartTime ? timeStringToMinutes(safeStartTime) : -1;
+    const endMins = hasEndTime ? timeStringToMinutes(safeEndTime) : -1;
+    const isAllowedMiddayPm =
+      startMins >= 720 && startMins <= 750 && outPeriod === 'PM' && endMins > startMins;
+    const hasSameSession = Boolean(
+      hasStartTime && hasEndTime && inPeriod === outPeriod && !isAllowedMiddayPm
+    );
 
     // Untouched weekday rows carry the default shift startTime ('08:00') with blank endTime.
     // Only flag Missing Time Out when the user actively entered a custom startTime, or on Saturday / Holiday OT.
@@ -786,6 +877,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       issues.push('Zero Duration');
       if (!friendlyMessage) {
         friendlyMessage = `Time In and Time Out are identical (${r.startTime}). Update one time or clear the entry.`;
+        focusTarget = 'endTime';
+      }
+    }
+    if (isHalfDayConflict) {
+      issues.push('Half Day Conflict');
+      if (!friendlyMessage) {
+        friendlyMessage = 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
+        focusTarget = 'endTime';
+      }
+    }
+    if (isHalfDayOutError) {
+      issues.push('Out < Shift End');
+      if (!friendlyMessage) {
+        friendlyMessage = `Half Day (01ˢᵗ Session): Time Out must be marked on or after shift end (${effectiveShiftEnd}).`;
+        focusTarget = 'endTime';
+      }
+    }
+    if (isHalfDayInError) {
+      issues.push('In > 08:30 AM');
+      if (!friendlyMessage) {
+        friendlyMessage = 'Half Day (02ⁿᵈ Session): Time In must be marked on or before 08:30 AM.';
+        focusTarget = 'startTime';
+      }
+    }
+    if (isMissingHalfDayLeaveType) {
+      issues.push('Half Day Leave Required');
+      if (!friendlyMessage) {
+        friendlyMessage = `${halfDayInfo.label}: Select Privilege Leave or Casual Leave to deduct 0.5 day.`;
         focusTarget = 'endTime';
       }
     }
@@ -844,6 +963,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isSatShortHours,
       isUnapprovedLate,
       isUnapprovedEarlyDep,
+      isHalfDayConflict,
+      isHalfDayOutError,
+      isHalfDayInError,
+      isMissingHalfDayLeaveType,
       issues,
       primaryIssue: issues[0] || null,
       friendlyMessage,
@@ -853,7 +976,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   const rowsWithIssues = useMemo(() => {
     return rows.filter(r => getRowValidation(r).hasIssue);
-  }, [rows, holidayMap, dateOccurrences, userShiftStartTime, isOpClaim]);
+  }, [rows, holidayMap, dateOccurrences, userShiftStartTime, userShiftEndTime, isOpClaim]);
 
   const rowsWithIssuesCount = rowsWithIssues.length;
 
@@ -915,35 +1038,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Find the corporate RoleRate definition matching the user's role/designation
   const userRelevantRole = useMemo(() => {
-    if (!targetProfile && !designation) return null;
-    if (targetProfile?.roleId) {
-      const byId = roleRates.find(r => r.id === targetProfile.roleId);
-      if (byId) return byId;
-    }
-    if (targetProfile?.roleName) {
-      const targetRoleName = targetProfile.roleName.toLowerCase().trim();
-      const byRoleName = roleRates.find(r => (r.name || '').toLowerCase().trim() === targetRoleName);
-      if (byRoleName) return byRoleName;
-    }
-    const title = (targetProfile?.designation || designation || '').toLowerCase().trim();
-    if (title) {
-      const byDesig = roleRates.find(r => (r.name || '').toLowerCase().trim() === title);
-      if (byDesig) return byDesig;
-      const bySub = roleRates.find(r => {
-        const rn = (r.name || '').toLowerCase().trim();
-        return (rn.length > 2 && title.includes(rn)) || (title.length > 2 && rn.includes(title));
-      });
-      if (bySub) return bySub;
-    }
-    const fallbackDef = DEFAULT_ROLE_RATES.find(dr => {
-      const drn = dr.name.toLowerCase().trim();
-      return dr.id === targetProfile?.roleId || (title && (drn === title || title.includes(drn) || drn.includes(title)));
-    });
-    if (fallbackDef) {
-      const liveRole = roleRates.find(r => r.id === fallbackDef.id || (r.name && r.name.toLowerCase().trim() === fallbackDef.name.toLowerCase().trim()));
-      return liveRole || fallbackDef;
-    }
-    return null;
+    return matchUserRoleRate(targetProfile, roleRates, designation);
   }, [targetProfile, designation, roleRates]);
 
   const isUserExplicitlyLocked = Boolean(targetProfile ? targetProfile.isRatesLocked : userProfile?.isRatesLocked);
@@ -1931,6 +2026,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.isDaysPayment = false;
         target.daysPaymentAmount = 0;
         target.approvedByManager = false;
+        target.halfDaySession = null;
+        target.halfDayLeaveType = undefined;
         if (
           target.reason === current.holidayName ||
           target.reason === 'Saturday Duty' ||
@@ -1961,6 +2058,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.isLateDisqualified = false;
         target.lateNote = '';
         target.approvedByManager = false;
+        target.halfDaySession = null;
+        target.halfDayLeaveType = undefined;
         target.reason = defaultHolidayReason.trim() ? defaultHolidayReason.trim() : holName;
       } else {
         // Regular workday (Mon-Fri or Saturday)
@@ -1988,6 +2087,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             : (defaultWeekdayReason.trim() ? defaultWeekdayReason.trim() : '');
         }
         if (target.startTime && target.endTime) {
+          const hd = !isSat
+            ? detectHalfDaySession(target.startTime, target.endTime, userShiftEndTime || GENERAL_SHIFT_END)
+            : null;
+          target.halfDaySession = hd?.session || null;
+          if (!target.halfDaySession) {
+            target.halfDayLeaveType = undefined;
+          }
           if (isOpClaim) {
             const dur = calculateOutOfPocketDuration(target.startTime, target.endTime);
             target.totalWorkMinutes = dur.durationMinutes;
@@ -2027,6 +2133,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             target.lateNote = calc.lateNote;
             target.isDaysPayment = isSat && calc.totalWorkMinutes > 0;
           }
+        } else {
+          target.halfDaySession = null;
+          target.halfDayLeaveType = undefined;
         }
       }
 
@@ -2044,6 +2153,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         ...updated[index],
         isLeave: true,
         leaveType,
+      };
+      return updated;
+    });
+  };
+
+  const updateRowHalfDayLeaveType = (index: number, halfDayLeaveType: string) => {
+    markUserModified();
+    setRows(prevRows => {
+      const updated = [...prevRows];
+      if (!updated[index]) return prevRows;
+      updated[index] = {
+        ...updated[index],
+        halfDayLeaveType: halfDayLeaveType || undefined,
       };
       return updated;
     });
@@ -2076,6 +2198,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isDaysPayment: false,
         daysPaymentAmount: 0,
         approvedByManager: false,
+        halfDaySession: null,
+        halfDayLeaveType: undefined,
       };
       return updated;
     });
@@ -2267,8 +2391,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         return updated;
       }
 
-      // OT Policy (Form 10756 only): Users cannot add In/Out in the same AM/PM session.
-      // OP (Form 10610) keeps independent time tracking without Form 10756 shift rules.
+      // OT Policy (Form 10756 only): Users cannot add In/Out in the same AM/PM session,
+      // except 12:00-12:30 PM arrival (Half Day 01st Session) paired with afternoon/evening PM departure.
       if (!isOpClaim && field === 'startTime') {
         target.startTime = value;
         if (value) {
@@ -2280,7 +2404,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 target.endTime = format12To24(outParsed.hour, outParsed.minute, 'PM');
               }
             }
-          } else if (inParsed.period === 'PM') {
+          } else if (inParsed.period === 'PM' && !isMiddayHalfDayInTime(value)) {
             if (target.endTime) {
               const outParsed = parse24To12(target.endTime);
               if (outParsed.period === 'PM') {
@@ -2296,8 +2420,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         if (value && target.startTime) {
           const inParsed = parse24To12(target.startTime);
           const outParsed = parse24To12(value);
+          const allowMiddaySamePm =
+            isMiddayHalfDayInTime(target.startTime) &&
+            outParsed.period === 'PM' &&
+            timeStringToMinutes(value) > timeStringToMinutes(target.startTime);
           // Users cannot add their in out times in same session!
-          if (inParsed.period === outParsed.period) {
+          if (inParsed.period === outParsed.period && !allowMiddaySamePm) {
             const oppositePeriod = inParsed.period === 'AM' ? 'PM' : 'AM';
             target.endTime = format12To24(outParsed.hour, outParsed.minute, oppositePeriod);
           }
@@ -2319,8 +2447,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.totalMinutes = 0;
         target.totalFormatted = target.isLeave ? '00:00' : '';
         target.isDaysPayment = false;
+        target.halfDaySession = null;
+        target.halfDayLeaveType = undefined;
         updated[index] = target;
         return updated;
+      }
+
+      // Sync Half Day detection on regular weekday working days
+      const defaultStartRef = userShiftStartTime || GENERAL_SHIFT_START;
+      const hasHalfDaySignal =
+        !isOther &&
+        (Boolean(toSafeStr(target.endTime).trim()) ||
+          (Boolean(toSafeStr(target.startTime).trim()) && toSafeStr(target.startTime).trim() !== defaultStartRef));
+      const hdDetection = hasHalfDaySignal
+        ? detectHalfDaySession(target.startTime, target.endTime, userShiftEndTime || GENERAL_SHIFT_END)
+        : null;
+      target.halfDaySession = hdDetection?.session || null;
+      if (!target.halfDaySession) {
+        target.halfDayLeaveType = undefined;
       }
 
       if (isOpClaim) {
@@ -2402,6 +2546,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             totalFormatted: '00:00',
             isDaysPayment: false,
             isCapped: false,
+            halfDaySession: null,
+            halfDayLeaveType: undefined,
           };
         }
 
@@ -2438,6 +2584,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               totalMinutes: 0,
               totalFormatted: '',
               isDaysPayment: false,
+              halfDaySession: null,
+              halfDayLeaveType: undefined,
               reason: isPlaceholderReason ? (safeHolReason || mappedHoliday.name) : row.reason,
             };
           }
@@ -2480,6 +2628,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             totalMinutes: 0,
             totalFormatted: '00:00',
             isDaysPayment: false,
+            halfDaySession: null,
+            halfDayLeaveType: undefined,
             reason: wasHolidayReason
               ? (isSat
                   ? (isOpClaim
@@ -2496,7 +2646,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const isHolOverride = !!row.isHolidayOverride;
 
         if (isHoliday && !isHolOverride) {
-          if (row.startTime || row.endTime || row.totalMinutes > 0 || row.isDaysPayment) {
+          if (row.startTime || row.endTime || row.totalMinutes > 0 || row.isDaysPayment || row.halfDaySession) {
             return {
               ...row,
               startTime: '',
@@ -2506,17 +2656,38 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               totalMinutes: 0,
               totalFormatted: '',
               isDaysPayment: false,
+              halfDaySession: null,
+              halfDayLeaveType: undefined,
             };
           }
           return row;
         }
 
-        if (!row.startTime || !row.endTime) return row;
+        const hdSync =
+          !isOther &&
+          (Boolean(row.endTime) || (Boolean(row.startTime) && row.startTime !== defaultStart))
+            ? detectHalfDaySession(row.startTime, row.endTime, userShiftEndTime || GENERAL_SHIFT_END)
+            : null;
+        const syncedHalfDaySession = hdSync?.session || null;
+        const syncedHalfDayLeaveType = syncedHalfDaySession ? row.halfDayLeaveType : undefined;
+
+        if (!row.startTime || !row.endTime) {
+          if (row.halfDaySession !== syncedHalfDaySession || row.halfDayLeaveType !== syncedHalfDayLeaveType) {
+            return {
+              ...row,
+              halfDaySession: syncedHalfDaySession,
+              halfDayLeaveType: syncedHalfDayLeaveType,
+            };
+          }
+          return row;
+        }
 
         if (isOpClaim) {
           const dur = calculateOutOfPocketDuration(row.startTime, row.endTime);
           return {
             ...row,
+            halfDaySession: syncedHalfDaySession,
+            halfDayLeaveType: syncedHalfDayLeaveType,
             totalWorkMinutes: dur.durationMinutes,
             rawOtMinutes: 0,
             totalMinutes: dur.durationMinutes,
@@ -2547,6 +2718,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         );
         return {
           ...row,
+          halfDaySession: syncedHalfDaySession,
+          halfDayLeaveType: syncedHalfDayLeaveType,
           isSpecialAssignment: isDaysPayOnlyNonWorking && isOther ? false : row.isSpecialAssignment,
           totalWorkMinutes: calc.totalWorkMinutes,
           rawOtMinutes: calc.rawOtMinutes,
@@ -2750,8 +2923,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   }, [rows, holidayMap, isOpClaim]);
 
   const userLeaveBalances = useMemo(() => {
-    return computeUserLeaveBalances(userClaimsHistory, leaveCategories, claimYear, rows);
-  }, [userClaimsHistory, leaveCategories, claimYear, rows]);
+    return computeUserLeaveBalances(userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole);
+  }, [userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole]);
 
   const summary = useMemo(() => {
     if (isOpClaim) {
@@ -2835,7 +3008,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const val = getRowValidation(r);
       if (val.hasIssue) {
         const dayLabel = `Day #${i + 1}${r.date ? ` (${r.date})` : ''}`;
-        if (val.isMissingTimeOut) {
+        if (val.isHalfDayConflict && val.friendlyMessage) {
+          setValidationError(`${dayLabel}: ${val.friendlyMessage}`);
+        } else if (val.isHalfDayOutError && val.friendlyMessage) {
+          setValidationError(`${dayLabel}: ${val.friendlyMessage}`);
+        } else if (val.isHalfDayInError && val.friendlyMessage) {
+          setValidationError(`${dayLabel}: ${val.friendlyMessage}`);
+        } else if (val.isMissingHalfDayLeaveType && val.friendlyMessage) {
+          setValidationError(`${dayLabel}: ${val.friendlyMessage}`);
+        } else if (val.isMissingTimeOut) {
           setValidationError(`${dayLabel}: Time Out is missing. Enter Time Out, clear the entry, or mark this day as Leave.`);
         } else if (val.isMissingTimeIn) {
           setValidationError(`${dayLabel}: Time In is missing when Time Out is provided.`);
@@ -2979,11 +3160,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       updatedAt: new Date().toISOString(),
     };
 
-    // Preserve leaves and attended-but-not-claimed entries for Integrated Calendar & Leave Balance
+    // Preserve leaves, Half Day deductions, and attended-but-not-claimed entries for Integrated Calendar & Leave Balance
     const snapshotRows = sourceRows.filter(
       r =>
         isClaimedRow(r) ||
         Boolean(r.isLeave) ||
+        Boolean(r.halfDaySession) ||
         (r.totalWorkMinutes || 0) > 0 ||
         (Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim()))
     );
@@ -4509,6 +4691,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   {visibleCardRows.map(({ row, originalIndex: index }, cardIdx) => {
                     const val = getRowValidation(row);
                     const attFlags = getRowAttendanceFlags(row);
+                    const halfDayInfo = getRowHalfDayInfo(row);
                     const hasVisualIssue = showValidationAttention && val.hasIssue;
                     const isScrolledTarget = highlightedErrorRowId === row.id && val.hasIssue;
                     const isLeave = Boolean(row.isLeave);
@@ -4601,6 +4784,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             {attFlags.isEarlyDep && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs">
                                 Early Dep.
+                              </span>
+                            )}
+
+                            {halfDayInfo.session && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-600 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs">
+                                {halfDayInfo.label}
                               </span>
                             )}
 
@@ -4883,66 +5072,151 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block" />
                                   <span>Time Out</span>
                                 </label>
-                                <ScrollableTimePicker
-                                  isTimeIn={false}
-                                  disabled={isHol && !row.isHolidayOverride}
-                                  value={isHol && !row.isHolidayOverride ? '' : row.endTime}
-                                  onChange={val => updateRowField(index, 'endTime', val)}
-                                  onOpenChange={open => handleTimePickerOpenChange(row.id, open)}
-                                  label="Time Out (End)"
-                                  placeholder="Select Out"
-                                  disableSession={isOpClaim ? null : row.startTime ? parse24To12(row.startTime).period : null}
-                                  autoSession={
-                                    isOpClaim
-                                      ? 'PM'
-                                      : row.startTime
-                                      ? parse24To12(row.startTime).period === 'AM'
+                                  <ScrollableTimePicker
+                                    isTimeIn={false}
+                                    disabled={isHol && !row.isHolidayOverride}
+                                    value={isHol && !row.isHolidayOverride ? '' : row.endTime}
+                                    onChange={val => updateRowField(index, 'endTime', val)}
+                                    onOpenChange={open => handleTimePickerOpenChange(row.id, open)}
+                                    label="Time Out (End)"
+                                    placeholder="Select Out"
+                                    disableSession={
+                                      isOpClaim || isMiddayHalfDayInTime(row.startTime)
+                                        ? null
+                                        : row.startTime
+                                        ? parse24To12(row.startTime).period
+                                        : null
+                                    }
+                                    autoSession={
+                                      isOpClaim || isMiddayHalfDayInTime(row.startTime)
                                         ? 'PM'
-                                        : 'AM'
-                                      : 'PM'
-                                  }
-                                />
-                              </div>
-                            </div>
-
-                            {/* Late Arrival / Early Departure Manager Approval Gate (Applies to OT & OP) */}
-                            {attFlags.needsManagerApproval && (
-                              <div
-                                className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
-                                  row.approvedByManager
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
-                                    : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
-                                }`}
-                              >
-                                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                  {attFlags.isLate && (
-                                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
-                                      Late
-                                    </span>
-                                  )}
-                                  {attFlags.isEarlyDep && (
-                                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
-                                      Early Dep.
-                                    </span>
-                                  )}
-                                  <span className="font-semibold">
-                                    {row.approvedByManager
-                                      ? 'Manager approval granted'
-                                      : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
-                                  </span>
-                                </div>
-
-                                <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(row.approvedByManager)}
-                                    onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
-                                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
+                                        : row.startTime
+                                        ? parse24To12(row.startTime).period === 'AM'
+                                          ? 'PM'
+                                          : 'AM'
+                                        : 'PM'
+                                    }
                                   />
-                                  <span>Approved by Manager</span>
-                                </label>
+                                </div>
                               </div>
-                            )}
+
+                              {/* Half Day Leave Session Detection & 0.5 Privilege / Casual Leave Deduction */}
+                              {halfDayInfo.session && !halfDayInfo.isConflictBothSessions && (() => {
+                                const privCat = leaveCategories.find(
+                                  c => c.id === 'privilege_leave' || c.name.toLowerCase().includes('privilege')
+                                );
+                                const casCat = leaveCategories.find(
+                                  c => c.id === 'casual_leave' || c.name.toLowerCase().includes('casual')
+                                );
+                                const privOptionValue = privCat?.name || 'Privilege Leave';
+                                const casOptionValue = casCat?.name || 'Casual Leave';
+                                const selectedVal = toSafeStr(row.halfDayLeaveType).trim();
+                                const matchedHdBal = selectedVal
+                                  ? userLeaveBalances.find(
+                                      b => b.categoryName.toLowerCase() === selectedVal.toLowerCase()
+                                    )
+                                  : null;
+
+                                return (
+                                  <div className="p-2.5 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/35 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 text-[11px] space-y-2">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div className="flex items-center gap-1.5 font-bold text-amber-950 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                                        <CalendarOff className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+                                        <span>{halfDayInfo.label}</span>
+                                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-amber-200/80 dark:bg-amber-900/70 text-amber-900 dark:text-amber-100">
+                                          -0.5 Day
+                                        </span>
+                                      </div>
+                                      <span className="text-[10px] text-amber-800/85 dark:text-amber-300/80">
+                                        {halfDayInfo.session === 'first'
+                                          ? `Out ≥ ${userShiftEndTime || GENERAL_SHIFT_END}`
+                                          : 'In ≤ 08:30 AM'}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2">
+                                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+                                        Deduct 0.5 from:
+                                      </label>
+                                      <select
+                                        value={selectedVal}
+                                        onChange={e => updateRowHalfDayLeaveType(index, e.target.value)}
+                                        className={`flex-1 max-w-[175px] rounded-lg border px-2 py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer ${
+                                          hasVisualIssue && val.isMissingHalfDayLeaveType
+                                            ? 'border-rose-500 ring-1 ring-rose-400'
+                                            : 'border-amber-300 dark:border-amber-700'
+                                        }`}
+                                      >
+                                        <option value="">Select leave...</option>
+                                        <option value={privOptionValue}>{privOptionValue}</option>
+                                        <option value={casOptionValue}>{casOptionValue}</option>
+                                      </select>
+                                    </div>
+
+                                    {matchedHdBal && (
+                                      <div className="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-between text-[10px] tabular-nums">
+                                        <span className="text-slate-600 dark:text-slate-300 font-medium">
+                                          {matchedHdBal.categoryName} ({claimYear})
+                                        </span>
+                                        {matchedHdBal.isUnlimited ? (
+                                          <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                                            Used {matchedHdBal.used} &bull; Unlimited
+                                          </span>
+                                        ) : (
+                                          <span
+                                            className={`font-semibold ${
+                                              (matchedHdBal.balance ?? 0) < 0
+                                                ? 'text-rose-600 dark:text-rose-400'
+                                                : 'text-emerald-700 dark:text-emerald-400'
+                                            }`}
+                                          >
+                                            Used {matchedHdBal.used} / {matchedHdBal.totalAllowed} &bull; Bal {matchedHdBal.balance}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+
+                              {/* Late Arrival / Early Departure Manager Approval Gate (Applies to OT & OP) */}
+                              {attFlags.needsManagerApproval && (
+                                <div
+                                  className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
+                                    row.approvedByManager
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                    {attFlags.isLate && (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                        Late
+                                      </span>
+                                    )}
+                                    {attFlags.isEarlyDep && (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                        Early Dep.
+                                      </span>
+                                    )}
+                                    <span className="font-semibold">
+                                      {row.approvedByManager
+                                        ? 'Manager approval granted'
+                                        : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
+                                    </span>
+                                  </div>
+
+                                  <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(row.approvedByManager)}
+                                      onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
+                                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
+                                    />
+                                    <span>Approved by Manager</span>
+                                  </label>
+                                </div>
+                              )}
 
                             {/* Friendly Inline Error Guidance */}
                             {hasVisualIssue && val.friendlyMessage && (
