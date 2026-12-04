@@ -2740,10 +2740,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   const canBeClaimedWorkingDaysCount = useMemo(() => {
     return rows.filter(r => {
-      const dow = r.dayOfWeek || getDayOfWeek(r.date);
-      return dow !== 'Sat' && dow !== 'Sun' && !isRowHoliday(r);
+      if (r.isLeave || !isWeekdayWorkingDay(r)) return false;
+      if (isOpClaim) {
+        return (r.totalWorkMinutes || 0) > 0 || (r.daysPaymentAmount || 0) > 0;
+      }
+      // Standard OT policy: working-day OT is calculated in 15-minute increments (minimum 15 mins required to claim)
+      return (r.totalMinutes || 0) >= 15;
     }).length;
-  }, [rows, holidayMap]);
+  }, [rows, holidayMap, isOpClaim]);
 
   const userLeaveBalances = useMemo(() => {
     return computeUserLeaveBalances(userClaimsHistory, leaveCategories, claimYear, rows);
@@ -4175,7 +4179,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
               <div
                 className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate"
-                title="Can be claimed (Working Days)"
+                title={isOpClaim ? 'Working days with logged Out-of-Pocket entries' : 'Working-day entries with >= 15 mins claimable OT'}
               >
                 Can be claimed
               </div>
