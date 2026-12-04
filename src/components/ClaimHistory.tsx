@@ -753,7 +753,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           </div>
 
           {isAdmin && (
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-2 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-2 px-1">
               <div className="flex items-center gap-1 min-w-0">
                 <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
                 <span className="truncate">
@@ -764,9 +764,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     : (userProfile?.branch || 'Branch')}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0 max-w-full">
                 {isSuperAdmin && (
-                  <div className="w-36">
+                  <div className="w-[min(42vw,10rem)] min-w-0">
                     <SearchableBranchSelect
                       compact
                       dropdownAlign="right"
@@ -852,7 +852,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 </button>
 
                 {mobileFilterCategory === 'month' && (
-                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
+                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 min-[380px]:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
                     <button
                       type="button"
                       onClick={() => setSelectedMonth('ALL')}
@@ -1019,9 +1019,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2 relative z-30">
+            <div className="flex flex-wrap items-center gap-2 relative z-30">
               {isSuperAdmin && (
-                <div className="w-56">
+                <div className="w-full md:w-56 lg:w-64 min-w-0">
                   <SearchableBranchSelect
                     compact
                     dropdownAlign="right"
@@ -1765,9 +1765,9 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
       {viewingClaim && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs">
           <div className="relative w-full max-w-4xl modal-panel-safe rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black max-h-[90dvh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 gap-2">
-              <div>
-                <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-start sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 gap-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-xs font-bold text-slate-400 dark:text-slate-500 hc-amber:text-amber-300 uppercase">
                     {viewingClaim.claimNumber}
                   </span>
@@ -1784,7 +1784,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   )}
                 </div>
                 <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
                     {viewingClaim.employeeName} &bull; {viewingClaim.month} {viewingClaim.year}
                   </h2>
                   <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white">
@@ -1796,7 +1796,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
                 {viewingClaim.status === 'draft' && (
                   <button
                     onClick={() => {
@@ -1885,8 +1885,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto pr-1">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="flex-1 overflow-auto pr-1">
+              <table className="w-full min-w-[680px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-2 px-2.5">Date</th>

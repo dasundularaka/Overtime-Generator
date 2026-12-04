@@ -14,6 +14,11 @@
     --hc-border-width: 1px;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
   html.dark body {
     background-color: #020617;
     color: #f1f5f9;

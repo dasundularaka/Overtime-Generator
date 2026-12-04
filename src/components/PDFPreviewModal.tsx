@@ -284,13 +284,13 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
         {/* ======================================================== */}
         <div className="flex flex-wrap items-center justify-between px-3 sm:px-5 py-2.5 bg-slate-950 text-white border-b border-slate-800 gap-2 shrink-0">
           {/* File Title & Info */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
               <FileCheck className="w-4 h-4" />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate max-w-[48vw] sm:max-w-md">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate max-w-full sm:max-w-md">
                   {filename}
                 </h2>
                 <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -530,10 +530,10 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
         {/* ======================================================== */}
         <div
           ref={containerRef}
-          className="flex-1 bg-slate-950/90 relative p-3 sm:p-6 overflow-auto flex items-center justify-center min-h-[180px] sm:min-h-[280px]"
+          className="flex-1 bg-slate-950/90 relative p-2.5 sm:p-6 overflow-auto flex items-center justify-center min-h-[45dvh] sm:min-h-[280px]"
         >
           {engineMode === 'canvas' ? (
-            <div className="w-full h-full flex items-center justify-center relative min-h-[180px] sm:min-h-[280px]">
+            <div className="w-full h-full flex items-center justify-center relative min-h-[45dvh] sm:min-h-[280px]">
               {/* Spinner during rendering */}
               {loading && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 z-10 backdrop-blur-2xs">
@@ -576,7 +576,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
             </div>
           ) : (
             /* Native Browser Embed Mode */
-            <div className="w-full h-full rounded-xl overflow-hidden bg-white shadow-2xl border border-slate-700 flex flex-col">
+            <div className="w-full h-full min-h-[45dvh] sm:min-h-[280px] rounded-xl overflow-hidden bg-white shadow-2xl border border-slate-700 flex flex-col">
               <iframe
                 key={`${pdfUrl}_${localRefreshTick}`}
                 src={`${pdfUrl}#toolbar=1&navpanes=0`}
@@ -590,8 +590,8 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
         {/* ======================================================== */}
         {/* Bottom Footer Actions */}
         {/* ======================================================== */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 text-white">
-          <div className="text-xs text-slate-400 flex items-center gap-2 flex-wrap">
+        <div className="px-3 sm:px-4 py-3 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row flex-wrap items-center justify-center sm:justify-between gap-2.5 sm:gap-3 shrink-0 text-white">
+          <div className="text-xs text-slate-400 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
             <span className="font-medium text-slate-300">Form 10756 Calibration:</span>
             <span>Accurate A4 Coordinates</span>
             <span className="text-slate-600">&bull;</span>
@@ -602,7 +602,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center justify-center sm:justify-end gap-2 flex-wrap">
             {/* Optional Cloud Backup Button (Clean backup without blocking preview) */}
             <button
               type="button"

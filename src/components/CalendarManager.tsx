@@ -569,11 +569,11 @@ export const CalendarManager: React.FC = () => {
               role="listbox"
               className="absolute left-0 right-0 mt-1.5 z-30 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xl max-h-[min(18rem,45dvh)] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/15 hc-amber:divide-amber-400/20 hc-light:divide-black/20"
             >
-              <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black sticky top-0 z-10 border-b border-slate-100 dark:border-slate-800 hc-light:border-black">
+              <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black sticky top-0 z-10 border-b border-slate-100 dark:border-slate-800 hc-light:border-black">
                 <span>
                   Holidays in {selectedYear} ({searchDropdownResults.yearMatches.length})
                 </span>
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/80 hc-light:text-slate-700">
+                <span className="hidden min-[400px]:inline text-[10px] text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/80 hc-light:text-slate-700">
                   Select a holiday to jump to date
                 </span>
               </div>
@@ -675,7 +675,7 @@ export const CalendarManager: React.FC = () => {
           {loading ? (
             <CalendarGridSkeleton />
           ) : (
-            <div className="w-full max-w-[min(100%,64dvh)] mx-auto space-y-3.5 sm:space-y-5">
+            <div className="w-full max-w-[min(100%,42rem)] lg:max-w-[min(100%,68dvh)] mx-auto space-y-3.5 sm:space-y-5">
               {/* Separated Year Changer & Month Changer Header (replaces heading icon & details) */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 {/* Separated Year Changer */}
@@ -752,7 +752,7 @@ export const CalendarManager: React.FC = () => {
                 {orderedWeekdays.map((col) => (
                   <div
                     key={col.label}
-                    className={`py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate border ${
+                    className={`py-1.5 sm:py-2 rounded-lg text-[9px] min-[380px]:text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate border ${
                       col.isSunday
                         ? 'text-rose-700 dark:text-rose-300 hc-dark:text-rose-300 hc-amber:text-amber-300 hc-light:text-black bg-rose-50 dark:bg-rose-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-rose-200/80 dark:border-rose-800 hc-dark:border-rose-400 hc-amber:border-amber-400 hc-light:border-black'
                         : col.isSaturday
@@ -891,13 +891,13 @@ export const CalendarManager: React.FC = () => {
                     >
                       {holidayTheme ? (
                         <span
-                          className={`w-[72%] h-[72%] max-w-10 max-h-10 min-w-[26px] min-h-[26px] rounded-full flex items-center justify-center ${holidayTheme.swatchClass} text-white text-xs sm:text-sm md:text-base font-extrabold tabular-nums leading-none shadow-2xs select-none`}
+                          className={`w-[78%] h-[78%] max-w-10 max-h-10 min-w-[20px] min-h-[20px] rounded-full flex items-center justify-center ${holidayTheme.swatchClass} text-white text-[11px] sm:text-sm md:text-base font-extrabold tabular-nums leading-none shadow-2xs select-none`}
                         >
                           {item.dayNum}
                         </span>
                       ) : (
                         <span
-                          className={`tabular-nums leading-none select-none text-xs sm:text-sm md:text-base ${numberTextColorClass}`}
+                          className={`tabular-nums leading-none select-none text-[11px] sm:text-sm md:text-base ${numberTextColorClass}`}
                         >
                           {item.dayNum}
                         </span>
@@ -1148,7 +1148,7 @@ export const CalendarManager: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] tabular-nums">
                       <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
                         <span className="text-slate-500 dark:text-slate-400 block">Time In / Out</span>
                         <span className="font-bold text-slate-900 dark:text-white">
@@ -1173,7 +1173,7 @@ export const CalendarManager: React.FC = () => {
                         </span>
                       </div>
                       {inspectedDay.submission.row.halfDaySession && (
-                        <div className="col-span-2 p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                        <div className="sm:col-span-2 p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold">
                             {inspectedDay.submission.row.halfDaySession === 'first'
                               ? 'Half Day (01ˢᵗ Session)'
@@ -1185,7 +1185,7 @@ export const CalendarManager: React.FC = () => {
                         </div>
                       )}
                       {inspectedDay.submission.row.reason && (
-                        <div className="col-span-2 p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
+                        <div className="sm:col-span-2 p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
                           <span className="text-slate-500 dark:text-slate-400 block">Duties / Reason</span>
                           <span className="font-medium text-slate-800 dark:text-slate-100">
                             {inspectedDay.submission.row.reason}
@@ -1201,7 +1201,7 @@ export const CalendarManager: React.FC = () => {
 
               {/* Strictly Super Admin Only Edit / Delete Actions */}
               {canEditCalendar && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black flex items-center justify-end gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black flex flex-wrap items-center justify-end gap-2">
                   {inspectedDay.holiday ? (
                     <>
                       <button

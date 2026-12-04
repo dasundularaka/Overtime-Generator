@@ -172,7 +172,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
         <div className={`h-1.5 w-full shrink-0 ${priorityMeta.accentBarClass}`} />
 
         {/* Pinned Header: Heading Top-Left & Priority Color + Close Top-Right */}
-        <div className="px-4 pt-3.5 pb-3 sm:px-5 sm:pt-4 sm:pb-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/30 flex items-start justify-between gap-3 shrink-0">
+        <div className="px-4 pt-3.5 pb-3 sm:px-5 sm:pt-4 sm:pb-3 border-b border-slate-100 dark:border-slate-800 hc-light:border-black/30 flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="min-w-0 flex-1">
             <h2
               id="notification-detail-heading"
@@ -248,7 +248,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
                   <Eye className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black">Recipient Read Receipts</h3>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 hc-light:text-black tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-slate-300 hc-light:text-black tabular-nums">
                   <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     {readSummary.openedCount} of {readSummary.totalRecipients} opened
                   </span>
@@ -280,7 +280,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
               {readSummary.recipients.length > 0 && (
                 <div className="space-y-2.5 pt-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hc-light:bg-zinc-200 text-[11px]">
+                    <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hc-light:bg-zinc-200 text-[11px] max-w-full overflow-x-auto no-scrollbar">
                       <button
                         type="button"
                         onClick={() => setReceiptFilter('all')}
@@ -363,7 +363,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
                           filteredRecipients.map((recipient) => (
                             <div
                               key={recipient.userId}
-                              className="px-3 py-2 flex items-center justify-between gap-2 text-xs bg-white/80 dark:bg-slate-900/90 hc-dark:bg-black hc-amber:bg-black"
+                              className="px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs bg-white/80 dark:bg-slate-900/90 hc-dark:bg-black hc-amber:bg-black"
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 min-w-0">

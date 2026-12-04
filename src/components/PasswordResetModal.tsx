@@ -137,7 +137,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
 
         {/* Title */}
         <div className="text-center mb-5">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
             Security Verification: Set New Password
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-1.5 leading-relaxed">
@@ -161,20 +161,20 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
         )}
 
         {/* User Particulars Badge */}
-        <div className="mb-5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 border border-slate-200 dark:border-slate-700 hc-light:border-black flex items-center justify-between text-xs">
-          <div>
+        <div className="mb-5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 border border-slate-200 dark:border-slate-700 hc-light:border-black flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="min-w-0">
             <span className="text-slate-400 dark:text-slate-400 hc-light:text-slate-700 block text-[10px] font-bold uppercase tracking-wider">
               PF Number (Username)
             </span>
-            <span className="font-bold text-slate-800 dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black font-mono">
+            <span className="font-bold text-slate-800 dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black font-mono truncate block">
               {userProfile?.employeeNumber || userProfile?.pfNumber || 'PF Number'}
             </span>
           </div>
-          <div className="text-right">
+          <div className="text-left sm:text-right min-w-0 max-w-full">
             <span className="text-slate-400 dark:text-slate-400 hc-light:text-slate-700 block text-[10px] font-bold uppercase tracking-wider">
               Staff Member
             </span>
-            <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 hc-light:text-black">
+            <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 hc-light:text-black truncate block">
               {getCallingName(userProfile, 'Staff Member')}
             </span>
           </div>

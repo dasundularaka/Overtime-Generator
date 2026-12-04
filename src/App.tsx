@@ -291,7 +291,7 @@ function AppContent() {
   if (userProfile?.mustChangePassword || userProfile?.isFirstLogin || userProfile?.passwordMatchesPf) {
     return (
       <>
-        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-4">
+        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-3 sm:p-4">
           <PasswordResetModal
             isOpen={true}
             onPasswordChanged={async () => {
@@ -341,7 +341,7 @@ function AppContent() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 mobile-nav-clearance">
+      <main className="flex-1 min-w-0 max-w-7xl 2xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-6 mobile-nav-clearance">
         <ErrorBoundary
           resetKey={`${activeTab}:${editingClaim?.id || 'fresh'}`}
           fallbackTitle={activeTab === 'new-claim' ? 'Unable to load New Claim sheet' : 'Unable to display this section'}
@@ -411,7 +411,7 @@ function AppContent() {
 
       {/* Footer (Desktop only) */}
       <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
             <strong className="text-slate-900 dark:text-white hc-light:text-black">OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
           </div>

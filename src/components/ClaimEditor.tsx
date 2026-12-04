@@ -4062,9 +4062,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         {/* Compact Heading Bottom Line: Year + Month Dropdowns + Small Auto-save Draft Button */}
         <div
           ref={employeeHeaderRef}
-          className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex items-center justify-between gap-2 flex-nowrap"
+          className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <div className="relative shrink-0">
               <select
                 aria-label="Claim Year"
@@ -4078,12 +4078,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               </select>
             </div>
 
-            <div className="relative min-w-0">
+            <div className="relative min-w-0 flex-1 sm:flex-initial">
               <select
                 aria-label="Claim Month"
                 value={claimMonth}
                 onChange={e => handleMonthChange(e.target.value)}
-                className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 px-2 sm:px-3 text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer max-w-[125px] sm:max-w-none hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
+                className="h-8 w-full sm:w-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 px-2 sm:px-3 text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer min-w-0 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
               >
                 {MONTH_NAMES.map(m => (
                   <option key={m} value={m}>{m}</option>
@@ -4399,7 +4399,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between gap-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
@@ -4474,9 +4474,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       )}
 
       {/* Top Summary Islands: Hours, Days, Defaults */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {/* Island 1: Hours */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+        <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
               Hours
@@ -4504,7 +4504,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             </div>
           ) : (
             <div className="space-y-2 tabular-nums">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
                 <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     Col A
@@ -4546,7 +4546,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         </div>
 
         {/* Island 2: Days */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+        <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300">
               Days
@@ -4554,7 +4554,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
 
-          <div className="grid grid-cols-3 gap-2 tabular-nums">
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 tabular-nums">
             <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
               <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate" title="Days worked">
                 Days worked
@@ -4594,7 +4594,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         </div>
 
         {/* Island 3: Defaults */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
+        <div className="min-w-0 md:col-span-2 xl:col-span-1 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 inline-flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -4611,21 +4611,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           </div>
 
           <div className="space-y-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="text-slate-500 dark:text-slate-400 shrink-0">Mon–Fri:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate min-w-0 flex-1 text-right">
                 {defaultWeekdayReason || '<Blank>'}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="text-slate-500 dark:text-slate-400 shrink-0">Sat:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate min-w-0 flex-1 text-right">
                 {defaultSaturdayReason || 'Saturday Duty'}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="text-slate-500 dark:text-slate-400 shrink-0">Holidays:</span>
-              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate max-w-[190px]">
+              <span className="font-semibold text-slate-800 dark:text-white bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 truncate min-w-0 flex-1 text-right">
                 {defaultHolidayReason || '<Holiday Name>'}
               </span>
             </div>
@@ -4651,7 +4651,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             of {String(rows.length).padStart(2, '0')} Days
           </div>
 
-          <div className="flex flex-nowrap items-center justify-center gap-2 overflow-x-auto max-w-full pt-0.5">
+          <div className="flex flex-wrap min-[360px]:flex-nowrap items-center justify-center gap-2 max-w-full pt-0.5">
             {!isOpClaim && (
               <label className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/50 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/60 text-indigo-900 dark:text-indigo-200 text-xs font-semibold cursor-pointer transition select-none whitespace-nowrap shrink-0">
                 <input
@@ -4924,7 +4924,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         ref={el => {
                           rowElementRefs.current[row.id] = el;
                         }}
-                        className={`flex-none w-[86%] min-w-[266px] sm:w-[345px] md:w-[365px] lg:w-[380px] snap-center sm:snap-start rounded-2xl border p-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black transition-all flex flex-col justify-between space-y-3 select-text ${
+                        className={`flex-none w-[min(86vw,355px)] min-w-0 sm:w-[345px] md:w-[365px] lg:w-[390px] xl:w-[400px] 2xl:w-[420px] snap-center sm:snap-start rounded-2xl border p-3.5 sm:p-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black transition-all flex flex-col justify-between space-y-3 select-text ${
                           isScrolledTarget
                             ? 'border-rose-500 ring-4 ring-rose-400/40 bg-rose-50/20 dark:bg-rose-950/30 shadow-md'
                             : hasVisualIssue
@@ -4945,7 +4945,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         } hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black`}
                       >
                         {/* 1. Card Top Bar */}
-                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40">
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                             <span className="font-mono tabular-nums text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                               #{index + 1}
@@ -5037,42 +5037,42 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         </div>
 
                         {/* 1B. Separate Standalone Day Status Islands */}
-                        <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold">
+                        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] font-semibold">
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'workday')}
-                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-2.5 min-w-0 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'workday'
                                 ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs font-bold hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-300 hover:text-indigo-700 dark:hover:text-indigo-300'
                             }`}
                           >
                             <Briefcase className="w-3.5 h-3.5 shrink-0" />
-                            <span>Workday</span>
+                            <span className="truncate">Workday</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'leave')}
-                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-2.5 min-w-0 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'leave'
                                 ? 'bg-sky-600 border-sky-600 text-white shadow-xs font-bold'
                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-300 hover:text-sky-700 dark:hover:text-sky-300'
                             }`}
                           >
                             <CalendarOff className="w-3.5 h-3.5 shrink-0" />
-                            <span>Leave</span>
+                            <span className="truncate">Leave</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRowDayStatus(index, 'holiday')}
-                            className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border transition cursor-pointer ${
+                            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-2.5 min-w-0 rounded-xl border transition cursor-pointer ${
                               dayStatus === 'holiday'
                                 ? 'bg-rose-600 border-rose-600 text-white shadow-xs font-bold'
                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-300 hover:text-rose-700 dark:hover:text-rose-300'
                             }`}
                           >
                             <Calendar className="w-3.5 h-3.5 shrink-0" />
-                            <span>Holiday</span>
+                            <span className="truncate">Holiday</span>
                           </button>
                         </div>
 
@@ -5104,14 +5104,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 </div>
                               ) : (
                                 <>
-                                  <div className="grid grid-cols-2 gap-2 items-center">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 items-center">
                                     <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                                       Leave Type:
                                     </label>
                                     <select
                                       value={selectedLeaveType}
                                       onChange={e => updateRowLeaveType(index, e.target.value)}
-                                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer ${
+                                      className={`w-full rounded-lg border px-2.5 py-1.5 sm:py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer ${
                                         hasVisualIssue && val.isMissingLeaveType
                                           ? 'border-rose-500 ring-1 ring-rose-400'
                                           : 'border-sky-300 dark:border-sky-700'
@@ -5379,14 +5379,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                       </span>
                                     </div>
 
-                                    <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
                                       <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 shrink-0">
                                         Deduct 0.5 from:
                                       </label>
                                       <select
                                         value={selectedVal}
                                         onChange={e => updateRowHalfDayLeaveType(index, e.target.value)}
-                                        className={`flex-1 max-w-[175px] rounded-lg border px-2 py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer ${
+                                        className={`w-full sm:w-auto sm:flex-1 sm:max-w-[185px] rounded-lg border px-2 py-1.5 sm:py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer ${
                                           hasVisualIssue && val.isMissingHalfDayLeaveType
                                             ? 'border-rose-500 ring-1 ring-rose-400'
                                             : 'border-amber-300 dark:border-amber-700'
@@ -5853,7 +5853,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full md:w-auto shrink-0">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full md:w-auto shrink-0">
           <button
             type="button"
             onClick={handlePreviewPdf}
@@ -6073,13 +6073,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="relative w-full max-w-lg modal-panel-safe bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden flex flex-col max-h-[92dvh]">
             {/* Modal Header */}
-            <div className="px-6 py-5 bg-gradient-to-r from-amber-500/10 via-slate-50 to-indigo-500/10 dark:via-slate-900 hc-dark:bg-none hc-dark:bg-black hc-amber:bg-none hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+            <div className="px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-amber-500/10 via-slate-50 to-indigo-500/10 dark:via-slate-900 hc-dark:bg-none hc-dark:bg-black hc-amber:bg-none hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0">
                   <Tag className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
                     Default Overtime Reasons
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
@@ -6090,14 +6090,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setIsDefaultReasonsModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
               >
                 ✕
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-5 overflow-y-auto text-xs">
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto text-xs">
               {reasonsSavedSuccess && (
                 <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold flex items-center gap-2 text-xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -6241,8 +6241,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             </div>
 
             {/* Modal Actions */}
-            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-t border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-t border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleSaveAndApplyDefaultReasons('empty')}

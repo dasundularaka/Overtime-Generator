@@ -258,7 +258,7 @@ export const SearchableBranchSelect: React.FC<SearchableBranchSelectProps> = ({
             </div>
 
           {/* Branch Options List */}
-          <div ref={listRef} className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/15 hc-amber:divide-amber-400/20 hc-light:divide-black/20 py-1" role="listbox">
+          <div ref={listRef} className="max-h-[min(14rem,42dvh)] sm:max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/15 hc-amber:divide-amber-400/20 hc-light:divide-black/20 py-1" role="listbox">
             {filteredBranches.length > 0 ? (
               filteredBranches.map((b, idx) => {
                 const isSelected = b.name.toLowerCase() === (value || '').toLowerCase();

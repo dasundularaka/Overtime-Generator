@@ -330,7 +330,7 @@ export const AuditLogViewer: React.FC = () => {
         </div>
 
         {/* Gradual Responsive KPI Cards Grid */}
-        <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-slate-200">
+        <div className="mt-6 grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-slate-200">
           <div className="bg-slate-800/70 p-3.5 sm:p-4 rounded-2xl border border-slate-700/70 flex flex-col justify-between">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
               Total Recorded Events
@@ -422,12 +422,12 @@ export const AuditLogViewer: React.FC = () => {
           </button>
 
           {/* Category Dropdown */}
-          <div className="flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+          <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
+            <Filter className="w-3.5 h-3.5 text-slate-400 hidden sm:block shrink-0" />
             <select
               value={selectedActionCategory}
               onChange={e => setSelectedActionCategory(e.target.value)}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
+              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
             >
               <option value="ALL">All Categories</option>
               <option value="CLAIMS">Claims (Create, Edit, Delete, Export)</option>
@@ -447,7 +447,7 @@ export const AuditLogViewer: React.FC = () => {
             <select
               value={selectedBranch}
               onChange={e => setSelectedBranch(e.target.value)}
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
+              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
             >
               <option value="ALL">All Branches</option>
               {availableBranches.map(b => (
@@ -515,7 +515,7 @@ export const AuditLogViewer: React.FC = () => {
           {/* DESKTOP TABLE VIEW (>= md screens) - Structured, Gradual, Proportional   */}
           {/* ========================================================================= */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs table-fixed">
+            <table className="w-full min-w-[960px] text-left border-collapse text-xs table-fixed">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/40 hc-amber:border-amber-400/50 select-none">
                   <th className="py-3 px-3.5 w-32">Timestamp</th>
@@ -811,10 +811,10 @@ export const AuditLogViewer: React.FC = () => {
             </div>
 
             {/* Modal Subnav Tabs */}
-            <div className="flex items-center gap-2 px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-xs">
+            <div className="flex items-center gap-2 px-4 sm:px-6 pt-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-xs overflow-x-auto no-scrollbar shrink-0">
               <button
                 onClick={() => setActiveModalTab('diff')}
-                className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
+                className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                   activeModalTab === 'diff'
                     ? 'border-indigo-600 dark:border-indigo-400 text-indigo-600 dark:text-indigo-300 hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-300'
                     : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
@@ -825,7 +825,7 @@ export const AuditLogViewer: React.FC = () => {
               </button>
               <button
                 onClick={() => setActiveModalTab('raw')}
-                className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
+                className={`pb-2.5 px-3 font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                   activeModalTab === 'raw'
                     ? 'border-indigo-600 dark:border-indigo-400 text-indigo-600 dark:text-indigo-300 hc-dark:border-white hc-dark:text-white hc-amber:border-amber-400 hc-amber:text-amber-300'
                     : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
@@ -837,9 +837,9 @@ export const AuditLogViewer: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto text-xs">
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto text-xs">
               {/* Event Metadata Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/50">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/50">
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">Action</span>
                   <span
@@ -1080,8 +1080,8 @@ export const AuditLogViewer: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            <div className="px-4 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 break-all">
                 Action Code: <strong className="text-slate-700 dark:text-slate-200 font-mono">{selectedLogForDetails.action}</strong>
               </span>
               <button

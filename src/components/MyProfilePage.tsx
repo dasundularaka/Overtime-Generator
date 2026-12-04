@@ -86,7 +86,7 @@ const LIQUID_ISLAND_CLASS =
   'relative overflow-hidden rounded-3xl bg-white/65 dark:bg-slate-900/55 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white backdrop-blur-xl backdrop-saturate-150 border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_38px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.14)] hc-dark:shadow-none hc-amber:shadow-none hc-light:shadow-none';
 
 const LIQUID_METRIC_ISLAND_CLASS =
-  `${LIQUID_ISLAND_CLASS} p-5 transition-transform duration-300 hover:-translate-y-0.5`;
+  `${LIQUID_ISLAND_CLASS} p-4 sm:p-5 transition-transform duration-300 hover:-translate-y-0.5 min-w-0`;
 
 const LiquidSpecularSheen: React.FC = () => (
   <div
@@ -495,18 +495,18 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
       </section>
 
       {/* Islands 2–5: 4 Detached Metric Liquid Islands */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Island 2: Last Month Hours */}
         <section className={LIQUID_METRIC_ISLAND_CLASS}>
           <LiquidSpecularSheen />
-          <div className="relative z-10">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block">
+          <div className="relative z-10 min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block truncate">
               {isOpUser ? 'Logged OP Hours' : 'Claimed OT Hours'}
             </span>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-mono tabular-nums">
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-mono tabular-nums truncate">
               {lastMonthSummary.totalHoursFormatted}
             </div>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {lastMonthSummary.totalDecimalHours.toFixed(2)} hrs &middot; {lastMonthSummary.totalDays}{' '}
               {lastMonthSummary.totalDays === 1 ? 'day' : 'days'} ({lastMonthLabel})
             </p>
@@ -516,11 +516,11 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
         {/* Island 3: Last Month Amount */}
         <section className={LIQUID_METRIC_ISLAND_CLASS}>
           <LiquidSpecularSheen />
-          <div className="relative z-10">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block">
+          <div className="relative z-10 min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block truncate">
               {isOpUser ? 'OP Allowance Claimed' : 'Claimed OT Amount'}
             </span>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-mono tabular-nums">
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-mono tabular-nums truncate">
               {formatRs(lastMonthSummary.totalAmount)}
             </div>
             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
@@ -536,14 +536,14 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
         {/* Island 4: Current Year Submitted Sheets */}
         <section className={LIQUID_METRIC_ISLAND_CLASS}>
           <LiquidSpecularSheen />
-          <div className="relative z-10">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block">
+          <div className="relative z-10 min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block truncate">
               Submitted Sheets ({currentYear})
             </span>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black font-mono tabular-nums">
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black font-mono tabular-nums truncate">
               {currentYearSubmittedClaims.length}
             </div>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {currentYearSubmittedClaims.length > 0
                 ? `Latest: ${currentYearSubmittedClaims[0].month} ${currentYearSubmittedClaims[0].year}`
                 : `${currentYear} finalized sheets`}
@@ -554,17 +554,17 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
         {/* Island 5: Current Year Leave Balance */}
         <section className={LIQUID_METRIC_ISLAND_CLASS}>
           <LiquidSpecularSheen />
-          <div className="relative z-10">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block">
+          <div className="relative z-10 min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 block truncate">
               Leave Balance ({currentYear})
             </span>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black font-mono tabular-nums">
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black font-mono tabular-nums truncate">
               {leaveTotals.totalBalance}{' '}
               <span className="text-sm font-semibold text-slate-400 dark:text-slate-500">
                 / {leaveTotals.totalQuota}d
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {leaveTotals.totalUsedAll} days used (incl. 0.5 Half Days)
             </p>
           </div>
@@ -589,60 +589,60 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
               </div>
 
               <dl className="divide-y divide-slate-200/50 dark:divide-white/10 hc-dark:divide-white/15 text-xs">
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Full Name</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">{userProfile.name || '—'}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Full Name</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">{userProfile.name || '—'}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Calling Name</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">{callingName}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Calling Name</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">{callingName}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">PF Number</dt>
-                  <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums">{pfNumber}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">PF Number</dt>
+                  <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums min-w-0 flex-1 truncate">{pfNumber}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Email</dt>
-                  <dd className="font-medium text-slate-800 dark:text-slate-200 text-right truncate max-w-[195px]">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Email</dt>
+                  <dd className="font-medium text-slate-800 dark:text-slate-200 text-right truncate min-w-0 flex-1">
                     {userProfile.email}
                   </dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Department</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">{userProfile.department || '—'}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Department</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">{userProfile.department || '—'}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Branch Office</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">{branchLabel}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Branch Office</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">{branchLabel}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Designation</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">{designationLabel}</dd>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Designation</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">{designationLabel}</dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Claim Format</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white text-right">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Claim Format</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-white text-right min-w-0 flex-1 truncate">
                     {isOpUser ? 'OP Allowance (10610)' : 'Overtime Claim (10756)'}
                   </dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Shift Schedule</dt>
-                  <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Shift Schedule</dt>
+                  <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums min-w-0 flex-1 truncate">
                     {shiftStart} &ndash; {shiftEnd}
                   </dd>
                 </div>
                 {!isOpUser && (
                   <>
-                    <div className="px-5 py-3 flex items-center justify-between gap-4">
-                      <dt className="text-slate-500 dark:text-slate-400">Daily OT Cap</dt>
+                    <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                      <dt className="text-slate-500 dark:text-slate-400 shrink-0">Daily OT Cap</dt>
                       <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums">
                         {(userProfile.maxOtHoursPerDay ?? 2.0).toFixed(1)} hrs / day
                       </dd>
                     </div>
-                    <div className="px-5 py-3 flex items-center justify-between gap-4">
-                      <dt className="text-slate-500 dark:text-slate-400">Rate Mode</dt>
+                    <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                      <dt className="text-slate-500 dark:text-slate-400 shrink-0">Rate Mode</dt>
                       <dd
-                        className={`font-semibold text-right ${
+                        className={`font-semibold text-right min-w-0 flex-1 truncate ${
                           isRatesLocked
                             ? 'text-amber-700 dark:text-amber-300'
                             : 'text-emerald-700 dark:text-emerald-300'
@@ -652,17 +652,17 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                       </dd>
                     </div>
                     {isRatesLocked && (
-                      <div className="px-5 py-3 flex items-center justify-between gap-4">
-                        <dt className="text-slate-500 dark:text-slate-400">Fixed Rates</dt>
-                        <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums">
+                      <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">Fixed Rates</dt>
+                        <dd className="font-mono font-bold text-slate-900 dark:text-white text-right tabular-nums min-w-0 flex-1 truncate">
                           {formatRs(fixedHourlyRate)}/hr &middot; {formatRs(fixedDaysPay)}/day
                         </dd>
                       </div>
                     )}
                   </>
                 )}
-                <div className="px-5 py-3 flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">Member Since</dt>
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Member Since</dt>
                   <dd className="font-medium text-slate-700 dark:text-slate-300 text-right tabular-nums">{memberSince}</dd>
                 </div>
               </dl>
@@ -756,21 +756,21 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                 </button>
               </div>
               <dl className="divide-y divide-slate-200/50 dark:divide-white/10 hc-dark:divide-white/15 text-xs">
-                <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Weekdays</dt>
-                  <dd className="font-medium text-slate-900 dark:text-white truncate max-w-[200px] text-right">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Weekdays</dt>
+                  <dd className="font-medium text-slate-900 dark:text-white truncate min-w-0 flex-1 text-right">
                     {userProfile.defaultWeekdayReason || settings.defaultWeekdayReason || 'Not set'}
                   </dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Saturdays</dt>
-                  <dd className="font-medium text-slate-900 dark:text-white truncate max-w-[200px] text-right">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Saturdays</dt>
+                  <dd className="font-medium text-slate-900 dark:text-white truncate min-w-0 flex-1 text-right">
                     {userProfile.defaultSaturdayReason || settings.defaultSaturdayReason || 'Saturday Duty'}
                   </dd>
                 </div>
-                <div className="px-5 py-3 flex items-center justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Holidays</dt>
-                  <dd className="font-medium text-slate-900 dark:text-white truncate max-w-[200px] text-right">
+                <div className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Holidays</dt>
+                  <dd className="font-medium text-slate-900 dark:text-white truncate min-w-0 flex-1 text-right">
                     {userProfile.defaultHolidayReason || settings.defaultHolidayReason || 'Holiday Name'}
                   </dd>
                 </div>
@@ -801,37 +801,37 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
               </div>
 
               {!isOpUser ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/50 dark:divide-white/10 text-xs">
-                  <div className="p-4 sm:p-5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Col A (Regular OT)</span>
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/50 dark:divide-white/10 text-xs">
+                  <div className="p-4 sm:p-5 min-w-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Col A (Regular OT)</span>
                     <span className="mt-1 font-mono font-bold text-base text-slate-900 dark:text-white block tabular-nums">
                       {formatMinutesToTime(lastMonthSummary.colAMinutes, settings.otDisplayFormat || 'hhmm')}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate block">
                       {formatRs(lastMonthSummary.paymentA)}
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Col B (Special / Hol.)</span>
+                  <div className="p-4 sm:p-5 min-w-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Col B (Special / Hol.)</span>
                     <span className="mt-1 font-mono font-bold text-base text-slate-900 dark:text-white block tabular-nums">
                       {formatMinutesToTime(lastMonthSummary.colBMinutes, settings.otDisplayFormat || 'hhmm')}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate block">
                       {formatRs(lastMonthSummary.paymentB)}
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Days Pay</span>
+                  <div className="p-4 sm:p-5 min-w-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Days Pay</span>
                     <span className="mt-1 font-mono font-bold text-base text-slate-900 dark:text-white block tabular-nums">
                       {lastMonthSummary.daysPayCount} {lastMonthSummary.daysPayCount === 1 ? 'day' : 'days'}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate block">
                       {formatRs(lastMonthSummary.daysPayTotal)}
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Total Claimed</span>
-                    <span className="mt-1 font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 block tabular-nums">
+                  <div className="p-4 sm:p-5 min-w-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">Total Claimed</span>
+                    <span className="mt-1 font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 block tabular-nums truncate">
                       {formatRs(lastMonthSummary.totalAmount)}
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -840,22 +840,22 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 divide-x divide-slate-200/50 dark:divide-white/10 text-xs">
-                  <div className="p-4 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/50 dark:divide-white/10 text-xs">
+                  <div className="p-4 sm:p-5 min-w-0">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 block">OP Worked Hours</span>
                     <span className="mt-1 font-mono font-bold text-base text-slate-900 dark:text-white block tabular-nums">
                       {lastMonthSummary.totalHoursFormatted}
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
+                  <div className="p-4 sm:p-5 min-w-0">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 block">OP Claimed Days</span>
                     <span className="mt-1 font-mono font-bold text-base text-slate-900 dark:text-white block tabular-nums">
                       {lastMonthSummary.totalDays} days
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
+                  <div className="p-4 sm:p-5 min-w-0">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Total OP Allowance</span>
-                    <span className="mt-1 font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 block tabular-nums">
+                    <span className="mt-1 font-mono font-bold text-base text-emerald-700 dark:text-emerald-400 block tabular-nums truncate">
                       {formatRs(lastMonthSummary.totalAmount)}
                     </span>
                   </div>
@@ -917,58 +917,97 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200/60 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="py-3 px-5">Year &amp; Month</th>
-                        <th className="py-3 px-5 text-right">{isOpUser ? 'OP Hours' : 'Hours'}</th>
-                        <th className="py-3 px-5 text-right">Amount</th>
-                        <th className="py-3 px-5 text-right">Download</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
-                      {currentYearSubmittedClaims.map((c) => {
-                        const amt = getClaimTotalAmount(c);
-                        const isDownloading = downloadingClaimId === c.id;
-                        return (
-                          <tr
-                            key={c.id}
-                            className="hover:bg-white/45 dark:hover:bg-white/[0.05] transition-colors"
+                <>
+                  {/* Mobile Cards (< sm) */}
+                  <div className="sm:hidden divide-y divide-slate-200/50 dark:divide-white/10 text-xs">
+                    {currentYearSubmittedClaims.map((c) => {
+                      const amt = getClaimTotalAmount(c);
+                      const isDownloading = downloadingClaimId === c.id;
+                      return (
+                        <div key={`m-${c.id}`} className="p-4 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 dark:text-white truncate">
+                              <span className="font-mono text-slate-500 dark:text-slate-400 mr-1.5 tabular-nums">{c.year}</span>
+                              {c.month}
+                            </div>
+                            <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5 flex items-center gap-2 flex-wrap">
+                              <span>{c.totalHoursFormatted || '00:00'}</span>
+                              <span>&bull;</span>
+                              <span className="font-bold text-emerald-700 dark:text-emerald-400">{formatRs(amt)}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadClaimPdf(c)}
+                            disabled={Boolean(downloadingClaimId)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white/75 dark:bg-white/10 hc-dark:bg-black hc-amber:bg-black hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50 shrink-0"
                           >
-                            <td className="py-3.5 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                              <span className="font-mono text-slate-500 dark:text-slate-400 mr-2 tabular-nums">
-                                {c.year}
-                              </span>
-                              <span>{c.month}</span>
-                            </td>
-                            <td className="py-3.5 px-5 text-right font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                              {c.totalHoursFormatted || '00:00'}
-                            </td>
-                            <td className="py-3.5 px-5 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                              {formatRs(amt)}
-                            </td>
-                            <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadClaimPdf(c)}
-                                disabled={Boolean(downloadingClaimId)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white/75 dark:bg-white/10 hc-dark:bg-black hc-amber:bg-black hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
-                              >
-                                {isDownloading ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <Download className="w-3.5 h-3.5" />
-                                )}
-                                <span>{isDownloading ? 'Preparing...' : 'Download'}</span>
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            {isDownloading ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isDownloading ? 'PDF...' : 'PDF'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop / Tablet Table (>= sm) */}
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200/60 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="py-3 px-4 sm:px-5">Year &amp; Month</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">{isOpUser ? 'OP Hours' : 'Hours'}</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">Amount</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">Download</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
+                        {currentYearSubmittedClaims.map((c) => {
+                          const amt = getClaimTotalAmount(c);
+                          const isDownloading = downloadingClaimId === c.id;
+                          return (
+                            <tr
+                              key={c.id}
+                              className="hover:bg-white/45 dark:hover:bg-white/[0.05] transition-colors"
+                            >
+                              <td className="py-3.5 px-4 sm:px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                                <span className="font-mono text-slate-500 dark:text-slate-400 mr-2 tabular-nums">
+                                  {c.year}
+                                </span>
+                                <span>{c.month}</span>
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
+                                {c.totalHoursFormatted || '00:00'}
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                                {formatRs(amt)}
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadClaimPdf(c)}
+                                  disabled={Boolean(downloadingClaimId)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white/75 dark:bg-white/10 hc-dark:bg-black hc-amber:bg-black hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:border-indigo-300 dark:hover:border-indigo-700 text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
+                                >
+                                  {isDownloading ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Download className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{isDownloading ? 'Preparing...' : 'Download'}</span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </section>
@@ -993,57 +1032,28 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   No leave categories configured yet.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200/60 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="py-3 px-5">Category</th>
-                        <th className="py-3 px-5 text-right">Allowed</th>
-                        <th className="py-3 px-5 text-right">Used</th>
-                        <th className="py-3 px-5 text-right">Balance</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
-                      {leaveBalances.map((item) => {
-                        const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
-                        const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
-                        const isLow =
-                          !item.isUnlimited &&
-                          safeBalance !== null &&
-                          safeBalance > 0 &&
-                          safeBalance <= 2;
-                        const pct =
-                          !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
-                            ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
-                            : 0;
-
-                        return (
-                          <tr
-                            key={item.categoryId}
-                            className="hover:bg-white/45 dark:hover:bg-white/[0.05] transition-colors"
-                          >
-                            <td className="py-3.5 px-5">
-                              <span className="font-semibold text-slate-900 dark:text-white block">
-                                {item.categoryName}
-                              </span>
-                              {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
-                                <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full transition-all ${
-                                      isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
-                                    }`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-5 text-right font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                              {item.isUnlimited ? 'Unlimited' : `${item.totalAllowed} d`}
-                            </td>
-                            <td className="py-3.5 px-5 text-right font-mono font-semibold text-rose-700 dark:text-rose-300 tabular-nums whitespace-nowrap">
-                              {item.used} d
-                            </td>
-                            <td className="py-3.5 px-5 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                <>
+                  {/* Mobile Cards (< sm) */}
+                  <div className="sm:hidden divide-y divide-slate-200/50 dark:divide-white/10 text-xs">
+                    {leaveBalances.map((item) => {
+                      const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
+                      const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
+                      const isLow =
+                        !item.isUnlimited &&
+                        safeBalance !== null &&
+                        safeBalance > 0 &&
+                        safeBalance <= 2;
+                      const pct =
+                        !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
+                          ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
+                          : 0;
+                      return (
+                        <div key={`lm-${item.categoryId}`} className="p-4 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900 dark:text-white truncate">
+                              {item.categoryName}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums shrink-0">
                               {item.isUnlimited ? (
                                 <span className="text-indigo-700 dark:text-indigo-300">Unlimited</span>
                               ) : (
@@ -1056,16 +1066,105 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                                       : 'text-emerald-700 dark:text-emerald-400'
                                   }
                                 >
-                                  {safeBalance} d
+                                  {safeBalance} d left
                                 </span>
                               )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </span>
+                          </div>
+                          {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
+                            <div className="w-full h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                            <span>Allowed: {item.isUnlimited ? 'Unlimited' : `${item.totalAllowed} d`}</span>
+                            <span className="text-rose-700 dark:text-rose-300">Used: {item.used} d</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop / Tablet Table (>= sm) */}
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200/60 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="py-3 px-4 sm:px-5">Category</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">Allowed</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">Used</th>
+                          <th className="py-3 px-4 sm:px-5 text-right">Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
+                        {leaveBalances.map((item) => {
+                          const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
+                          const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
+                          const isLow =
+                            !item.isUnlimited &&
+                            safeBalance !== null &&
+                            safeBalance > 0 &&
+                            safeBalance <= 2;
+                          const pct =
+                            !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
+                              ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
+                              : 0;
+
+                          return (
+                            <tr
+                              key={item.categoryId}
+                              className="hover:bg-white/45 dark:hover:bg-white/[0.05] transition-colors"
+                            >
+                              <td className="py-3.5 px-4 sm:px-5">
+                                <span className="font-semibold text-slate-900 dark:text-white block">
+                                  {item.categoryName}
+                                </span>
+                                {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
+                                  <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all ${
+                                        isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
+                                      }`}
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
+                                {item.isUnlimited ? 'Unlimited' : `${item.totalAllowed} d`}
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-semibold text-rose-700 dark:text-rose-300 tabular-nums whitespace-nowrap">
+                                {item.used} d
+                              </td>
+                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                                {item.isUnlimited ? (
+                                  <span className="text-indigo-700 dark:text-indigo-300">Unlimited</span>
+                                ) : (
+                                  <span
+                                    className={
+                                      isEmpty
+                                        ? 'text-slate-400 dark:text-slate-500'
+                                        : isLow
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : 'text-emerald-700 dark:text-emerald-400'
+                                    }
+                                  >
+                                    {safeBalance} d
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </section>

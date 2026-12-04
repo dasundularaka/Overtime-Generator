@@ -1106,9 +1106,9 @@ export const NotificationCenter: React.FC = () => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {/* Priority Filter */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs">
+          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs max-w-full overflow-x-auto no-scrollbar">
             {(
               [
                 { id: 'all', label: 'All Priority' },
@@ -1121,7 +1121,7 @@ export const NotificationCenter: React.FC = () => {
                 key={opt.id}
                 type="button"
                 onClick={() => setPriorityFilter(opt.id)}
-                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   priorityFilter === opt.id
                     ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
@@ -1134,11 +1134,11 @@ export const NotificationCenter: React.FC = () => {
 
           {/* Separate Sent & Received Switcher (Admin / Super Admin) */}
           {isAdmin && (
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs">
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black text-xs max-w-full overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setSectionTab('both')}
-                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   sectionTab === 'both'
                     ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
@@ -1149,7 +1149,7 @@ export const NotificationCenter: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSectionTab('received')}
-                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   sectionTab === 'received'
                     ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
@@ -1160,7 +1160,7 @@ export const NotificationCenter: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSectionTab('sent')}
-                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   sectionTab === 'sent'
                     ? 'bg-white dark:bg-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:text-slate-900 dark:hover:text-white'
@@ -1193,7 +1193,7 @@ export const NotificationCenter: React.FC = () => {
           {/* RECEIVED NOTIFICATIONS */}
           {(!isAdmin || sectionTab === 'both' || sectionTab === 'received') && (
             <section className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 <div className="flex items-center gap-2">
                   <Inbox className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">Received Notifications</h2>
@@ -1225,7 +1225,7 @@ export const NotificationCenter: React.FC = () => {
           {/* SENT NOTIFICATIONS (Admins & Super Admins) */}
           {isAdmin && (sectionTab === 'both' || sectionTab === 'sent') && (
             <section className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 <div className="flex items-center gap-2">
                   <Send className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hc-amber:text-amber-300 hc-light:text-black" />
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black">Sent Notifications</h2>
@@ -1460,7 +1460,7 @@ export const NotificationCenter: React.FC = () => {
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
                   Target Audience
                 </label>
-                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                   <div>
                     <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black mb-1">
                       Branch {isSuperAdmin ? '(Ordered by Code)' : '(Locked to Your Branch)'}

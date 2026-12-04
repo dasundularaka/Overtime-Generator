@@ -457,7 +457,7 @@ export const EmployeeManager: React.FC = () => {
   return (
     <div className="space-y-6 pb-16">
       {/* Header Bar */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -493,7 +493,7 @@ export const EmployeeManager: React.FC = () => {
 
         {/* User vs Admin Profile Separation Tabs */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/40 hc-light:border-black/20">
-          <div className="flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-neutral-950 hc-dark:border hc-dark:border-white/40 hc-amber:border hc-amber:border-amber-400/50 p-1 text-xs font-bold">
+          <div className="flex flex-wrap w-full sm:w-auto rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-neutral-950 hc-dark:border hc-dark:border-white/40 hc-amber:border hc-amber:border-amber-400/50 p-1 text-xs font-bold gap-1">
             <button
               onClick={() => setActiveTabFilter('ALL')}
               className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
@@ -529,12 +529,12 @@ export const EmployeeManager: React.FC = () => {
           </div>
 
           {/* Filters: Branch & Role */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {isAdmin && (
               <select
                 value={branchFilter}
                 onChange={e => setBranchFilter(e.target.value)}
-                className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               >
                 <option value="ALL">All Branches</option>
                 {branches.map(b => (
@@ -548,7 +548,7 @@ export const EmployeeManager: React.FC = () => {
             <select
               value={roleFilter}
               onChange={e => setRoleFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             >
               <option value="ALL">All Roles</option>
               {roleRates.map(r => (
@@ -585,7 +585,7 @@ export const EmployeeManager: React.FC = () => {
           return (
             <div
               key={emp.id}
-              className={`relative rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 shadow-xs border transition hover:shadow-md ${
+              className={`relative rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border transition hover:shadow-md ${
                 isDefault
                   ? 'border-indigo-500 ring-1 ring-indigo-500/20 hc-dark:border-white hc-amber:border-amber-400'
                   : isUserAdmin
@@ -593,13 +593,6 @@ export const EmployeeManager: React.FC = () => {
                   : 'border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black'
               }`}
             >
-              {isDefault && (
-                <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black">
-                  <Star className="w-3 h-3 fill-indigo-600 dark:fill-indigo-400 hc-dark:fill-black hc-amber:fill-black" />
-                  <span>Default Profile</span>
-                </div>
-              )}
-
               <div className="flex items-start gap-3">
                 {emp.photoURL ? (
                   <img
@@ -619,16 +612,22 @@ export const EmployeeManager: React.FC = () => {
                     {emp.name.slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <div className="flex-1 min-w-0 pr-12">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm truncate">{emp.name}</h3>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm truncate min-w-0 flex-1">{emp.name}</h3>
+                    {isDefault && (
+                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shrink-0">
+                        <Star className="w-3 h-3 fill-indigo-600 dark:fill-indigo-400 hc-dark:fill-black hc-amber:fill-black" />
+                        <span>Default Profile</span>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
-                    <Hash className="w-3 h-3 text-slate-400" />
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
+                    <Hash className="w-3 h-3 text-slate-400 shrink-0" />
                     <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300">{emp.employeeNumber}</span>
                     <span
-                      className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ml-1 ${
+                      className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ml-0.5 ${
                         isUserAdmin
                           ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400'
                           : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400'
@@ -650,18 +649,18 @@ export const EmployeeManager: React.FC = () => {
                   <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span className="truncate">{emp.department}</span>
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 flex items-center justify-between">
-                  <span>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="min-w-0 break-words">
                     Branch: <strong className="text-slate-800 dark:text-white hc-amber:text-amber-100">{emp.branch}</strong>
                   </span>
                   {emp.branchCode && (
-                    <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/50 hc-amber:text-amber-300 px-1 rounded">
+                    <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/50 hc-amber:text-amber-300 px-1 rounded shrink-0">
                       #{emp.branchCode}
                     </span>
                   )}
                 </div>
                 {(emp.claimType || 'OT') === 'OP' ? (
-                  <div className="pt-1.5 flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-amber-950/50 hc-amber:text-amber-300 hc-amber:border-amber-400 px-2.5 py-2 rounded-xl">
+                  <div className="pt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-amber-950/50 hc-amber:text-amber-300 hc-amber:border-amber-400 px-2.5 py-2 rounded-xl">
                     <span>OP • Out of Pocket (Form 10610)</span>
                     <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 hc-dark:text-neutral-300">Separate Rules</span>
                   </div>
@@ -671,9 +670,9 @@ export const EmployeeManager: React.FC = () => {
                   const resolved = empLocked ? resolveLockedRatesForEmp(emp, mRole) : null;
                   return (
                     <>
-                      <div className="text-[11px] text-slate-500 flex items-center justify-between pt-0.5">
+                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                         <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
-                          <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 hc-dark:text-white hc-amber:text-amber-300" />
+                          <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400 hc-dark:text-white hc-amber:text-amber-300 shrink-0" />
                           Shift: {emp.shiftStartTime || '08:00'} - {emp.shiftEndTime || '16:45'}
                         </span>
                         <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 px-2 py-0.5 rounded-md">
@@ -681,7 +680,7 @@ export const EmployeeManager: React.FC = () => {
                         </span>
                       </div>
                       {resolved && (
-                        <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 text-[10px]">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 text-[10px]">
                           <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 hc-dark:text-white">
                             <Lock className="w-3 h-3 shrink-0" />
                             <span>Locked Rates</span>
@@ -697,7 +696,7 @@ export const EmployeeManager: React.FC = () => {
               </div>
 
               {/* Card Actions */}
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/30 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/30 flex flex-wrap items-center justify-between gap-2">
                 {!isDefault ? (
                   <button
                     onClick={() => handleSetDefault(emp.id)}
@@ -754,7 +753,7 @@ export const EmployeeManager: React.FC = () => {
       {/* Add / Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-md modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
+          <div className="relative w-full max-w-md modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
             <button
               onClick={() => setIsModalOpen(false)}
               className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
@@ -762,7 +761,7 @@ export const EmployeeManager: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
+            <h2 className="pr-8 text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
               {editingEmployee ? 'Edit Employee Profile' : 'Add New Employee'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
@@ -827,7 +826,7 @@ export const EmployeeManager: React.FC = () => {
 
               {/* Designation Dropdown (Sorted A to Z, no payment rates displayed) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                   <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                     Designation <span className="text-rose-500">*</span>
                   </label>
@@ -855,7 +854,7 @@ export const EmployeeManager: React.FC = () => {
 
               {/* Department Dropdown (Auto-loaded with designation) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                   <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                     Department <span className="text-rose-500">*</span>
                   </label>
@@ -883,7 +882,7 @@ export const EmployeeManager: React.FC = () => {
 
               {/* Claim Type Assignment (Automatically assigns official template; never shows manual template picker) */}
               <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <label className="block font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">
                     Assigned Claim Type <span className="text-rose-500">*</span>
                   </label>
@@ -912,7 +911,7 @@ export const EmployeeManager: React.FC = () => {
                         <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
                         <span>Fixed Overtime Rates (Locked)</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
                         <div>
                           <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-200 mb-1">
                             Hourly Rate (Rs.)
@@ -954,19 +953,19 @@ export const EmployeeManager: React.FC = () => {
 
                   {/* Custom Shift Schedule Assignment */}
                   <div className="p-3 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-bold text-sky-900 dark:text-sky-200 hc-dark:text-white hc-amber:text-amber-200 text-[11px]">
-                        <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 font-bold text-sky-900 dark:text-sky-200 hc-dark:text-white hc-amber:text-amber-200 text-[11px] min-w-0">
+                        <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                         <span>Custom Shift Working Hours (Start &amp; End Time)</span>
                       </div>
-                      <span className="font-mono font-bold text-sky-900 dark:text-sky-200 text-xs bg-sky-100 dark:bg-sky-900/50 border border-sky-300 dark:border-sky-700 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300 px-2 py-0.5 rounded-md">
+                      <span className="font-mono font-bold text-sky-900 dark:text-sky-200 text-xs bg-sky-100 dark:bg-sky-900/50 border border-sky-300 dark:border-sky-700 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300 px-2 py-0.5 rounded-md shrink-0">
                         {shiftStartTime} - {shiftEndTime}
                       </span>
                     </div>
                     <p className="text-[10px] text-sky-800/80 dark:text-sky-300/80 hc-dark:text-neutral-300">
                       Duty hours for this employee. Daily overtime calculations apply after shift end time.
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[10px] font-bold text-sky-900 dark:text-sky-200 mb-1">
                           Start Time
@@ -1032,7 +1031,7 @@ export const EmployeeManager: React.FC = () => {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}

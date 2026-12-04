@@ -19,8 +19,8 @@ export const PWAInstallButton: React.FC = () => {
         className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer"
         title="Install Overtime Claim Manager to your home screen or desktop"
       >
-        <Download className="w-3.5 h-3.5" />
-        <span>Install App</span>
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden min-[380px]:inline">Install App</span>
       </button>
     );
   }
@@ -33,8 +33,8 @@ export const PWAInstallButton: React.FC = () => {
           onClick={() => setShowIOSGuide(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
         >
-          <Smartphone className="w-3.5 h-3.5" />
-          <span>Install (iOS)</span>
+          <Smartphone className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden min-[380px]:inline">Install (iOS)</span>
         </button>
 
         {showIOSGuide && (

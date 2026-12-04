@@ -20,7 +20,7 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-xs w-[calc(100vw-2rem)] sm:w-auto rounded-2xl bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-200 hc-light:text-black px-4 py-3 shadow-2xl border border-slate-700/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex items-center gap-3 animate-fade-in"
+        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[70] sm:max-w-xs sm:w-auto rounded-2xl bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-200 hc-light:text-black px-4 py-3 shadow-2xl border border-slate-700/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex items-center gap-3 animate-fade-in"
       >
         <div className="w-8 h-8 rounded-xl bg-indigo-600/30 hc-light:bg-black border border-indigo-400/30 hc-dark:border-white hc-amber:border-amber-400 flex items-center justify-center shrink-0">
           <RefreshCw className="w-4 h-4 text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-white animate-spin" />
@@ -44,7 +44,7 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-4 z-[70] max-w-sm w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black p-4 shadow-2xl border border-indigo-200 dark:border-indigo-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex flex-col gap-3 animate-fade-in"
+        className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[70] sm:max-w-sm sm:w-full rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black p-3.5 sm:p-4 shadow-2xl border border-indigo-200 dark:border-indigo-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black flex flex-col gap-3 animate-fade-in"
       >
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -69,7 +69,7 @@ export const OTAUpdateBanner: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setDismissedVersion(otaState.availableVersion)}

@@ -70,12 +70,12 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         </button>
 
         {/* Header Icon + Title */}
-        <div className="flex items-start gap-4">
-          <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${iconBg}`}>
-            <Icon className="w-6 h-6" />
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl border ${iconBg}`}>
+            <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div className="flex-1 pr-4">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-light:text-black tracking-tight">
+          <div className="flex-1 min-w-0 pr-5">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-light:text-black tracking-tight break-words">
               {title}
             </h3>
             <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
@@ -88,8 +88,8 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         {details && details.length > 0 && (
           <div className="mt-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-zinc-950 hc-light:bg-slate-50 border border-slate-100 dark:border-slate-700 hc-dark:border-white/70 hc-light:border-black p-3.5 space-y-1.5 text-xs">
             {details.map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black font-medium flex items-center gap-1.5">
+              <div key={idx} className="flex items-start justify-between gap-2.5">
+                <span className="text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black font-medium flex items-center gap-1.5 shrink-0">
                   {item.showCaution && (
                     <span title="Holiday/Sunday Overridden" className="inline-flex items-center">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -97,7 +97,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                   )}
                   <span>{item.label}</span>
                 </span>
-                <span className="font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-light:text-black font-mono text-right">{item.value}</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-light:text-black font-mono text-right min-w-0 flex-1 break-all sm:break-words">{item.value}</span>
               </div>
             ))}
           </div>

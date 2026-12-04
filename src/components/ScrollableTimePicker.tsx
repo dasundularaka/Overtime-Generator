@@ -242,7 +242,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
           onClick={() => setIsOpen(false)}
         >
           <div
-            className="relative w-full max-w-[320px] modal-panel-safe overflow-y-auto bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-2xl p-4 space-y-3.5 animate-scale-in text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
+            className="relative w-full max-w-[min(92vw,340px)] modal-panel-safe overflow-y-auto bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl border border-slate-200 dark:border-slate-700 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-2xl p-3.5 sm:p-4 space-y-3 sm:space-y-3.5 animate-scale-in text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black"
             onClick={e => e.stopPropagation()}
           >
             {/* Header Preview & Info */}
@@ -269,7 +269,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
 
               <div className="flex items-center gap-2">
                 {disableSession && (
-                  <span className="text-[10px] font-bold text-amber-700 dark:text-amber-200 hc-light:text-black bg-amber-50 dark:bg-amber-950/50 hc-dark:bg-black hc-light:bg-white border border-amber-200 dark:border-amber-700 hc-light:border-black px-2 py-0.5 rounded-lg text-right max-w-[120px] leading-tight">
+                  <span className="text-[10px] font-bold text-amber-700 dark:text-amber-200 hc-light:text-black bg-amber-50 dark:bg-amber-950/50 hc-dark:bg-black hc-light:bg-white border border-amber-200 dark:border-amber-700 hc-light:border-black px-2 py-0.5 rounded-lg text-right max-w-[40vw] sm:max-w-[140px] leading-tight">
                     {disableSession === 'AM' ? 'Auto PM' : 'Auto AM'}
                   </span>
                 )}
@@ -340,7 +340,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
               </span>
               <div
                 ref={hoursColRef}
-                className="h-44 overflow-y-auto rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1 space-y-1 shadow-inner scroll-smooth"
+                className="h-[min(11rem,28dvh)] sm:h-44 overflow-y-auto rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1 space-y-1 shadow-inner scroll-smooth"
               >
                 {HOURS.map(h => (
                   <button
@@ -367,7 +367,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
               </span>
               <div
                 ref={minutesColRef}
-                className="h-44 overflow-y-auto rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1 space-y-1 shadow-inner scroll-smooth"
+                className="h-[min(11rem,28dvh)] sm:h-44 overflow-y-auto rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1 space-y-1 shadow-inner scroll-smooth"
               >
                 {MINUTES.map(m => {
                   const is15Block = m % 15 === 0;
@@ -398,7 +398,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
               <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black uppercase text-center mb-1">
                 Session
               </span>
-              <div className="h-44 rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1.5 flex flex-col justify-around gap-2 shadow-inner">
+              <div className="h-[min(11rem,28dvh)] sm:h-44 rounded-lg bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-1.5 flex flex-col justify-around gap-1.5 sm:gap-2 shadow-inner">
                 {/* AM Button */}
                 <button
                   type="button"

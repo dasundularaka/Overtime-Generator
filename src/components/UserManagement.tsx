@@ -1201,7 +1201,7 @@ export const UserManagement: React.FC = () => {
   return (
     <div className="space-y-6 pb-16">
       {/* Top Banner */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1249,7 +1249,7 @@ export const UserManagement: React.FC = () => {
           <select
             value={roleFilter}
             onChange={e => setRoleFilter(e.target.value as any)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
           >
             <option value="ALL">All System Roles</option>
             <option value="super_admin">Super Admins Only</option>
@@ -1260,7 +1260,7 @@ export const UserManagement: React.FC = () => {
           <select
             value={branchFilter}
             onChange={e => setBranchFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
           >
             <option value="ALL">All Branches</option>
             {branches.map(b => (
@@ -1273,7 +1273,7 @@ export const UserManagement: React.FC = () => {
           <select
             value={designationFilter}
             onChange={e => setDesignationFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
           >
             <option value="ALL">All Designations</option>
             {roleRates.map(r => (
@@ -1418,13 +1418,13 @@ export const UserManagement: React.FC = () => {
                     </div>
 
                     {/* Meta: Branch, Department, Claim Type, Limit */}
-                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <div>
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Department & Branch:</span>
                         <span className="font-medium text-slate-800 dark:text-slate-200 text-[11px] truncate block">{u.department || 'N/A'}</span>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">{u.branch || 'Head Office'}</span>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Claim Policy &amp; Form:</span>
                         {u.claimType === 'OP' ? (
                           <>
@@ -1448,7 +1448,7 @@ export const UserManagement: React.FC = () => {
                                 Overtime (OT) • Form 10756
                               </span>
                               {resolved && (
-                                <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300">
+                                <span className="inline-flex flex-wrap max-w-full items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300">
                                   <Lock className="w-2.5 h-2.5 shrink-0" />
                                   <span>HR: Rs.{resolved.hourlyRate.toFixed(0)} | DP: Rs.{resolved.daysPay.toFixed(0)}</span>
                                 </span>
@@ -1587,7 +1587,7 @@ export const UserManagement: React.FC = () => {
                                   {uLocked ? "Locked Fixed Rates • Day's Pay Only" : 'User-Entered Rates (Unlocked)'}
                                 </span>
                                 {resolved && (
-                                  <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded">
+                                  <span className="inline-flex flex-wrap max-w-full items-center gap-1 mt-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded">
                                     HR: Rs.{resolved.hourlyRate.toFixed(0)} &bull; DP: Rs.{resolved.daysPay.toFixed(0)}
                                   </span>
                                 )}
@@ -1704,7 +1704,7 @@ export const UserManagement: React.FC = () => {
       {/* Add / Edit User Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black modal-panel-safe max-h-[90dvh] flex flex-col">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black modal-panel-safe max-h-[90dvh] flex flex-col">
             <button
               onClick={() => setIsModalOpen(false)}
               className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
@@ -1712,8 +1712,8 @@ export const UserManagement: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <div className="pb-3 border-b border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/30">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+            <div className="pb-3 pr-8 min-w-0 border-b border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/30">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 break-words">
                 {editingUser ? `Edit User: ${editingUser.name}` : 'Create New User Profile'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80">
@@ -1775,7 +1775,7 @@ export const UserManagement: React.FC = () => {
               </div>
 
               {/* Role & Claim Type */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">System Role</label>
                   <select
@@ -1816,14 +1816,14 @@ export const UserManagement: React.FC = () => {
                 <>
                   {/* Overtime Limit per Day (Form 10756 OT Only) */}
                   <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Clock className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                         <span className="font-bold text-emerald-950 dark:text-emerald-200 text-xs">
                           Assigned Overtime Limit (Hours / Day)
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 text-sm">
+                      <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 text-sm shrink-0">
                         {maxOtHoursPerDay} hrs max
                       </span>
                     </div>
@@ -1845,7 +1845,7 @@ export const UserManagement: React.FC = () => {
                           {hrs}h
                         </button>
                       ))}
-                      <div className="flex-1 min-w-[70px] flex items-center gap-1 ml-2">
+                      <div className="flex-1 min-w-[84px] flex items-center gap-1 ml-0 sm:ml-2">
                         <input
                           type="number"
                           step="0.25"
@@ -1862,14 +1862,14 @@ export const UserManagement: React.FC = () => {
 
                   {/* Custom Shift Schedule Assignment (Form 10756 OT Only) */}
                   <div className="p-3.5 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-4 h-4 text-sky-700 dark:text-sky-400" />
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Clock className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
                         <span className="font-bold text-sky-950 dark:text-sky-200 text-xs">
                           Custom Shift Working Hours (Start &amp; End Time)
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-sky-900 dark:text-sky-200 text-xs bg-sky-100 dark:bg-sky-900/50 border border-sky-300 dark:border-sky-700 px-2 py-0.5 rounded-md">
+                      <span className="font-mono font-bold text-sky-900 dark:text-sky-200 text-xs bg-sky-100 dark:bg-sky-900/50 border border-sky-300 dark:border-sky-700 px-2 py-0.5 rounded-md shrink-0">
                         {shiftStartTime} - {shiftEndTime}
                       </span>
                     </div>
@@ -1878,7 +1878,7 @@ export const UserManagement: React.FC = () => {
                     </p>
 
                     {/* Shift Time Inputs */}
-                    <div className="grid grid-cols-2 gap-3 mb-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2.5">
                       <div>
                         <label className="block text-[11px] font-bold text-sky-900 dark:text-sky-200 mb-1">
                           Shift Start Time
@@ -1951,7 +1951,7 @@ export const UserManagement: React.FC = () => {
               {/* Branch & Designation (Searchable Branch & Designation Dropdown) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                       Branch <span className="text-rose-500">*</span>
                     </label>
@@ -1973,7 +1973,7 @@ export const UserManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                       Designation <span className="text-rose-500">*</span>
                     </label>
@@ -2003,7 +2003,7 @@ export const UserManagement: React.FC = () => {
               {/* Department & PF Number */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                       Department <span className="text-rose-500">*</span>
                     </label>
@@ -2058,7 +2058,7 @@ export const UserManagement: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
                       PF Number (Username) <span className="text-rose-500">*</span>
                     </label>
@@ -2086,12 +2086,12 @@ export const UserManagement: React.FC = () => {
                       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200'
                       : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
                   }`}>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-start gap-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0">
                         <div className={`p-2 rounded-xl shrink-0 ${isRatesLocked || isModalRoleLocked ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
                           {isRatesLocked || isModalRoleLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="font-bold text-xs">
                             Rates &amp; Non-Working Policy: {isRatesLocked ? 'LOCKED' : isModalRoleLocked ? 'LOCKED BY ROLE' : 'UNLOCKED'}
                           </h4>
@@ -2108,7 +2108,7 @@ export const UserManagement: React.FC = () => {
                         </div>
                       </div>
 
-                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0 self-end sm:self-center">
                         <input
                           type="checkbox"
                           checked={isRatesLocked}
@@ -2140,7 +2140,7 @@ export const UserManagement: React.FC = () => {
 
                   {isModalEffectiveLocked && (
                     <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
                           <Banknote className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
                           <span>Fixed Overtime Rates (Locked)</span>
@@ -2158,7 +2158,7 @@ export const UserManagement: React.FC = () => {
                           </button>
                         )}
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
                             Hourly Rate (Rs.)
@@ -2208,21 +2208,21 @@ export const UserManagement: React.FC = () => {
 
               {/* Automatic Make Email Credentials Dispatch Option */}
               {!editingUser && (
-                <div className="p-3.5 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 hc-dark:bg-none hc-dark:bg-neutral-900 hc-amber:bg-none hc-amber:bg-amber-950/20 border border-blue-200 dark:border-blue-800 rounded-2xl flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="p-3.5 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 hc-dark:bg-none hc-dark:bg-neutral-900 hc-amber:bg-none hc-amber:bg-amber-950/20 border border-blue-200 dark:border-blue-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs shrink-0">
                       <Mail className="w-4 h-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                         Automatic Welcome Email Dispatch (Make)
                       </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug break-words">
                         Automatically dispatch welcome email with PF login credentials to <strong className="text-slate-700 dark:text-slate-200">{email || 'employee email'}</strong> via Make upon user creation.
                       </p>
                     </div>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0 self-end sm:self-center">
                     <input
                       type="checkbox"
                       checked={dispatchEmailViaMake}
@@ -2235,7 +2235,7 @@ export const UserManagement: React.FC = () => {
               )}
 
               {/* Modal Footer */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -2335,7 +2335,7 @@ export const UserManagement: React.FC = () => {
       {/* Admin Change Password Modal */}
       {passwordModalUser && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black modal-panel-safe max-h-[90dvh] overflow-y-auto flex flex-col">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black modal-panel-safe max-h-[90dvh] overflow-y-auto flex flex-col">
             <button
               onClick={() => setPasswordModalUser(null)}
               className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
@@ -2343,16 +2343,16 @@ export const UserManagement: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            <div className="pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+            <div className="pb-3 pr-8 border-b border-slate-100 dark:border-slate-800 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
                   <KeyRound className="w-4 h-4" />
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 break-words">
                     Change Password: {passwordModalUser.name}
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 break-all">
                     Employee No: <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{passwordModalUser.employeeNumber}</span> &bull; {passwordModalUser.email}
                   </p>
                 </div>
@@ -2396,7 +2396,7 @@ export const UserManagement: React.FC = () => {
 
               {/* Option 1: Quick set to PF Number */}
               <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="font-bold text-slate-800 dark:text-white text-xs">Option A: Use PF Number as Password</span>
                   <span className="text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
                     Quick Reset
@@ -2442,9 +2442,9 @@ export const UserManagement: React.FC = () => {
               ) : (
                 /* Unlocked Password Reset Panel */
                 <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl space-y-3 animate-scale-in">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="font-bold text-emerald-900 dark:text-emerald-200 text-xs flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>Password Reset Panel (Unlocked)</span>
                     </span>
                     <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
@@ -2565,14 +2565,14 @@ export const UserManagement: React.FC = () => {
       {/* Welcome Credentials Email Dispatched Modal */}
       {isEmailModalOpen && welcomeEmailResult && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+          <div className="w-full max-w-lg modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black animate-scale-in">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 break-words">
                     User Created &amp; Credentials Email Prepared
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -2583,7 +2583,7 @@ export const UserManagement: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsEmailModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2593,7 +2593,7 @@ export const UserManagement: React.FC = () => {
               {welcomeEmailResult.dispatchedVia === 'make_webhook' ? (
                 <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5 flex-wrap">
                       <span>Dispatched Automatically via Make</span>
                       {welcomeEmailResult.messageId && (
@@ -2608,10 +2608,10 @@ export const UserManagement: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2 min-w-0">
                     <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-bold">Login Details Prepared:</p>
                       <p className="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5">
                         {welcomeEmailResult.error
@@ -2675,7 +2675,7 @@ export const UserManagement: React.FC = () => {
                   <span>Open in Mail Client</span>
                 </a>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {

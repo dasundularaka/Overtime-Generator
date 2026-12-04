@@ -74,12 +74,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </button>
 
         {/* Modal Title */}
-        <div className="text-center sm:text-left mb-6">
+        <div className="text-center sm:text-left mb-5 sm:mb-6 pr-4 sm:pr-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-300 hc-light:text-black text-xs font-semibold mb-2 border border-indigo-100 dark:border-indigo-500/30 hc-light:border-black">
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>Welcome to Overtime Claim Manager</span>
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
             How It Works
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-amber:text-amber-200/80 hc-light:text-black">
@@ -94,14 +94,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             return (
               <div
                 key={step.num}
-                className="flex items-start gap-4 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 bg-slate-50/70 dark:bg-slate-800/60 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                className="flex items-start gap-3 sm:gap-4 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 bg-slate-50/70 dark:bg-slate-800/60 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
               >
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${step.color} shadow-xs`}
+                  className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border ${step.color} shadow-xs`}
                 >
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 hc-light:text-slate-700">
                       Step {step.num}

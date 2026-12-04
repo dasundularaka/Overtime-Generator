@@ -299,7 +299,7 @@ export const BranchManagement: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Sort Toggle Button */}
             <button
               onClick={() => setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'))}
@@ -478,7 +478,7 @@ export const BranchManagement: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 uppercase tracking-wider">
                   Branch Network ({filteredBranches.length}) &bull; Sorted by Branch Code ({sortOrder === 'asc' ? 'Ascending' : 'Descending'})
@@ -633,28 +633,28 @@ export const BranchManagement: React.FC = () => {
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs animate-fade-in">
           <div className="relative w-full max-w-lg modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black animate-scale-in">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-slate-900 to-indigo-950 hc-dark:from-black hc-dark:to-black hc-amber:from-black hc-amber:to-black hc-dark:border-b hc-dark:border-white hc-amber:border-b hc-amber:border-amber-400 text-white p-5 flex items-start justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
+            <div className="bg-gradient-to-r from-slate-900 to-indigo-950 hc-dark:from-black hc-dark:to-black hc-amber:from-black hc-amber:to-black hc-dark:border-b hc-dark:border-white hc-amber:border-b hc-amber:border-amber-400 text-white p-4 sm:p-5 flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono font-black text-xs px-2.5 py-0.5 rounded-lg bg-indigo-500/30 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/60 text-indigo-200 hc-dark:text-white hc-amber:text-amber-200 border border-indigo-400/30 hc-dark:border-white hc-amber:border-amber-400">
                     #{selectedBranch.branchCode}
                   </span>
                   <span className="text-[11px] text-indigo-300 hc-amber:text-amber-300 font-medium">Corporate Branch Network</span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white hc-amber:text-amber-100">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white hc-amber:text-amber-100 break-words">
                   {selectedBranch.name}
                 </h2>
               </div>
               <button
                 onClick={() => setSelectedBranch(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 sm:p-6 space-y-4 text-xs">
+            <div className="p-4 sm:p-6 space-y-4 text-xs">
               {/* Directions Button Section */}
               <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-indigo-950/50 hc-dark:from-neutral-900 hc-dark:to-black hc-amber:from-amber-950/30 hc-amber:to-black p-4 border border-blue-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black space-y-3">
                 <div className="flex items-center justify-between">
@@ -793,8 +793,8 @@ export const BranchManagement: React.FC = () => {
               )}
 
               {/* Metadata */}
-              <div className="text-[10px] text-slate-400 dark:text-slate-500 pt-1 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30">
-                <span>Branch ID: <strong className="font-mono text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">{selectedBranch.id}</strong></span>
+              <div className="text-[10px] text-slate-400 dark:text-slate-500 pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30">
+                <span className="break-all">Branch ID: <strong className="font-mono text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">{selectedBranch.id}</strong></span>
                 {selectedBranch.updatedAt && (
                   <span>Updated: {new Date(selectedBranch.updatedAt).toLocaleDateString()}</span>
                 )}
@@ -802,7 +802,7 @@ export const BranchManagement: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-black hc-amber:bg-black border-t border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 flex items-center justify-between">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-black hc-amber:bg-black border-t border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 flex flex-wrap items-center justify-between gap-2">
               {isAdmin ? (
                 <div className="flex items-center gap-2">
                   <button
@@ -840,8 +840,8 @@ export const BranchManagement: React.FC = () => {
       {/* ======================================================== */}
       {isModalOpen && isAdmin && (
         <div className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center bg-black/60 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40">
+          <div className="relative w-full max-w-lg modal-panel-safe max-h-[92dvh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-neutral-900 hc-dark:text-white hc-amber:bg-amber-950/60 hc-amber:text-amber-300">
                   <Building2 className="w-5 h-5" />
@@ -976,7 +976,7 @@ export const BranchManagement: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/40 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}

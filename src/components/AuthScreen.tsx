@@ -509,9 +509,9 @@ export const AuthScreen: React.FC = () => {
     resetStep === 'request' ? 1 : resetStep === 'otp' ? 2 : resetStep === 'new_password' ? 3 : 4;
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-light:from-white hc-light:via-zinc-100 hc-light:to-white flex flex-col justify-center items-center px-4 py-6 sm:py-12">
+    <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-light:from-white hc-light:via-zinc-100 hc-light:to-white flex flex-col justify-center items-center px-3 sm:px-4 py-5 sm:py-12">
       {/* App Brand Header */}
-      <div className="text-center mb-6 sm:mb-8">
+      <div className="text-center mb-5 sm:mb-8">
         <div className="inline-flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center mb-3">
           <ClockLogo className="w-full h-full" />
         </div>
@@ -524,7 +524,7 @@ export const AuthScreen: React.FC = () => {
       </div>
 
       {/* Card Container */}
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl p-5 sm:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 relative">
+      <div className="w-full max-w-md bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl p-4 sm:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 relative">
         <div className="text-center mb-5">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black">Sign in to your account</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-0.5">
@@ -610,7 +610,7 @@ export const AuthScreen: React.FC = () => {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
               <label className="block font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black">Password</label>
               <button
                 type="button"
@@ -655,11 +655,11 @@ export const AuthScreen: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-4 backdrop-blur-xs">
           <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-2xl border border-slate-200/90 dark:border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 animate-scale-in overflow-hidden">
             {/* Dark Contrast Header */}
-            <div className="bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-5 pt-5 pb-4 text-white hc-amber:text-amber-300 relative border-b border-transparent hc-dark:border-white/30 hc-amber:border-amber-400/40">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
+            <div className="bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-4 sm:px-5 pt-4 sm:pt-5 pb-3.5 sm:pb-4 text-white hc-amber:text-amber-300 relative border-b border-transparent hc-dark:border-white/30 hc-amber:border-amber-400/40">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-2xl border transition-colors ${
+                    className={`flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl border transition-colors ${
                       resetStep === 'done'
                         ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
                         : resetStep === 'new_password'
@@ -677,7 +677,7 @@ export const AuthScreen: React.FC = () => {
                       <KeyRound className="w-5 h-5" />
                     )}
                   </div>
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-bold tracking-tight text-white">
                       {resetStep === 'request'
                         ? 'Account Recovery'
@@ -687,7 +687,7 @@ export const AuthScreen: React.FC = () => {
                         ? 'Create New Password'
                         : 'Password Updated'}
                     </h3>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
+                    <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
                       {resetStep === 'request'
                         ? 'Receive a 6-digit security code via email'
                         : resetStep === 'otp'
@@ -701,7 +701,7 @@ export const AuthScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={closeForgotModal}
-                  className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition cursor-pointer shrink-0"
                   aria-label="Close password reset modal"
                 >
                   <X className="w-4 h-4" />
@@ -710,7 +710,7 @@ export const AuthScreen: React.FC = () => {
 
               {/* 3-Step Visual Progress Stepper */}
               {resetStep !== 'done' && (
-                <div className="mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between gap-2 text-[10px] font-semibold">
+                <div className="mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between gap-1 sm:gap-2 text-[9px] sm:text-[10px] font-semibold">
                   {[
                     { num: 1, label: 'Account' },
                     { num: 2, label: 'Verify OTP' },
@@ -758,7 +758,7 @@ export const AuthScreen: React.FC = () => {
               )}
             </div>
 
-            <div className="p-5 sm:p-6">
+            <div className="p-4 sm:p-6">
               {/* STEP 1: Request 6-digit OTP */}
               {resetStep === 'request' && (
                 <form onSubmit={handleSendPasswordReset} className="space-y-4 text-xs animate-fade-in">
@@ -791,7 +791,7 @@ export const AuthScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
                       onClick={closeForgotModal}
@@ -816,8 +816,8 @@ export const AuthScreen: React.FC = () => {
               {resetStep === 'otp' && (
                 <div className="space-y-4 text-xs animate-fade-in">
                   {/* Recipient & Countdown Strip */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 border border-slate-200/80 dark:border-slate-700 hc-light:border-black flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/20 border border-slate-200/80 dark:border-slate-700 hc-light:border-black flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 hc-light:text-slate-700 block">
                         Code sent to
                       </span>
@@ -860,7 +860,7 @@ export const AuthScreen: React.FC = () => {
 
                     <div
                       key={shakeKey}
-                      className={`grid grid-cols-6 gap-2 sm:gap-2.5 ${
+                      className={`grid grid-cols-6 gap-1.5 sm:gap-2.5 ${
                         otpCheckState === 'error' ? 'animate-shake' : ''
                       }`}
                     >
@@ -882,7 +882,7 @@ export const AuthScreen: React.FC = () => {
                           onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                           onPaste={(e) => handleOtpPaste(idx, e)}
                           onFocus={(e) => e.target.select()}
-                          className={`h-13 sm:h-14 w-full rounded-2xl border-2 text-center font-mono text-xl sm:text-2xl font-extrabold transition-all outline-none ${
+                          className={`h-11 min-[380px]:h-12 sm:h-14 w-full rounded-xl sm:rounded-2xl border-2 text-center font-mono text-lg min-[380px]:text-xl sm:text-2xl font-extrabold transition-all outline-none ${
                             otpCheckState === 'verified'
                               ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-4 ring-emerald-500/15 scale-[1.02]'
                               : otpCheckState === 'error'
@@ -954,7 +954,7 @@ export const AuthScreen: React.FC = () => {
                       )}
                     </button>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 hc-light:border-black/20">
                       <button
                         type="button"
                         onClick={() => {
@@ -1146,7 +1146,7 @@ export const AuthScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={closeForgotModal}

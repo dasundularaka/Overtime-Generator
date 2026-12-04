@@ -264,12 +264,13 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
   }, [activeDatum, data]);
 
   // SVG Layout Geometry
+  const isVeryNarrow = size.width < 360;
   const isCompactWidth = size.width < 480;
-  const padLeft = isCompactWidth ? 52 : 66;
-  const padRight = isCompactWidth ? 10 : 18;
+  const padLeft = isCompactWidth ? 46 : 64;
+  const padRight = isCompactWidth ? 8 : 18;
   const padTop = 18;
-  const padBottom = isCompactWidth ? 32 : 36;
-  const svgW = Math.max(280, size.width);
+  const padBottom = isCompactWidth ? 30 : 36;
+  const svgW = Math.max(240, size.width);
   const svgH = Math.max(210, size.height);
   const plotW = Math.max(120, svgW - padLeft - padRight);
   const plotH = Math.max(100, svgH - padTop - padBottom);
@@ -346,9 +347,9 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
           {/* Annual Total Pill */}
-          <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/30 hc-light:bg-zinc-100 border border-slate-200 dark:border-slate-700 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 text-xs flex items-center gap-2">
+          <div className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-950 hc-amber:bg-amber-950/30 hc-light:bg-zinc-100 border border-slate-200 dark:border-slate-700 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 text-xs flex items-center flex-wrap gap-x-2 gap-y-0.5 max-w-full">
             <span className="text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black font-medium">{selectedYear} Total:</span>
             <span className="font-bold text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tabular-nums">
               Rs. {yearTotals.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -598,10 +599,10 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
                             ? chartPalette.labelLast
                             : chartPalette.labelDefault
                         }
-                        fontSize={isCompactWidth ? 10 : 11}
+                        fontSize={isVeryNarrow ? 9 : isCompactWidth ? 9.5 : 11}
                         fontWeight={isActive || p.isLastMonth ? 700 : 500}
                       >
-                        {p.shortLabel}
+                        {isVeryNarrow ? p.shortLabel.slice(0, 1) : p.shortLabel}
                       </text>
                     </g>
                   );

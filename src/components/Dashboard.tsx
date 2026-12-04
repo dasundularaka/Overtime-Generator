@@ -931,8 +931,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     <div className="space-y-5 sm:space-y-6 pb-10 w-full">
       {/* Welcome Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black p-5 sm:p-8 text-white hc-amber:text-amber-200 shadow-xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="max-w-2xl">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
+          <div className="max-w-2xl min-w-0">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 hc-amber:bg-amber-400/20 text-indigo-300 hc-amber:text-amber-300 text-xs font-semibold mb-3 border border-indigo-500/30 hc-amber:border-amber-400/50">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Shift: 8:00 AM – 4:45 PM &bull; 15-Min Step Engine</span>
@@ -1002,7 +1002,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Row 1: Searchable Branch (ordered by branch code) & Searchable User (based on branch, ordered by PF number) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
             <SearchableSingleSelectDropdown<SuperAdminBranchOption>
               label="Branch"
               selectedValue={selectedBranchKey}
@@ -1060,7 +1060,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Row 2: Year and Month dropdowns in one line */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5 sm:gap-3">
             <div className="min-w-0">
               <label
                 htmlFor="super-admin-year-select"
@@ -1312,7 +1312,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           {/* Card 1: Period Claimed OT Hours */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {isSuperAdmin ? `${activePeriod.shortTitle} Claimed OT` : 'Last Month Claimed OT'}
@@ -1321,8 +1321,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Clock className="w-5 h-5" />
               </div>
             </div>
-            <div className="mt-3 flex items-baseline gap-2 tabular-nums">
-              <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
+            <div className="mt-3 flex items-baseline gap-2 flex-wrap tabular-nums">
+              <span className="text-xl sm:text-2xl xl:text-[26px] 2xl:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                 {lastMonthStats.totalHoursFormatted}
               </span>
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
@@ -1335,7 +1335,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Card 2: Period Claimed Pay */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {activePeriod.shortTitle} Claimed Pay
@@ -1344,8 +1344,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Banknote className="w-5 h-5" />
               </div>
             </div>
-            <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300 hc-dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight truncate">
+            <div className="mt-3 flex items-baseline gap-1.5 tabular-nums min-w-0">
+              <span className="text-lg sm:text-xl 2xl:text-2xl font-black text-emerald-700 dark:text-emerald-300 hc-dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight truncate block">
                 Rs. {lastMonthStats.totalEarnings.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
@@ -1355,7 +1355,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Card 3: Period Claim Status & Count */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 {activePeriod.shortTitle} Claim Status
@@ -1366,8 +1366,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
             <div className="mt-2.5">
               {lastMonthStats.claimsCount > 0 ? (
-                <div className="flex items-baseline gap-2 tabular-nums">
-                  <span className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
+                <div className="flex items-baseline gap-2 flex-wrap tabular-nums">
+                  <span className="text-xl sm:text-2xl xl:text-[26px] 2xl:text-3xl font-black text-slate-900 dark:text-white hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                     {lastMonthStats.claimsCount}
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hc-light:text-emerald-900">
@@ -1404,9 +1404,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Card 4: Assigned Overtime Limit */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
                 Assigned Daily Cap
               </span>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/20 hc-light:bg-zinc-100 text-emerald-600 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
@@ -1414,7 +1414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
             <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight">
+              <span className="text-xl sm:text-2xl xl:text-[26px] 2xl:text-3xl font-black text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight">
                 {userCap}h
               </span>
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">max/day</span>
@@ -1425,7 +1425,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Card 5: Role & Claim Type */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+          <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 flex flex-col justify-between sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
                 Role &amp; Claim Type

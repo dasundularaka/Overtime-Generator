@@ -2079,7 +2079,7 @@ export const SettingsPage: React.FC = () => {
 
         {/* Contextual Save / Discard Controls */}
         {isAdmin && isFormSettingsCategory && (
-          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-end">
             {hasUnsavedSettings && (
               <>
                 <span className="text-xs font-medium text-amber-700 dark:text-amber-400 hidden sm:inline">
@@ -2107,7 +2107,7 @@ export const SettingsPage: React.FC = () => {
         )}
 
         {isSuperAdmin && activeCategoryMeta.id === 'animations' && (
-          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-end">
             {hasUnsavedAnimations && (
               <>
                 <span className="text-xs font-medium text-amber-700 dark:text-amber-400 hidden sm:inline">
@@ -2174,7 +2174,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Desktop Two-Pane Vertical Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-[264px_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[264px_minmax(0,1fr)] gap-5 lg:gap-8 items-start">
         {/* Left Vertical Main Menu + Submenu Rail */}
         <aside className="hidden lg:block sticky top-20 space-y-5">
           {renderVerticalNavTree()}
@@ -2193,7 +2193,7 @@ export const SettingsPage: React.FC = () => {
         <main className="min-w-0">
           <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border border-slate-200/90 dark:border-slate-800 hc-dark:border-white hc-light:border-black shadow-2xs overflow-hidden">
             {/* Active Submenu Header */}
-            <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/60 hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/60 hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 hc-dark:bg-zinc-900 hc-light:bg-slate-100 border border-slate-200/80 dark:border-slate-700 shrink-0 mt-0.5">
                   <ActiveIcon className={`w-4 h-4 ${activeCategoryMeta.iconAccentClass}`} />
@@ -2377,9 +2377,9 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {/* Live Contrast Specimen Strip */}
-                <div className="p-5 sm:p-6 space-y-3 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-zinc-950 hc-light:bg-slate-50">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
+                <div className="p-4 sm:p-6 space-y-3 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-zinc-950 hc-light:bg-slate-50">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                         Live Accessibility Readability Specimen
                       </h4>
@@ -2399,15 +2399,15 @@ export const SettingsPage: React.FC = () => {
                   </div>
 
                   <div className="p-4 rounded-xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       <div className="text-sm font-bold text-slate-900 dark:text-white hc-light:text-black">
                         Monthly Overtime Claim Summary
                       </div>
-                      <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black font-mono tabular-nums">
+                      <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black font-mono tabular-nums break-words">
                         Total Approved: 18.50 hrs &middot; Payable: Rs. 14,800.00
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => updateThemePreferences({ mode: 'high-contrast' })}
@@ -2623,7 +2623,7 @@ export const SettingsPage: React.FC = () => {
                       Define clear 2px outlines around cards, inputs, and panels.
                     </p>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-2">
+                  <div className="md:col-span-7 flex flex-wrap items-center gap-2">
                     {(
                       [
                         { id: 'standard', label: 'Standard (1px)' },
@@ -2664,7 +2664,7 @@ export const SettingsPage: React.FC = () => {
                       Enhance visibility of the active focus ring while tabbing through forms.
                     </p>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-2">
+                  <div className="md:col-span-7 flex flex-wrap items-center gap-2">
                     {(
                       [
                         { id: 'standard', label: 'Standard (2px)' },
@@ -2696,8 +2696,8 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {/* Solid Surfaces (Reduce Transparency) */}
-                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
-                  <div>
+                <div className="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Solid Surfaces (Reduce Transparency)
                     </div>
@@ -2731,8 +2731,8 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {/* Underline Interactive Links */}
-                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
-                  <div>
+                <div className="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
                       Underline Interactive Navigation &amp; Links
                     </div>
@@ -2947,7 +2947,7 @@ export const SettingsPage: React.FC = () => {
                       id="leaveBalanceYearSelect"
                       value={leaveBalanceYear}
                       onChange={(e) => setLeaveBalanceYear(Number(e.target.value))}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer tabular-nums"
+                      className="max-w-full min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer tabular-nums"
                     >
                       {Array.from({ length: 5 }, (_, idx) => new Date().getFullYear() - 2 + idx).map((yr) => (
                         <option key={yr} value={yr}>
@@ -3011,7 +3011,7 @@ export const SettingsPage: React.FC = () => {
                       aria-label="Late & Early Departure Month"
                       value={lateEarlyMonthIdx}
                       onChange={(e) => setLateEarlyMonthIdx(Number(e.target.value))}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                      className="max-w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                     >
                       {MONTH_NAMES.map((mName, idx) => (
                         <option key={mName} value={idx}>
@@ -3021,7 +3021,7 @@ export const SettingsPage: React.FC = () => {
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+                  <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
                     <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
                       <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 block">
                         Monthly Cap (Both Combined)
@@ -3077,7 +3077,7 @@ export const SettingsPage: React.FC = () => {
                 ) : (
                   <div className="rounded-xl border border-slate-200/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white">
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
+                      <table className="w-full min-w-[460px] text-left border-collapse">
                         <thead>
                           <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 hc-dark:bg-zinc-950 hc-light:bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                             <th className="py-3 px-4">Leave Category (A&ndash;Z)</th>
@@ -3193,7 +3193,7 @@ export const SettingsPage: React.FC = () => {
                   onSubmit={handleSaveLeaveCategory}
                   className="p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hc-dark:bg-black hc-light:bg-white space-y-4"
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-white hc-light:text-black">
                         {editingLeaveId ? 'Edit Leave Category' : 'Assign New Leave Category'}
@@ -3530,7 +3530,7 @@ export const SettingsPage: React.FC = () => {
                       onChange={(e) =>
                         setSettings({ ...settings, defaultEmployeeId: e.target.value || undefined })
                       }
-                      className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                      className="w-full max-w-full min-w-0 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     >
                       <option value="">-- None (Choose per claim) --</option>
                       {employees.map((emp) => (
@@ -3582,7 +3582,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
@@ -3708,7 +3708,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
@@ -3792,7 +3792,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All defaults saved.'}
                   </span>
@@ -3923,7 +3923,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All formatting saved.'}
                   </span>
@@ -3980,7 +3980,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-medium text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
                         Live sample output
                       </div>
@@ -3992,7 +3992,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All formatting saved.'}
                   </span>
@@ -4148,9 +4148,9 @@ export const SettingsPage: React.FC = () => {
 
                   {/* Live A4 Sheet Alignment Preview (keep A4 paper preview crisp white) */}
                   <div className="xl:col-span-5 p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/60 hc-dark:bg-black hc-light:bg-white border border-slate-200/80 dark:border-slate-700 flex flex-col items-center gap-3">
-                    <div className="w-full flex items-center justify-between text-xs">
+                    <div className="w-full flex flex-wrap items-center justify-between gap-1.5 text-xs">
                       <span className="font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black flex items-center gap-1.5">
-                        <Crosshair className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                        <Crosshair className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
                         <span>Live A4 Sheet Preview</span>
                       </span>
                       <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
@@ -4189,7 +4189,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     {hasUnsavedSettings ? 'Unsaved changes pending.' : 'All offsets saved.'}
                   </span>
@@ -4268,11 +4268,11 @@ export const SettingsPage: React.FC = () => {
                   <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black">
                     Weekly Column Order Preview
                   </span>
-                  <div className="grid grid-cols-7 gap-1.5 text-center">
+                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
                     {weekPreviewColumns.map((col) => (
                       <div
                         key={col.short}
-                        className={`py-2 rounded-lg text-xs font-semibold border ${
+                        className={`py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-semibold border ${
                           col.isSunday
                             ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                             : col.isSaturday
@@ -4484,7 +4484,7 @@ export const SettingsPage: React.FC = () => {
                       <select
                         value={quickHolidayCategory}
                         onChange={(e) => setQuickHolidayCategory(e.target.value)}
-                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
+                        className="w-full max-w-full min-w-0 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
                       >
                         {holidayCategories.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -4584,11 +4584,11 @@ export const SettingsPage: React.FC = () => {
                     return (
                       <div
                         key={item.key}
-                        className={`px-4 py-4 bg-white dark:bg-slate-900 hc-dark:bg-black flex items-center justify-between gap-4 ${
+                        className={`px-4 py-4 bg-white dark:bg-slate-900 hc-dark:bg-black flex items-center justify-between gap-3 sm:gap-4 ${
                           isSavingThis ? 'opacity-60' : ''
                         }`}
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
                               {item.title}
@@ -5022,7 +5022,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 sm:px-6 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-4 bg-slate-50/60 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
                     Check live CDN version manifest on demand.
                   </span>
@@ -5175,8 +5175,8 @@ export const SettingsPage: React.FC = () => {
             {/* 1. SNOW RAINING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_snow' && (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
-                <div className="px-5 py-4 sm:px-6 flex items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
+                <div className="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 sm:gap-4">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200/80 dark:border-sky-800 text-sky-600 dark:text-sky-400 shrink-0">
                       <Snowflake className="w-4 h-4" />
                     </div>
@@ -5292,7 +5292,7 @@ export const SettingsPage: React.FC = () => {
                       Fall velocity &amp; gentle lateral wind drift.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="snow-speed-range"
                       type="range"
@@ -5307,9 +5307,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, speed: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.speed.toFixed(1)}x
                     </span>
                   </div>
@@ -5328,7 +5328,7 @@ export const SettingsPage: React.FC = () => {
                       Base flake radius from fine flurry to large flakes.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="snow-size-range"
                       type="range"
@@ -5343,9 +5343,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.size} px
                     </span>
                   </div>
@@ -5364,7 +5364,7 @@ export const SettingsPage: React.FC = () => {
                       Opacity of falling snow over application forms.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="snow-alpha-range"
                       type="range"
@@ -5379,9 +5379,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.snow.transparency * 100)}%
                     </span>
                   </div>
@@ -5400,7 +5400,7 @@ export const SettingsPage: React.FC = () => {
                       Set to 0s for continuous rain, or schedule periodic 12s snow flurries.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="snow-interval-range"
                       type="range"
@@ -5415,9 +5415,9 @@ export const SettingsPage: React.FC = () => {
                           snow: { ...prev.snow, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-20 sm:w-24 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.snow.intervalSeconds === 0
                         ? 'Continuous'
                         : `Every ${animationSettings.snow.intervalSeconds}s`}
@@ -5430,8 +5430,8 @@ export const SettingsPage: React.FC = () => {
             {/* 2. FIREWORKS SHOWING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_fireworks' && (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
-                <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
+                <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800 text-rose-600 dark:text-rose-400 shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
@@ -5444,7 +5444,7 @@ export const SettingsPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -5660,7 +5660,7 @@ export const SettingsPage: React.FC = () => {
                       Rocket ascent velocity and particle expansion pace.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="fw-speed-range"
                       type="range"
@@ -5675,9 +5675,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, speed: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.fireworks.speed.toFixed(1)}x
                     </span>
                   </div>
@@ -5696,7 +5696,7 @@ export const SettingsPage: React.FC = () => {
                       Spread radius and spark thickness of each burst.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="fw-size-range"
                       type="range"
@@ -5711,9 +5711,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.fireworks.size.toFixed(1)}x
                     </span>
                   </div>
@@ -5732,7 +5732,7 @@ export const SettingsPage: React.FC = () => {
                       Master canvas alpha applied across fireworks trails.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="fw-alpha-range"
                       type="range"
@@ -5747,9 +5747,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.fireworks.transparency * 100)}%
                     </span>
                   </div>
@@ -5768,7 +5768,7 @@ export const SettingsPage: React.FC = () => {
                       Delay in seconds between automatic celebratory rocket launches.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="fw-interval-range"
                       type="range"
@@ -5783,9 +5783,9 @@ export const SettingsPage: React.FC = () => {
                           fireworks: { ...prev.fireworks, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-20 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-20 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       Every {animationSettings.fireworks.intervalSeconds}s
                     </span>
                   </div>
@@ -5796,8 +5796,8 @@ export const SettingsPage: React.FC = () => {
             {/* 3. LAMP SHINING */}
             {isSuperAdmin && activeSubmenuMeta.id === 'animations_lamp' && (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 animate-fade-in">
-                <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
+                <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800 text-amber-600 dark:text-amber-400 shrink-0">
                       <Flame className="w-4 h-4" />
                     </div>
@@ -5810,7 +5810,7 @@ export const SettingsPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -5995,7 +5995,7 @@ export const SettingsPage: React.FC = () => {
                       Radiant halo reach and rotating light ray intensity.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="lamp-brightness-range"
                       type="range"
@@ -6010,9 +6010,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, brightness: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.lamp.brightness * 100)}%
                     </span>
                   </div>
@@ -6031,7 +6031,7 @@ export const SettingsPage: React.FC = () => {
                       Visual scale factor of the shining lamp overlay.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="lamp-size-range"
                       type="range"
@@ -6046,9 +6046,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, size: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.lamp.size.toFixed(2)}x
                     </span>
                   </div>
@@ -6067,7 +6067,7 @@ export const SettingsPage: React.FC = () => {
                       Overall opacity of the lamp body and outer glow.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="lamp-alpha-range"
                       type="range"
@@ -6082,9 +6082,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, transparency: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-16 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-14 sm:w-16 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {Math.round(animationSettings.lamp.transparency * 100)}%
                     </span>
                   </div>
@@ -6103,7 +6103,7 @@ export const SettingsPage: React.FC = () => {
                       Set to 0s to keep glowing continuously, or cycle a 10s shine every N seconds.
                     </span>
                   </div>
-                  <div className="md:col-span-7 flex items-center gap-4">
+                  <div className="md:col-span-7 flex items-center gap-2.5 sm:gap-4 min-w-0">
                     <input
                       id="lamp-interval-range"
                       type="range"
@@ -6118,9 +6118,9 @@ export const SettingsPage: React.FC = () => {
                           lamp: { ...prev.lamp, intervalSeconds: val },
                         }));
                       }}
-                      className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                      className="flex-1 min-w-0 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                     />
-                    <span className="w-24 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
+                    <span className="w-20 sm:w-24 shrink-0 text-right font-mono text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black tabular-nums">
                       {animationSettings.lamp.intervalSeconds === 0
                         ? 'Continuous'
                         : `Every ${animationSettings.lamp.intervalSeconds}s`}
@@ -6216,7 +6216,7 @@ export const SettingsPage: React.FC = () => {
 
             {/* Sequential Submenu Stepper Footer when category has multiple vertical submenus */}
             {activeCategoryMeta.submenus.length > 1 && (prevSubmenu || nextSubmenu) && (
-              <div className="px-5 py-3.5 sm:px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                 {prevSubmenu ? (
                   <button
                     type="button"

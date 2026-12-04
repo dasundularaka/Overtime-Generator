@@ -161,10 +161,11 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
   // The curve bends away from the selected button in a pure circular arc of radius 34px (68px diameter),
   // leaving an exact 10px uniform air gap around the 48px circle on ANY screen width!
   const cx = Number.isFinite(valleyX) ? valleyX : targetX;
-  const totalW = Math.max(300, Math.round(safeNavWidth));
+  const totalW = Math.max(240, Math.round(safeNavWidth));
   const totalH = 76;
   const topY = 16;
-  const r = 34;
+  const isCompactPhone = safeNavWidth < 340;
+  const r = isCompactPhone ? 28 : 34;
 
   const x0 = Math.max(0, cx - r);
   const x1 = Math.min(totalW, cx + r);
@@ -225,17 +226,17 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
             key={item.id}
             type="button"
             onClick={item.onClick}
-            className="flex-1 h-full flex flex-col items-center justify-center relative cursor-pointer group focus:outline-hidden z-10 pt-1"
+            className="flex-1 min-w-0 h-full flex flex-col items-center justify-center relative cursor-pointer group focus:outline-hidden z-10 pt-1 px-0.5"
           >
             <div
               className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
                 isSelected
-                  ? '-translate-y-7 scale-105 w-12 h-12 rounded-full bg-[#1d194b] hc-light:bg-black hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black text-white shadow-xl shadow-[#0c0a22]/90 border border-[#352e82]/80 hc-light:border-black'
-                  : 'translate-y-0 w-9 h-9 rounded-xl text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 group-hover:bg-[#1d194b]/30'
+                  ? `${isCompactPhone ? '-translate-y-6 w-10 h-10' : '-translate-y-7 w-12 h-12'} scale-105 rounded-full bg-[#1d194b] hc-light:bg-black hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black text-white shadow-xl shadow-[#0c0a22]/90 border border-[#352e82]/80 hc-light:border-black`
+                  : 'translate-y-0 w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 rounded-xl text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 group-hover:bg-[#1d194b]/30'
               }`}
             >
               <Icon
-                className={`w-5 h-5 relative z-10 transition-transform ${
+                className={`${isCompactPhone && isSelected ? 'w-4 h-4' : 'w-5 h-5'} relative z-10 transition-transform ${
                   isSelected ? 'stroke-[2.5]' : 'stroke-2'
                 }`}
               />
@@ -248,7 +249,7 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
 
             {/* Selected button label is hidden; unselected button displays label */}
             {!isSelected && (
-              <span className="text-[10px] mt-1 font-medium text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 tracking-tight transition-opacity">
+              <span className="text-[9px] min-[360px]:text-[10px] mt-1 font-medium text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 tracking-tight transition-opacity truncate max-w-full leading-tight">
                 {item.label}
               </span>
             )}
@@ -468,27 +469,27 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
     <header className="sticky top-0 z-40 bg-slate-900 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md border-b border-slate-800 hc-dark:border-white/80 hc-light:border-black">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo & Branding */}
           <div
-            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group shrink-0 min-w-0"
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer group min-w-0 flex-1 md:flex-initial shrink"
             onClick={() => {
               setIsAdminDropdownOpen(false);
               setIsProfileMenuOpen(false);
               onSelectTab('dashboard');
             }}
           >
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-              <ClockLogo className="w-9 h-9 sm:w-10 sm:h-10" />
+            <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <ClockLogo className="w-8 h-8 sm:w-10 sm:h-10" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white hc-light:text-black whitespace-nowrap truncate">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white hc-light:text-black truncate block">
                   Overtime Claim Manager
                 </span>
               </div>
-              <p className="text-xs text-slate-400 hc-light:text-slate-700 hidden xl:block">
+              <p className="text-xs text-slate-400 hc-light:text-slate-700 hidden xl:block truncate">
                 Official A4 Claim &amp; Overtime Management
               </p>
             </div>
@@ -570,9 +571,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* Dropdown Popover */}
               {isAdminDropdownOpen && (
                 <div
-                  className={`absolute left-0 mt-2 ${
+                  className={`absolute right-0 lg:left-0 lg:right-auto mt-2 ${
                     isAdmin ? 'w-80' : 'w-72'
-                  } rounded-2xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-2 z-50 animate-scale-in`}
+                  } max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-2 z-50 animate-scale-in`}
                 >
                   <div className="px-3.5 py-2 border-b border-slate-800/80 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-300 hc-light:text-black hc-amber:text-amber-300">
@@ -664,7 +665,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   )}
                   <div className="text-left hidden md:block">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-200 hc-light:text-black hc-dark:text-white hc-amber:text-amber-300 truncate max-w-[70px] lg:max-w-[120px]">
+                      <span className="text-xs font-bold text-slate-200 hc-light:text-black hc-dark:text-white hc-amber:text-amber-300 truncate max-w-[80px] lg:max-w-[130px] xl:max-w-[165px]">
                         {userProfile.employeeNumber || userProfile.pfNumber || getCallingName(userProfile, 'User')}
                       </span>
                       <span
@@ -780,22 +781,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Profile Specifics Matrix */}
-            <div className="px-5 py-3.5 text-xs border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 space-y-2 text-slate-300 hc-light:text-black hc-amber:text-amber-200">
+            <div className="px-4 sm:px-5 py-3.5 text-xs border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 space-y-2 text-slate-300 hc-light:text-black hc-amber:text-amber-200">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Branch Office:</span>
-                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.branch}</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{userProfile.branch}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Designation:</span>
-                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.designation || 'Staff'}</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{userProfile.designation || 'Staff'}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Department:</span>
-                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate max-w-[55vw] sm:max-w-[200px] text-right">{userProfile.department}</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{userProfile.department}</span>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80">Daily OT Limit:</span>
-                <span className="font-semibold text-emerald-400 hc-light:text-emerald-800">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Daily OT Limit:</span>
+                <span className="font-semibold text-emerald-400 hc-light:text-emerald-800 truncate min-w-0 flex-1 text-right">
                   {userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay} hrs max/day` : '2.0 hrs max/day'} &bull; {userProfile.claimType || 'OT'} Sheet
                 </span>
               </div>
@@ -853,12 +854,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="fixed inset-0"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="relative w-full max-w-lg mx-auto bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/80 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 rounded-3xl p-5 pb-6 shadow-2xl space-y-3 z-10 animate-slide-up modal-panel-safe overflow-y-auto">
+          <div className="relative w-full max-w-lg mx-auto bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/80 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 rounded-3xl p-4 sm:p-5 pb-5 sm:pb-6 shadow-2xl space-y-3 z-10 animate-slide-up modal-panel-safe overflow-y-auto">
             {/* Grab handle */}
             <div className="w-12 h-1.5 bg-slate-700 hc-light:bg-black/30 rounded-full mx-auto mb-2" />
 
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {userProfile?.photoURL ? (
                   <img
                     src={userProfile.photoURL}
@@ -867,27 +868,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="p-1.5 rounded-lg bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-400 hc-light:text-black">
+                  <div className="p-1.5 rounded-lg bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-400 hc-light:text-black shrink-0">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                 )}
-                <div>
-                  <h3 className="font-bold text-sm text-white hc-light:text-black hc-amber:text-amber-300">Application Sections</h3>
-                  <p className="text-[10px] text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold text-sm text-white hc-light:text-black hc-amber:text-amber-300 truncate">Application Sections</h3>
+                  <p className="text-[10px] text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 truncate">
                     Logged in as {getCallingName(userProfile, 'User')} ({userProfile?.employeeNumber || userProfile?.pfNumber})
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hc-light:text-black hover:text-white hc-light:hover:text-black"
+                className="p-1 rounded-lg text-slate-400 hc-light:text-black hover:text-white hc-light:hover:text-black shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Application Section Links in Pairs (If an item is not paired, spans full area) */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2 text-xs">
               {(() => {
                 const sectionItems = [
                   ...(isAdmin
@@ -995,8 +996,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onSelectTab(item.id as NavigationTab);
                         }
                       }}
-                      className={`flex items-center gap-2.5 p-3 rounded-2xl border text-left transition cursor-pointer ${
-                        isUnpaired ? 'col-span-2 justify-center py-3.5' : ''
+                      className={`flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-2xl border text-left transition cursor-pointer min-w-0 ${
+                        isUnpaired ? 'min-[340px]:col-span-2 min-[340px]:justify-center py-3 sm:py-3.5' : ''
                       } ${
                         item.isLogout
                           ? 'bg-rose-950/40 hc-light:bg-rose-50 border-rose-800/50 hc-light:border-rose-700 text-rose-300 hc-light:text-rose-900 hover:bg-rose-900/50 hc-light:hover:bg-rose-100'
@@ -1006,10 +1007,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }`}
                     >
                       <item.icon className={`w-4 h-4 ${isActive ? 'hc-light:text-white' : item.color} shrink-0`} />
-                      <div>
-                        <span className="block font-bold">{item.label}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="block font-bold truncate">{item.label}</span>
                         <span
-                          className={`text-[10px] ${
+                          className={`text-[10px] block truncate ${
                             item.isLogout ? 'text-rose-400/80 hc-light:text-rose-800' : isActive ? 'text-slate-300 hc-light:text-zinc-200' : 'text-slate-400 hc-light:text-slate-700'
                           }`}
                         >
