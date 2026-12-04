@@ -275,6 +275,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const adminDropdownRef = useRef<HTMLDivElement>(null);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
+  const profileModalRef = useRef<HTMLDivElement>(null);
 
   const notifUid = userProfile?.id || currentUser?.uid || '';
 
@@ -298,7 +299,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (adminDropdownRef.current && !adminDropdownRef.current.contains(event.target as Node)) {
         setIsAdminDropdownOpen(false);
       }
-      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target as Node)) {
+      if (
+        profileDropdownRef.current &&
+        !profileDropdownRef.current.contains(event.target as Node) &&
+        (!profileModalRef.current || !profileModalRef.current.contains(event.target as Node))
+      ) {
         setIsProfileMenuOpen(false);
       }
     };
@@ -713,7 +718,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setIsProfileMenuOpen(false)}
           />
 
-          <div className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto">
+          <div
+            ref={profileModalRef}
+            className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto"
+          >
             {/* Card Title & Close Button */}
             <div className="px-5 pb-3 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-400 hc-light:text-black hc-amber:text-amber-300 uppercase tracking-wider">
@@ -796,6 +804,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Action Shortcuts */}
             <div className="p-3 space-y-1.5 text-xs">
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileMenuOpen(false);
                   onSelectTab('profile');
@@ -810,6 +819,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileMenuOpen(false);
                   onSelectTab('settings');
@@ -821,6 +831,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileMenuOpen(false);
                   setIsLogoutConfirmOpen(true);

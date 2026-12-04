@@ -347,17 +347,20 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
   }
 
   const callingName = getCallingName(userProfile, 'Team Member');
+  const fullName = userProfile.name?.trim() || callingName;
   const initials =
-    callingName
+    fullName
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase() || '')
       .join('') || 'TM';
   const pfNumber = userProfile.employeeNumber || userProfile.pfNumber || '—';
+  const strippedPfNumber =
+    pfNumber !== '—' ? pfNumber.trim().replace(/^pf[\s:-]*/i, '') || pfNumber.trim() : '—';
   const shiftStart = userProfile.shiftStartTime || settings.shiftStartTime || GENERAL_SHIFT_START;
   const shiftEnd = userProfile.shiftEndTime || settings.shiftEndTime || GENERAL_SHIFT_END;
-  const accessRoleLabel = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Administrator' : 'Staff Member';
+  const systemRoleLabel = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User';
   const designationLabel = userProfile.designation || matchedRole?.name || 'Team Member';
   const branchLabel = `${userProfile.branch || 'Head Office'}${userProfile.branchCode ? ` (${userProfile.branchCode})` : ''}`;
   const memberSince = userProfile.createdAt
@@ -380,52 +383,43 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
         <div className="absolute bottom-10 left-[32%] h-72 w-72 rounded-full bg-violet-400/15 dark:bg-violet-500/10 blur-3xl" />
       </div>
 
-      {/* Island 1: Identity Island */}
-      <section className={`${LIQUID_ISLAND_CLASS} p-5 sm:p-7`}>
+      {/* Island 1: Identity Island (Left: Profile Image, Right: Full Name, Email, Numeric PF, System Role) */}
+      <section className={`${LIQUID_ISLAND_CLASS} p-4 sm:p-6`}>
         <LiquidSpecularSheen />
-        <div className="relative z-10 flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
+        <div className="relative z-10 flex flex-row items-center gap-3.5 sm:gap-5 lg:gap-6 min-w-0">
           {userProfile.photoURL ? (
             <img
               src={userProfile.photoURL}
-              alt={callingName}
-              className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl object-cover border border-white/80 dark:border-white/20 shadow-sm shrink-0"
+              alt={fullName}
+              className="h-16 w-16 sm:h-20 sm:w-20 lg:h-24 lg:w-24 rounded-2xl object-cover border border-white/80 dark:border-white/20 shadow-sm shrink-0"
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-700 dark:from-indigo-500 dark:to-sky-600 hc-dark:bg-none hc-dark:bg-white hc-dark:text-black hc-amber:bg-none hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-none hc-light:bg-black hc-light:text-white text-white flex items-center justify-center text-xl sm:text-2xl font-bold tracking-tight shadow-md shrink-0">
+            <div className="h-16 w-16 sm:h-20 sm:w-20 lg:h-24 lg:w-24 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-700 dark:from-indigo-500 dark:to-sky-600 hc-dark:bg-none hc-dark:bg-white hc-dark:text-black hc-amber:bg-none hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-none hc-light:bg-black hc-light:text-white text-white flex items-center justify-center text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight shadow-md shrink-0">
               {initials}
             </div>
           )}
 
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black truncate">
-                {callingName}
-              </h1>
-              <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black tabular-nums">
-                PF {pfNumber}
-              </span>
-            </div>
+          <div className="min-w-0 flex-1 min-h-[4rem] sm:min-h-[5rem] lg:min-h-[6rem] flex flex-col justify-center gap-0.5 sm:gap-1">
+            <h1 className="text-base sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black truncate leading-tight">
+              {fullName}
+            </h1>
 
-            {userProfile.name && userProfile.name.trim() !== callingName.trim() && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
-                {userProfile.name}
+            {userProfile.email && (
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 hc-dark:text-neutral-200 hc-amber:text-amber-200/90 hc-light:text-black truncate leading-snug">
+                {userProfile.email}
               </p>
             )}
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-neutral-200 hc-amber:text-amber-200/90 hc-light:text-black flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-medium text-slate-800 dark:text-slate-100">{designationLabel}</span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm leading-snug">
+              <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black tabular-nums">
+                {strippedPfNumber}
+              </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">&middot;</span>
-              <span>{branchLabel}</span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">&middot;</span>
-              <span>{accessRoleLabel}</span>
-              {userProfile.email && (
-                <>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">&middot;</span>
-                  <span className="truncate">{userProfile.email}</span>
-                </>
-              )}
-            </p>
+              <span className="font-semibold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black">
+                {systemRoleLabel}
+              </span>
+            </div>
           </div>
         </div>
       </section>
