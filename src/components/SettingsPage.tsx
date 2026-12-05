@@ -3072,6 +3072,8 @@ export const SettingsPage: React.FC = () => {
                       >
                         {myMonthlyLateEarly.isUnlimited
                           ? 'Unlimited'
+                          : myMonthlyLateEarly.isExceeded
+                          ? `00 Left (${myMonthlyLateEarly.combinedUsed} Used · ${myMonthlyLateEarly.excessCount} Half Day)`
                           : `${String(myMonthlyLateEarly.remaining ?? 0).padStart(2, '0')} Left (${myMonthlyLateEarly.combinedUsed} Used)`}
                       </span>
                     </div>
@@ -3429,7 +3431,7 @@ export const SettingsPage: React.FC = () => {
                         )}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 mt-0.5">
-                        Monthly combined maximum for Late Arrival (08:16&ndash;08:30 AM) + Early Departure (03:16&ndash;04:44 PM). Both summed together cannot exceed this limit per calendar month (not per type).
+                        Monthly combined maximum for Late Arrival (08:16&ndash;08:30 AM) + Early Departure (03:16&ndash;04:44 PM). Both summed together count toward this limit per calendar month (not per type). Occurrences above this limit automatically apply a Half Day (&minus;0.5 day leave deduction).
                       </p>
                     </div>
                   </div>

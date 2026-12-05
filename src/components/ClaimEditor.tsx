@@ -68,6 +68,7 @@ import {
   isTimeInEarlyDepartureWindow,
   detectHalfDaySession,
   timeStringToMinutes,
+  LATE_WINDOW_END_MINUTES,
   MONTH_NAMES,
   GENERAL_SHIFT_START,
   GENERAL_SHIFT_END,
@@ -654,7 +655,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return mins >= 720 && mins <= 750;
   };
 
-  // Detect Half Day (01st Session: 08:31-12:30 In with Out >= shift end, 02nd Session: 12:30-15:15 Out with In <= 08:30)
+  // Detect Half Day:
+  // - Time-based 01st Session: 08:31–12:30 In with Out >= shift end
+  // - Time-based 02nd Session: 12:30–15:15 Out with In <= 08:30
+  // - Quota-exceeded Half Day: Late Arrival (08:16–08:30) or Early Departure (15:16–16:44) exceeding monthly combined limit
   const getRowHalfDayInfo = (r: OvertimeRow) => {
     const emptyRes = {
       session: null as 'first' | 'second' | null,
@@ -664,6 +668,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isOutBeforeShiftEndError: false,
       isInAfterCutoffError: false,
       label: null as string | null,
+      isQuotaTriggered: false,
+      isFirstByQuota: false,
+      isSecondByQuota: false,
     };
     if (!r || r.isLeave || !isWeekdayWorkingDay(r)) {
       return emptyRes;
@@ -671,11 +678,67 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const safeStart = toSafeStr(r.startTime).trim();
     const safeEnd = toSafeStr(r.endTime).trim();
     const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const effectiveShiftEnd = userShiftEndTime || GENERAL_SHIFT_END;
     const hasRelevantActivity = Boolean(
-      safeEnd || (safeStart && safeStart !== defaultStart)
+      safeEnd ||
+      (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
+      (!isOpClaim && safeStart && safeStart !== defaultStart)
     );
     if (!hasRelevantActivity) return emptyRes;
-    return detectHalfDaySession(safeStart, safeEnd, userShiftEndTime || GENERAL_SHIFT_END);
+
+    const base = detectHalfDaySession(safeStart, safeEnd, effectiveShiftEnd);
+    const rowLateEarlyStatus = monthlyLateEarlyData.rowStatusById.get(r.id);
+    const isFirstByQuota = Boolean(rowLateEarlyStatus?.lateExceedsQuota);
+    const isSecondByQuota = Boolean(rowLateEarlyStatus?.earlyDepExceedsQuota);
+
+    const isFirstSessionTriggered = base.isFirstSessionTriggered || isFirstByQuota;
+    const isSecondSessionTriggered = base.isSecondSessionTriggered || isSecondByQuota;
+    const isConflictBothSessions = isFirstSessionTriggered && isSecondSessionTriggered;
+
+    const hasStart = Boolean(safeStart);
+    const hasEnd = Boolean(safeEnd);
+    const startMin = hasStart ? timeStringToMinutes(safeStart) : -1;
+    const endMin = hasEnd ? timeStringToMinutes(safeEnd) : -1;
+    const shiftEndMin = timeStringToMinutes(effectiveShiftEnd);
+
+    const isOutBeforeShiftEndError =
+      isFirstSessionTriggered &&
+      !isConflictBothSessions &&
+      hasEnd &&
+      endMin >= startMin &&
+      endMin < shiftEndMin;
+
+    const isInAfterCutoffError =
+      isSecondSessionTriggered &&
+      !isConflictBothSessions &&
+      (!hasStart || startMin > LATE_WINDOW_END_MINUTES);
+
+    let session: 'first' | 'second' | null = null;
+    let label: string | null = null;
+    if (isFirstSessionTriggered) {
+      session = 'first';
+      label = 'Half Day (01ˢᵗ Session)';
+    } else if (isSecondSessionTriggered) {
+      session = 'second';
+      label = 'Half Day (02ⁿᵈ Session)';
+    }
+
+    const isQuotaTriggered =
+      (isFirstByQuota && !base.isFirstSessionTriggered) ||
+      (isSecondByQuota && !base.isSecondSessionTriggered);
+
+    return {
+      session,
+      isFirstSessionTriggered,
+      isSecondSessionTriggered,
+      isConflictBothSessions,
+      isOutBeforeShiftEndError,
+      isInAfterCutoffError,
+      label,
+      isQuotaTriggered,
+      isFirstByQuota,
+      isSecondByQuota,
+    };
   };
 
   // Detect Late Arrival (08:16–08:30 AM) & Early Departure (03:16–04:44 PM) on regular weekday working days
@@ -686,16 +749,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const safeStart = toSafeStr(r.startTime).trim();
     const safeEnd = toSafeStr(r.endTime).trim();
     const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
-    const halfDayInfo = getRowHalfDayInfo(r);
+    const baseHalfDay = detectHalfDaySession(safeStart, safeEnd, userShiftEndTime || GENERAL_SHIFT_END);
     const hasRelevantActivity = Boolean(
       safeEnd ||
       (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
       (!isOpClaim && safeStart && safeStart !== defaultStart)
     );
     const isLate = hasRelevantActivity && isTimeInLateWindow(safeStart);
-    // 01st Session Half Day requires Out >= shift end time (not Early Dep. manager override)
+    // Time-based 01st Session Half Day (08:31–12:30) requires Out >= shift end time (not Early Dep. manager override)
     const isEarlyDep =
-      !halfDayInfo.isFirstSessionTriggered &&
+      !baseHalfDay.isFirstSessionTriggered &&
       Boolean(safeEnd) &&
       isTimeInEarlyDepartureWindow(safeEnd);
     return {
@@ -768,12 +831,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
     const attendanceFlags = getRowAttendanceFlags(r);
     const rowLateEarlyStatus = monthlyLateEarlyData.rowStatusById.get(r.id);
-    const isLateEarlyLimitExceeded = Boolean(
-      attendanceFlags.needsManagerApproval && rowLateEarlyStatus?.exceedsMonthlyQuota
-    );
+    const isLateExceeds = Boolean(rowLateEarlyStatus?.lateExceedsQuota);
+    const isEarlyExceeds = Boolean(rowLateEarlyStatus?.earlyDepExceedsQuota);
+    // Exceeding the monthly Late/Early Dep. limit auto-applies a Half Day (-0.5 leave) instead of hard-blocking.
+    const isLateEarlyLimitExceeded = false;
     const isApprovedByMgr = Boolean(r.approvedByManager);
-    const isUnapprovedLate = !isLateEarlyLimitExceeded && attendanceFlags.isLate && !isApprovedByMgr;
-    const isUnapprovedEarlyDep = !isLateEarlyLimitExceeded && attendanceFlags.isEarlyDep && !isApprovedByMgr;
+    const isUnapprovedLate = attendanceFlags.isLate && !isLateExceeds && !isApprovedByMgr;
+    const isUnapprovedEarlyDep = attendanceFlags.isEarlyDep && !isEarlyExceeds && !isApprovedByMgr;
 
     if (isOpClaim) {
       // Form 10610 (OP) isolated row validation — plus Manager Approval & Half Day enforcement
@@ -813,7 +877,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       if (isHalfDayConflict) {
         issues.push('Half Day Conflict');
         if (!friendlyMessage) {
-          friendlyMessage = 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
+          friendlyMessage = halfDayInfo.isQuotaTriggered
+            ? 'Conflict: Exceeding the monthly Late/Early Dep. limit triggers both Half Day sessions on this date. Mark this day as Full Day Leave instead.'
+            : 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
           focusTarget = 'endTime';
         }
       }
@@ -834,16 +900,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       if (isMissingHalfDayLeaveType) {
         issues.push('Half Day Leave Required');
         if (!friendlyMessage) {
-          friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
+          if (halfDayInfo.isQuotaTriggered) {
+            const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
+            friendlyMessage = `Monthly Late/Early Dep. limit exceeded (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')}): ${halfDayInfo.label} applies — select a leave category to deduct 0.5 day.`;
+          } else {
+            friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
+          }
           focusTarget = 'endTime';
-        }
-      }
-      if (isLateEarlyLimitExceeded) {
-        issues.push('Monthly Late/Early Limit Exceeded');
-        if (!friendlyMessage) {
-          const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
-          friendlyMessage = `Monthly Late Attendance & Early Departure limit reached (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')} combined per month). Adjust attendance time or clear entry.`;
-          focusTarget = attendanceFlags.isLate ? 'startTime' : 'endTime';
         }
       }
       if (isUnapprovedLate) {
@@ -969,7 +1032,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isHalfDayConflict) {
       issues.push('Half Day Conflict');
       if (!friendlyMessage) {
-        friendlyMessage = 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
+        friendlyMessage = halfDayInfo.isQuotaTriggered
+          ? 'Conflict: Exceeding the monthly Late/Early Dep. limit triggers both Half Day sessions on this date. Mark this day as Full Day Leave instead.'
+          : 'Conflict: Time In (08:31–12:30) and Time Out (12:30–15:15) trigger both Half Day sessions. Mark this day as Full Day Leave instead.';
         focusTarget = 'endTime';
       }
     }
@@ -990,16 +1055,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isMissingHalfDayLeaveType) {
       issues.push('Half Day Leave Required');
       if (!friendlyMessage) {
-        friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
+        if (halfDayInfo.isQuotaTriggered) {
+          const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
+          friendlyMessage = `Monthly Late/Early Dep. limit exceeded (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')}): ${halfDayInfo.label} applies — select a leave category to deduct 0.5 day.`;
+        } else {
+          friendlyMessage = `${halfDayInfo.label}: Select a leave category to deduct 0.5 day.`;
+        }
         focusTarget = 'endTime';
-      }
-    }
-    if (isLateEarlyLimitExceeded) {
-      issues.push('Monthly Late/Early Limit Exceeded');
-      if (!friendlyMessage) {
-        const maxMonthly = attendancePolicy.monthlyLateEarlyMaxTotal;
-        friendlyMessage = `Monthly Late Attendance & Early Departure limit reached (${rowLateEarlyStatus?.cumulativeAfterRow ?? maxMonthly}/${String(maxMonthly).padStart(2, '0')} combined per month). Adjust attendance time or clear entry.`;
-        focusTarget = attendanceFlags.isLate ? 'startTime' : 'endTime';
       }
     }
     if (isUnapprovedLate) {
@@ -2143,6 +2205,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.approvedByManager = false;
         target.halfDaySession = null;
         target.halfDayLeaveType = undefined;
+        target.halfDayReason = undefined;
         if (
           target.reason === current.holidayName ||
           target.reason === 'Saturday Duty' ||
@@ -2175,6 +2238,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.approvedByManager = false;
         target.halfDaySession = null;
         target.halfDayLeaveType = undefined;
+        target.halfDayReason = undefined;
         target.reason = defaultHolidayReason.trim() ? defaultHolidayReason.trim() : holName;
       } else {
         // Regular workday (Mon-Fri or Saturday)
@@ -2206,6 +2270,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             ? detectHalfDaySession(target.startTime, target.endTime, userShiftEndTime || GENERAL_SHIFT_END)
             : null;
           target.halfDaySession = hd?.session || null;
+          target.halfDayReason = hd?.session ? 'time' : undefined;
           if (!target.halfDaySession) {
             target.halfDayLeaveType = undefined;
           }
@@ -2251,6 +2316,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         } else {
           target.halfDaySession = null;
           target.halfDayLeaveType = undefined;
+          target.halfDayReason = undefined;
         }
       }
 
@@ -2294,8 +2360,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setRows(prevRows => {
       const updated = [...prevRows];
       if (!updated[index]) return prevRows;
+      const rowHdInfo = getRowHalfDayInfo(updated[index]);
       updated[index] = {
         ...updated[index],
+        halfDaySession: updated[index].halfDaySession || rowHdInfo.session || null,
+        halfDayReason:
+          updated[index].halfDayReason ||
+          (rowHdInfo.session ? (rowHdInfo.isQuotaTriggered ? 'quota_exceeded' : 'time') : undefined),
         halfDayLeaveType: halfDayLeaveType || undefined,
       };
       return updated;
@@ -2331,6 +2402,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         approvedByManager: false,
         halfDaySession: null,
         halfDayLeaveType: undefined,
+        halfDayReason: undefined,
       };
       return updated;
     });
@@ -2591,23 +2663,58 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.isDaysPayment = false;
         target.halfDaySession = null;
         target.halfDayLeaveType = undefined;
+        target.halfDayReason = undefined;
         updated[index] = target;
         return updated;
       }
 
-      // Sync Half Day detection on regular weekday working days
+      // Sync Half Day detection on regular weekday working days (including monthly Late/Early Dep. quota excess)
       const defaultStartRef = userShiftStartTime || GENERAL_SHIFT_START;
+      const effectiveShiftEndRef = userShiftEndTime || GENERAL_SHIFT_END;
       const hasHalfDaySignal =
         !isOther &&
         (Boolean(toSafeStr(target.endTime).trim()) ||
-          (Boolean(toSafeStr(target.startTime).trim()) && toSafeStr(target.startTime).trim() !== defaultStartRef));
+          (isOpClaim && (Boolean(toSafeStr(target.startTime).trim()) || (target.daysPaymentAmount || 0) > 0)) ||
+          (!isOpClaim && Boolean(toSafeStr(target.startTime).trim()) && toSafeStr(target.startTime).trim() !== defaultStartRef));
       const hdDetection = hasHalfDaySignal
-        ? detectHalfDaySession(target.startTime, target.endTime, userShiftEndTime || GENERAL_SHIFT_END)
+        ? detectHalfDaySession(target.startTime, target.endTime, effectiveShiftEndRef)
         : null;
-      target.halfDaySession = hdDetection?.session || null;
+      const candidateOverlay = [...updated];
+      candidateOverlay[index] = target;
+      const targetQuotaStatus = !isOther
+        ? computeMonthlyLateEarlyUsage(
+            userClaimsHistory,
+            claimYear,
+            claimMonthIndex,
+            attendancePolicy,
+            {
+              liveRowsOverlay: candidateOverlay,
+              isOpClaim,
+              shiftStartTime: defaultStartRef,
+              shiftEndTime: effectiveShiftEndRef,
+              holidayDates: holidayDateSet,
+            }
+          ).rowStatusById.get(target.id)
+        : undefined;
+      const isFirstQuotaHd = Boolean(targetQuotaStatus?.lateExceedsQuota);
+      const isSecondQuotaHd = Boolean(targetQuotaStatus?.earlyDepExceedsQuota);
+      const resolvedHdSession: 'first' | 'second' | null =
+        hdDetection?.isFirstSessionTriggered || isFirstQuotaHd
+          ? 'first'
+          : hdDetection?.isSecondSessionTriggered || isSecondQuotaHd
+          ? 'second'
+          : null;
+      target.halfDaySession = resolvedHdSession;
+      target.halfDayReason = resolvedHdSession
+        ? (resolvedHdSession === 'first' && hdDetection?.isFirstSessionTriggered) ||
+          (resolvedHdSession === 'second' && hdDetection?.isSecondSessionTriggered)
+          ? 'time'
+          : 'quota_exceeded'
+        : undefined;
       if (!target.halfDaySession) {
         target.halfDayLeaveType = undefined;
       }
+      const forceQuotaFirstHalfDay = isFirstQuotaHd && !hdDetection?.isFirstSessionTriggered;
 
       if (isOpClaim) {
         // Isolated OP (Form 10610) duration computation — zero Form 10756 OT calculations
@@ -2647,7 +2754,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         userShiftStartTime || GENERAL_SHIFT_START,
         effectiveIsSpecial,
         isHolOverride,
-        isDaysPayOnlyNonWorking
+        isDaysPayOnlyNonWorking,
+        forceQuotaFirstHalfDay
       );
 
       target.totalWorkMinutes = calc.totalWorkMinutes;
@@ -2690,6 +2798,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             isCapped: false,
             halfDaySession: null,
             halfDayLeaveType: undefined,
+            halfDayReason: undefined,
           };
         }
 
@@ -2810,15 +2919,28 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           (Boolean(row.endTime) || (Boolean(row.startTime) && row.startTime !== defaultStart))
             ? detectHalfDaySession(row.startTime, row.endTime, userShiftEndTime || GENERAL_SHIFT_END)
             : null;
-        const syncedHalfDaySession = hdSync?.session || null;
+        const keepQuotaHd = !isOther && row.halfDayReason === 'quota_exceeded' && Boolean(row.halfDaySession);
+        const syncedHalfDaySession = hdSync?.session || (keepQuotaHd ? row.halfDaySession : null);
+        const syncedHalfDayReason: 'time' | 'quota_exceeded' | undefined = syncedHalfDaySession
+          ? hdSync?.session
+            ? 'time'
+            : 'quota_exceeded'
+          : undefined;
         const syncedHalfDayLeaveType = syncedHalfDaySession ? row.halfDayLeaveType : undefined;
+        const forceQuotaFirst =
+          syncedHalfDayReason === 'quota_exceeded' && syncedHalfDaySession === 'first';
 
         if (!row.startTime || !row.endTime) {
-          if (row.halfDaySession !== syncedHalfDaySession || row.halfDayLeaveType !== syncedHalfDayLeaveType) {
+          if (
+            row.halfDaySession !== syncedHalfDaySession ||
+            row.halfDayLeaveType !== syncedHalfDayLeaveType ||
+            row.halfDayReason !== syncedHalfDayReason
+          ) {
             return {
               ...row,
               halfDaySession: syncedHalfDaySession,
               halfDayLeaveType: syncedHalfDayLeaveType,
+              halfDayReason: syncedHalfDayReason,
             };
           }
           return row;
@@ -2830,6 +2952,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             ...row,
             halfDaySession: syncedHalfDaySession,
             halfDayLeaveType: syncedHalfDayLeaveType,
+            halfDayReason: syncedHalfDayReason,
             totalWorkMinutes: dur.durationMinutes,
             rawOtMinutes: 0,
             totalMinutes: dur.durationMinutes,
@@ -2856,12 +2979,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           userShiftStartTime || GENERAL_SHIFT_START,
           effectiveIsSpecial,
           isHolOverride,
-          isDaysPayOnlyNonWorking
+          isDaysPayOnlyNonWorking,
+          forceQuotaFirst
         );
         return {
           ...row,
           halfDaySession: syncedHalfDaySession,
           halfDayLeaveType: syncedHalfDayLeaveType,
+          halfDayReason: syncedHalfDayReason,
           isSpecialAssignment: isDaysPayOnlyNonWorking && isOther ? false : row.isSpecialAssignment,
           totalWorkMinutes: calc.totalWorkMinutes,
           rawOtMinutes: calc.rawOtMinutes,
@@ -2878,6 +3003,142 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       })
     );
   }, [maxOtLimitHours, otDisplayFormat, holidayMap, holidaysLoaded, userShiftEndTime, userShiftStartTime, isSpecialAssignedOt, isOpClaim, isDaysPayOnlyNonWorking]);
+
+  // Keep all rows' Half Day session & OT note in sync whenever monthly combined Late/Early Dep. quota status shifts across dates
+  useEffect(() => {
+    const defaultStart = userShiftStartTime || GENERAL_SHIFT_START;
+    const effectiveShiftEnd = userShiftEndTime || GENERAL_SHIFT_END;
+
+    setRows(prevRows => {
+      let changed = false;
+      const nextRows = prevRows.map(row => {
+        if (!row || row.isLeave) return row;
+        const dateKey = toSafeStr(row.date).trim();
+        const dow = row.dayOfWeek || getDayOfWeek(dateKey);
+        const isOther = dow === 'Sat' || dow === 'Sun' || isRowHoliday(row);
+        if (isOther) {
+          if (row.halfDaySession || row.halfDayLeaveType || row.halfDayReason) {
+            changed = true;
+            return {
+              ...row,
+              halfDaySession: null,
+              halfDayLeaveType: undefined,
+              halfDayReason: undefined,
+            };
+          }
+          return row;
+        }
+
+        const safeStart = toSafeStr(row.startTime).trim();
+        const safeEnd = toSafeStr(row.endTime).trim();
+        const hasSignal = Boolean(
+          safeEnd ||
+            (isOpClaim && (safeStart || (row.daysPaymentAmount || 0) > 0)) ||
+            (!isOpClaim && safeStart && safeStart !== defaultStart)
+        );
+        const baseHd = hasSignal ? detectHalfDaySession(safeStart, safeEnd, effectiveShiftEnd) : null;
+        const st = monthlyLateEarlyData.rowStatusById.get(row.id);
+        const isFirstByQuota = Boolean(st?.lateExceedsQuota);
+        const isSecondByQuota = Boolean(st?.earlyDepExceedsQuota);
+
+        const expectedSession: 'first' | 'second' | null =
+          baseHd?.isFirstSessionTriggered || isFirstByQuota
+            ? 'first'
+            : baseHd?.isSecondSessionTriggered || isSecondByQuota
+            ? 'second'
+            : null;
+        const expectedReason: 'time' | 'quota_exceeded' | undefined = expectedSession
+          ? (expectedSession === 'first' && baseHd?.isFirstSessionTriggered) ||
+            (expectedSession === 'second' && baseHd?.isSecondSessionTriggered)
+            ? 'time'
+            : 'quota_exceeded'
+          : undefined;
+        const expectedLeaveType = expectedSession ? row.halfDayLeaveType : undefined;
+
+        // Clear Manager Approval checkbox if all Late/Early occurrences on this row exceeded quota (converted to Half Day)
+        const hasWithinQuotaOccurrence =
+          (Boolean(st?.isLate) && !isFirstByQuota) || (Boolean(st?.isEarlyDep) && !isSecondByQuota);
+        const expectedApprovedByMgr =
+          st?.exceedsMonthlyQuota && !hasWithinQuotaOccurrence ? false : Boolean(row.approvedByManager);
+
+        let otDiff = false;
+        let nextCalc: ReturnType<typeof calculateShiftOvertime> | null = null;
+        if (!isOpClaim && safeStart && safeEnd) {
+          const isSpecial = isSpecialAssignedOt || !!row.isSpecialAssignment;
+          const forceQuotaFirst = isFirstByQuota && !baseHd?.isFirstSessionTriggered;
+          const calc = calculateShiftOvertime(
+            safeStart,
+            safeEnd,
+            0,
+            maxOtLimitHours,
+            false,
+            effectiveShiftEnd,
+            defaultStart,
+            isSpecial,
+            false,
+            isDaysPayOnlyNonWorking,
+            forceQuotaFirst
+          );
+          const expectedFormatted = formatMinutesToTime(calc.totalMinutes, otDisplayFormat);
+          if (
+            row.totalMinutes !== calc.totalMinutes ||
+            row.rawOtMinutes !== calc.rawOtMinutes ||
+            row.lateDeductionMinutes !== calc.lateDeductionMinutes ||
+            row.lateNote !== calc.lateNote ||
+            row.totalFormatted !== expectedFormatted ||
+            row.isCapped !== calc.isCapped ||
+            row.uncappedMinutes !== calc.uncappedMinutes
+          ) {
+            otDiff = true;
+            nextCalc = calc;
+          }
+        }
+
+        if (
+          (row.halfDaySession ?? null) !== expectedSession ||
+          row.halfDayReason !== expectedReason ||
+          row.halfDayLeaveType !== expectedLeaveType ||
+          Boolean(row.approvedByManager) !== expectedApprovedByMgr ||
+          otDiff
+        ) {
+          changed = true;
+          return {
+            ...row,
+            halfDaySession: expectedSession,
+            halfDayReason: expectedReason,
+            halfDayLeaveType: expectedLeaveType,
+            approvedByManager: expectedApprovedByMgr,
+            ...(nextCalc
+              ? {
+                  totalWorkMinutes: nextCalc.totalWorkMinutes,
+                  rawOtMinutes: nextCalc.rawOtMinutes,
+                  totalMinutes: nextCalc.totalMinutes,
+                  totalFormatted: formatMinutesToTime(nextCalc.totalMinutes, otDisplayFormat),
+                  isOvernight: nextCalc.isOvernight,
+                  isCapped: nextCalc.isCapped,
+                  uncappedMinutes: nextCalc.uncappedMinutes,
+                  lateDeductionMinutes: nextCalc.lateDeductionMinutes,
+                  isLateDisqualified: nextCalc.isLateDisqualified,
+                  lateNote: nextCalc.lateNote,
+                }
+              : {}),
+          };
+        }
+        return row;
+      });
+      return changed ? nextRows : prevRows;
+    });
+  }, [
+    monthlyLateEarlyData,
+    isOpClaim,
+    maxOtLimitHours,
+    otDisplayFormat,
+    userShiftStartTime,
+    userShiftEndTime,
+    isSpecialAssignedOt,
+    isDaysPayOnlyNonWorking,
+    holidayMap,
+  ]);
 
   const handleAddRow = () => {
     markUserModified();
@@ -3115,7 +3376,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         currentRowContribution = isHalfCat ? 0.5 : 1;
       } else if (
         !currentRow.isLeave &&
-        currentRow.halfDaySession &&
+        (currentRow.halfDaySession || getRowHalfDayInfo(currentRow).session) &&
         toSafeStr(currentRow.halfDayLeaveType).trim().toLowerCase() === balItem.categoryName.toLowerCase()
       ) {
         currentRowContribution = 0.5;
@@ -3554,8 +3815,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ho: r.isHolidayOverride,
           lv: r.isLeave,
           lt: r.leaveType,
+          hds: r.halfDaySession || null,
+          hdlt: r.halfDayLeaveType || '',
+          hdr: r.halfDayReason || '',
           abm: Boolean(r.approvedByManager),
         })),
+        snapHd: (draftClaim.timesheetSnapshotRows || [])
+          .filter(r => r.isLeave || r.halfDaySession || r.halfDayLeaveType)
+          .map(r => `${r.date}|${r.isLeave ? 'L' : ''}|${r.leaveType || ''}|${r.halfDaySession || ''}|${r.halfDayLeaveType || ''}|${r.halfDayReason || ''}`),
         tot: draftClaim.totalMinutes,
         hr: draftClaim.hourlyRate,
         dp: draftClaim.daysPay,
@@ -5383,7 +5650,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                         </span>
                                       </div>
                                       <span className="text-[10px] text-amber-800/85 dark:text-amber-300/80">
-                                        {halfDayInfo.session === 'first'
+                                        {halfDayInfo.isQuotaTriggered
+                                          ? 'Monthly limit exceeded'
+                                          : halfDayInfo.session === 'first'
                                           ? `Out ≥ ${userShiftEndTime || GENERAL_SHIFT_END}`
                                           : 'In ≤ 08:30 AM'}
                                       </span>
@@ -5460,17 +5729,33 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               {/* Late Arrival / Early Departure Monthly Combined Quota & Manager Approval Gate */}
                               {attFlags.needsManagerApproval && (() => {
                                 const rowLateEarlyStatus = monthlyLateEarlyData.rowStatusById.get(row.id);
-                                const isQuotaExceeded = Boolean(rowLateEarlyStatus?.exceedsMonthlyQuota);
+                                const isLateExceeds = Boolean(rowLateEarlyStatus?.lateExceedsQuota);
+                                const isEarlyExceeds = Boolean(rowLateEarlyStatus?.earlyDepExceedsQuota);
+                                const isQuotaExceeded = isLateExceeds || isEarlyExceeds;
+                                const hasWithinQuotaOccurrence =
+                                  (attFlags.isLate && !isLateExceeds) ||
+                                  (attFlags.isEarlyDep && !isEarlyExceeds);
                                 const maxCapLabel = attendancePolicy.isUnlimited
                                   ? '∞'
                                   : String(attendancePolicy.monthlyLateEarlyMaxTotal).padStart(2, '0');
                                 const rowCountDisplay = rowLateEarlyStatus?.cumulativeAfterRow ?? monthlyLateEarlyData.summary.combinedUsed;
+                                const selectedHalfDayLeave = toSafeStr(row.halfDayLeaveType).trim();
+                                const isHalfDayConflict = halfDayInfo.isConflictBothSessions;
+                                const isQuotaResolved =
+                                  isQuotaExceeded &&
+                                  !isHalfDayConflict &&
+                                  Boolean(selectedHalfDayLeave) &&
+                                  (!hasWithinQuotaOccurrence || Boolean(row.approvedByManager));
 
                                 return (
                                   <div
                                     className={`p-2.5 rounded-xl border text-[11px] space-y-1.5 transition ${
                                       isQuotaExceeded
-                                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-950 dark:text-rose-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white'
+                                        ? isHalfDayConflict
+                                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-950 dark:text-rose-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white'
+                                          : isQuotaResolved
+                                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white'
+                                          : 'bg-amber-50 dark:bg-amber-950/45 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white'
                                         : row.approvedByManager
                                         ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
                                         : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
@@ -5479,25 +5764,29 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                     <div className="flex items-center justify-between gap-2 flex-wrap">
                                       <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                         {attFlags.isLate && (
-                                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                          <span className={`px-1.5 py-0.5 rounded text-white font-bold text-[10px] ${isLateExceeds ? 'bg-amber-600' : 'bg-rose-600'}`}>
                                             Late
                                           </span>
                                         )}
                                         {attFlags.isEarlyDep && (
-                                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                                          <span className={`px-1.5 py-0.5 rounded text-white font-bold text-[10px] ${isEarlyExceeds ? 'bg-amber-600' : 'bg-rose-600'}`}>
                                             Early Dep.
                                           </span>
                                         )}
                                         <span className="font-semibold">
                                           {isQuotaExceeded
-                                            ? `Monthly limit exceeded (${rowCountDisplay}/${maxCapLabel})`
+                                            ? isHalfDayConflict
+                                              ? `Monthly limit exceeded (${rowCountDisplay}/${maxCapLabel}) — Both sessions exceeded`
+                                              : selectedHalfDayLeave
+                                              ? `Limit exceeded (${rowCountDisplay}/${maxCapLabel}) — Half Day applied (-0.5 ${selectedHalfDayLeave})`
+                                              : `Limit exceeded (${rowCountDisplay}/${maxCapLabel}) — Half Day applied`
                                             : row.approvedByManager
                                             ? 'Manager approval granted'
                                             : `Manager approval required to claim ${isOpClaim ? 'OP' : 'OT'}`}
                                         </span>
                                       </div>
 
-                                      {!isQuotaExceeded && (
+                                      {hasWithinQuotaOccurrence && (
                                         <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
                                           <input
                                             type="checkbox"
@@ -5505,7 +5794,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                             onChange={e => updateRowField(index, 'approvedByManager', e.target.checked)}
                                             className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-rose-400 dark:border-rose-600 cursor-pointer"
                                           />
-                                          <span>Approved by Manager</span>
+                                          <span>
+                                            {isQuotaExceeded
+                                              ? `Approve ${attFlags.isLate && !isLateExceeds ? 'Late' : 'Early Dep.'}`
+                                              : 'Approved by Manager'}
+                                          </span>
                                         </label>
                                       )}
                                     </div>
@@ -5516,8 +5809,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                         {' '}(Late {monthlyLateEarlyData.summary.lateCount} + Early Dep. {monthlyLateEarlyData.summary.earlyDepCount})
                                       </span>
                                       {isQuotaExceeded && (
-                                        <span className="font-bold text-rose-700 dark:text-rose-300">
-                                          Cannot claim above {maxCapLabel}/mo
+                                        <span
+                                          className={`font-bold ${
+                                            isHalfDayConflict
+                                              ? 'text-rose-700 dark:text-rose-300'
+                                              : selectedHalfDayLeave
+                                              ? 'text-emerald-700 dark:text-emerald-300'
+                                              : 'text-amber-800 dark:text-amber-300'
+                                          }`}
+                                        >
+                                          {isHalfDayConflict
+                                            ? 'Mark Full Day Leave'
+                                            : selectedHalfDayLeave
+                                            ? `${halfDayInfo.label} (-0.5)`
+                                            : 'Select leave category above'}
                                         </span>
                                       )}
                                     </div>
@@ -5580,7 +5885,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                       Remove Duplicate
                                     </button>
                                   )}
-                                  {(val.isMissingTimeOut || val.isMissingTimeIn || val.isZeroDuration || val.isHolidayNotOverridden) && (
+                                  {(val.isMissingTimeOut || val.isMissingTimeIn || val.isZeroDuration || val.isHolidayNotOverridden || val.isHalfDayConflict) && (
                                     <>
                                       <button
                                         type="button"

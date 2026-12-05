@@ -212,8 +212,9 @@ export interface OvertimeRow {
   holidayUnmarkedByUser?: boolean;
   isLeave?: boolean; // When true, day is marked as Leave (excluded from OT calculations and PDF print)
   leaveType?: string; // e.g. 'Full Day', 'Half Day', 'Annual Leave', 'Casual Leave', 'Medical Leave', 'Short Leave'
-  halfDaySession?: 'first' | 'second' | null; // Auto-detected Half Day (01st Session: 08:31-12:30 In, 02nd Session: 12:30-15:15 Out)
-  halfDayLeaveType?: string; // 'Privilege Leave' or 'Casual Leave' selected by user for 0.5 deduction
+  halfDaySession?: 'first' | 'second' | null; // Auto-detected Half Day (01st Session: 08:31-12:30 In or excess Late, 02nd Session: 12:30-15:15 Out or excess Early Dep.)
+  halfDayLeaveType?: string; // Leave category selected by user for 0.5 day deduction
+  halfDayReason?: 'time' | 'quota_exceeded'; // Whether Half Day was triggered by time window or exceeding monthly Late/Early Dep. limit
   isDaysPayment?: boolean; // true for non-working weekdays, Saturdays, Sundays, Holidays
   daysPaymentAmount?: number; // amount paid for this day
   reason: string;

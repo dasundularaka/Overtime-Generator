@@ -725,6 +725,11 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   {lastMonthLateEarly.isUnlimited
                     ? `${lastMonthLateEarly.combinedUsed} Used (Unlimited)`
                     : `${String(lastMonthLateEarly.combinedUsed).padStart(2, '0')} / ${String(lastMonthLateEarly.maxAllowed ?? 3).padStart(2, '0')} (Late ${lastMonthLateEarly.lateCount} · Early ${lastMonthLateEarly.earlyDepCount})`}
+                  {!lastMonthLateEarly.isUnlimited && lastMonthLateEarly.isExceeded && (
+                    <span className="ml-1.5 text-amber-600 dark:text-amber-400">
+                      &bull; {lastMonthLateEarly.excessCount} Half Day
+                    </span>
+                  )}
                 </span>
               </div>
               {lastMonthAttendance.managerApprovedCount > 0 && (

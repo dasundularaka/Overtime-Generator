@@ -143,6 +143,7 @@ export interface MonthlyLateEarlyUsageSummary {
   maxAllowed: number | null;
   isUnlimited: boolean;
   remaining: number | null;
+  excessCount: number;
   isExceeded: boolean;
 }
 
@@ -150,8 +151,15 @@ export interface RowLateEarlyStatus {
   isLate: boolean;
   isEarlyDep: boolean;
   occurrenceDelta: number;
+  cumulativeBeforeRow: number;
   cumulativeAfterRow: number;
+  lateOrder: number | null;
+  earlyDepOrder: number | null;
+  lateExceedsQuota: boolean;
+  earlyDepExceedsQuota: boolean;
   exceedsMonthlyQuota: boolean;
+  exceededHalfDaySession: 'first' | 'second' | null;
+  exceededBothSessions: boolean;
 }
 
 /**
@@ -302,24 +310,53 @@ export function computeMonthlyLateEarlyUsage(
       shiftEndTime: options.shiftEndTime,
       holidayDates: options.holidayDates,
     });
+    const cumulativeBefore = cumulative;
     const delta = (isLate ? 1 : 0) + (isEarlyDep ? 1 : 0);
-    if (isLate) lateCount += 1;
-    if (isEarlyDep) earlyDepCount += 1;
-    cumulative += delta;
+    let lateOrder: number | null = null;
+    let earlyDepOrder: number | null = null;
+    if (isLate) {
+      lateCount += 1;
+      cumulative += 1;
+      lateOrder = cumulative;
+    }
+    if (isEarlyDep) {
+      earlyDepCount += 1;
+      cumulative += 1;
+      earlyDepOrder = cumulative;
+    }
 
-    const exceeds =
+    const lateExceedsQuota =
       !policy.isUnlimited &&
       maxAllowed !== null &&
-      delta > 0 &&
-      cumulative > maxAllowed;
+      lateOrder !== null &&
+      lateOrder > maxAllowed;
+    const earlyDepExceedsQuota =
+      !policy.isUnlimited &&
+      maxAllowed !== null &&
+      earlyDepOrder !== null &&
+      earlyDepOrder > maxAllowed;
+    const exceeds = lateExceedsQuota || earlyDepExceedsQuota;
+    const exceededBothSessions = lateExceedsQuota && earlyDepExceedsQuota;
+    const exceededHalfDaySession: 'first' | 'second' | null = lateExceedsQuota
+      ? 'first'
+      : earlyDepExceedsQuota
+      ? 'second'
+      : null;
 
     if (entry.row.id) {
       rowStatusById.set(entry.row.id, {
         isLate,
         isEarlyDep,
         occurrenceDelta: delta,
+        cumulativeBeforeRow: cumulativeBefore,
         cumulativeAfterRow: cumulative,
+        lateOrder,
+        earlyDepOrder,
+        lateExceedsQuota,
+        earlyDepExceedsQuota,
         exceedsMonthlyQuota: exceeds,
+        exceededHalfDaySession,
+        exceededBothSessions,
       });
     }
   }
@@ -328,6 +365,10 @@ export function computeMonthlyLateEarlyUsage(
     policy.isUnlimited || maxAllowed === null
       ? null
       : Math.max(0, maxAllowed - cumulative);
+  const excessCount =
+    policy.isUnlimited || maxAllowed === null
+      ? 0
+      : Math.max(0, cumulative - maxAllowed);
 
   return {
     summary: {
@@ -339,6 +380,7 @@ export function computeMonthlyLateEarlyUsage(
       maxAllowed,
       isUnlimited: policy.isUnlimited,
       remaining,
+      excessCount,
       isExceeded:
         !policy.isUnlimited && maxAllowed !== null && cumulative > maxAllowed,
     },

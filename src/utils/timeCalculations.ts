@@ -193,7 +193,8 @@ export function calculateShiftOvertime(
   shiftStartStr: string = GENERAL_SHIFT_START,
   isSpecialAssignment: boolean = false,
   isHolidayOverride: boolean = false,
-  daysPayOnlyOnOtherDays: boolean = false
+  daysPayOnlyOnOtherDays: boolean = false,
+  forceHalfDayFirstSession: boolean = false
 ): ShiftOvertimeResult {
   if (!startTime || !endTime) {
     return {
@@ -301,14 +302,20 @@ export function calculateShiftOvertime(
 
   const morningShiftStartMin = timeStringToMinutes(shiftStartStr || GENERAL_SHIFT_START);
   const isHalfDayFirstSession =
-    startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+    (startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES) ||
+    forceHalfDayFirstSession;
 
   if (isHalfDayFirstSession) {
-    // 01st Session Half Day (08:31 AM - 12:30 PM): requires Out >= shift end time; post-shift OT remains eligible
+    // 01st Session Half Day (08:31 AM - 12:30 PM, or Late Arrival exceeding monthly quota):
+    // requires Out >= shift end time; post-shift OT remains eligible without extra late minute penalty
     if (!isOvernight && endMin < shiftEndMin) {
       rawOtMinutes = 0;
     }
-    lateNote = 'Half Day (01ˢᵗ Session)';
+    lateNote =
+      forceHalfDayFirstSession &&
+      !(startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES)
+        ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded'
+        : 'Half Day (01ˢᵗ Session)';
   } else if (startMin > morningShiftStartMin + 30) {
     isLateDisqualified = true;
     rawOtMinutes = 0;
