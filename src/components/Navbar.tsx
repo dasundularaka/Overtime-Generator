@@ -29,6 +29,7 @@ import { useAuth } from '../context/AuthContext';
 import { ConfirmationModal } from './ConfirmationModal';
 import { ClockLogo } from './ClockLogo';
 import {
+  isAppVisibleNotification,
   isNotificationForUser,
   isNotificationUnreadForUser,
   subscribeToNotifications,
@@ -279,6 +280,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const profileModalRef = useRef<HTMLDivElement>(null);
 
   const notifUid = userProfile?.id || currentUser?.uid || '';
+  const notifSecondaryUid =
+    currentUser?.uid && currentUser.uid !== notifUid ? currentUser.uid : '';
   const notifProfileRef = useRef(userProfile);
   notifProfileRef.current = userProfile;
   const notifBranchKey = `${userProfile?.branch || ''}|${userProfile?.branchCode || ''}`;
@@ -288,18 +291,19 @@ export const Navbar: React.FC<NavbarProps> = ({
       setUnreadNotifCount(0);
       return;
     }
+    const extraIds = notifSecondaryUid ? [notifSecondaryUid] : [];
     const unsub = subscribeToNotifications((list) => {
       const profileSnap = notifProfileRef.current;
       const count = list.filter(
         (n) =>
-          n.sendViaApp &&
-          isNotificationForUser(n, profileSnap, notifUid) &&
-          isNotificationUnreadForUser(n, notifUid)
+          isAppVisibleNotification(n) &&
+          isNotificationForUser(n, profileSnap, notifSecondaryUid || notifUid) &&
+          isNotificationUnreadForUser(n, notifUid, extraIds)
       ).length;
       setUnreadNotifCount(count);
     });
     return () => unsub();
-  }, [notifUid, notifBranchKey]);
+  }, [notifUid, notifSecondaryUid, notifBranchKey]);
 
   // Close dropdowns on outside click or escape
   useEffect(() => {
@@ -643,6 +647,38 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Header Action Tools & User Profile */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {/* Quick-access Notifications Bell Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsAdminDropdownOpen(false);
+                setIsProfileMenuOpen(false);
+                onSelectTab('notifications');
+              }}
+              className={`relative p-2 rounded-xl border transition cursor-pointer shrink-0 ${
+                activeTab === 'notifications'
+                  ? 'bg-indigo-600/25 border-indigo-400/70 text-white hc-light:bg-black hc-light:text-white hc-light:border-black hc-dark:bg-white/20 hc-dark:border-white hc-amber:bg-amber-400/20 hc-amber:border-amber-400 hc-amber:text-amber-300'
+                  : 'bg-slate-800/80 border-slate-700/80 text-slate-300 hover:text-white hover:bg-slate-800 hover:border-slate-600 hc-light:bg-slate-100 hc-light:border-black hc-light:text-black hc-light:hover:bg-slate-200 hc-dark:bg-black hc-dark:border-white/50 hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400/50 hc-amber:text-amber-300'
+              }`}
+              title={
+                unreadNotifCount > 0
+                  ? `Notifications (${unreadNotifCount} unread)`
+                  : 'Notifications'
+              }
+              aria-label={
+                unreadNotifCount > 0
+                  ? `Open notifications, ${unreadNotifCount} unread`
+                  : 'Open notifications'
+              }
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-rose-500 text-white hc-light:bg-black hc-light:text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-[9px] font-extrabold leading-none flex items-center justify-center shadow-sm tabular-nums ring-2 ring-slate-900 hc-light:ring-white hc-dark:ring-black hc-amber:ring-black">
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                </span>
+              )}
+            </button>
+
             {/* User Profile Capsule & Dropdown */}
             {userProfile && (
               <div className="relative" ref={profileDropdownRef}>

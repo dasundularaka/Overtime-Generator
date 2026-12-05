@@ -251,10 +251,20 @@ service cloud.firestore {
         && (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 160));
     }
 
+    function isValidNotificationReadReceiptUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'readReceipts'])
+        && request.resource.data.readBy is list
+        && request.resource.data.readBy.size() <= 1000
+        && (!('readReceipts' in request.resource.data) || (request.resource.data.readReceipts is map && request.resource.data.readReceipts.size() <= 1000));
+    }
+
     // Notifications collection: validated writes, read/update/delete supported for staff & admins
     match /notifications/{notificationId} {
       allow get, list: if true;
-      allow create, update: if isValidConfigId(notificationId) && isValidNotification(request.resource.data);
+      allow create: if isValidConfigId(notificationId) && isValidNotification(request.resource.data);
+      allow update: if isValidConfigId(notificationId) && (
+        isValidNotification(request.resource.data) || isValidNotificationReadReceiptUpdate()
+      );
       allow delete: if isValidConfigId(notificationId);
     }
 

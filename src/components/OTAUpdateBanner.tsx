@@ -20,7 +20,7 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[130] pointer-events-none flex justify-center w-full px-3"
+        className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-1/2 -translate-x-1/2 z-[130] pointer-events-none flex justify-center w-full px-3"
       >
         <div className="pointer-events-auto inline-flex items-center gap-2.5 h-9 sm:h-10 max-w-[min(92vw,24rem)] px-3.5 sm:px-4 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/50 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] backdrop-blur-md animate-fade-in">
           <RefreshCw className="w-3.5 h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black animate-spin shrink-0" />
@@ -39,7 +39,7 @@ export const OTAUpdateBanner: React.FC = () => {
       <div
         role="status"
         aria-live="polite"
-        className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[130] pointer-events-none flex justify-center w-full px-3"
+        className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-1/2 -translate-x-1/2 z-[130] pointer-events-none flex justify-center w-full px-3"
       >
         <div className="pointer-events-auto inline-flex items-center gap-2 sm:gap-2.5 h-10 sm:h-11 max-w-[min(94vw,30rem)] pl-3.5 pr-2 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-200 hc-light:text-black border border-indigo-400/60 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md animate-fade-in">
           <Sparkles className="w-3.5 h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />

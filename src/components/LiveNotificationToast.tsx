@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -13,6 +13,8 @@ import { useAuth } from '../context/AuthContext';
 import {
   canUserDeleteNotification,
   getPriorityMeta,
+  getUserCandidateIds,
+  isAppVisibleNotification,
   isNotificationForUser,
   isNotificationUnreadForUser,
   isSystemNotification,
@@ -31,7 +33,7 @@ const DISMISSED_TOASTS_KEY_PREFIX = 'ot_dismissed_push_toasts_';
 const SESSION_SHOWN_ISLAND_PREFIX = 'ot_shown_island_';
 const RECENT_PUSH_WINDOW_MS = 2 * 60 * 1000;
 
-// Module-level session deduplication guard so re-mounts, StrictMode, or snapshot updates
+// Module-level session deduplication guard so StrictMode or snapshot updates
 // never replay the Dynamic Island animation twice for the same notification ID.
 const shownIslandIdsSession = new Set<string>();
 
@@ -67,21 +69,35 @@ function appendStoredId(storage: Storage | null, key: string, id: string): void 
   }
 }
 
-function hasShownIsland(userId: string, notifId: string): boolean {
-  const compositeKey = `${userId}:${notifId}`;
-  if (shownIslandIdsSession.has(compositeKey)) return true;
-  const sessionIds = readIdSet(getSafeStorage('session'), `${SESSION_SHOWN_ISLAND_PREFIX}${userId}`);
-  if (sessionIds.has(notifId)) {
-    shownIslandIdsSession.add(compositeKey);
-    return true;
-  }
-  const dismissedIds = readIdSet(getSafeStorage('local'), `${DISMISSED_TOASTS_KEY_PREFIX}${userId}`);
-  return dismissedIds.has(notifId);
+function hasShownIsland(userIds: string[], notifId: string): boolean {
+  const sessionStorageRef = getSafeStorage('session');
+  const localStorageRef = getSafeStorage('local');
+  return userIds.some((uid) => {
+    const compositeKey = `${uid}:${notifId}`;
+    if (shownIslandIdsSession.has(compositeKey)) return true;
+    const sessionIds = readIdSet(sessionStorageRef, `${SESSION_SHOWN_ISLAND_PREFIX}${uid}`);
+    if (sessionIds.has(notifId)) {
+      shownIslandIdsSession.add(compositeKey);
+      return true;
+    }
+    const dismissedIds = readIdSet(localStorageRef, `${DISMISSED_TOASTS_KEY_PREFIX}${uid}`);
+    return dismissedIds.has(notifId);
+  });
 }
 
-function markIslandShown(userId: string, notifId: string): void {
-  shownIslandIdsSession.add(`${userId}:${notifId}`);
-  appendStoredId(getSafeStorage('session'), `${SESSION_SHOWN_ISLAND_PREFIX}${userId}`, notifId);
+function markIslandShown(userIds: string[], notifId: string): void {
+  const sessionStorageRef = getSafeStorage('session');
+  userIds.forEach((uid) => {
+    shownIslandIdsSession.add(`${uid}:${notifId}`);
+    appendStoredId(sessionStorageRef, `${SESSION_SHOWN_ISLAND_PREFIX}${uid}`, notifId);
+  });
+}
+
+function markIslandDismissed(userIds: string[], notifId: string): void {
+  const localStorageRef = getSafeStorage('local');
+  userIds.forEach((uid) => {
+    appendStoredId(localStorageRef, `${DISMISSED_TOASTS_KEY_PREFIX}${uid}`, notifId);
+  });
 }
 
 function shouldIgnoreRuntimeError(message: string): boolean {
@@ -110,7 +126,11 @@ function extractReadableError(err: unknown): string {
     }
     return raw;
   }
-  if (typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string') {
+  if (
+    typeof err === 'object' &&
+    'message' in err &&
+    typeof (err as { message?: unknown }).message === 'string'
+  ) {
     return (err as { message: string }).message;
   }
   return '';
@@ -124,6 +144,7 @@ type UnifiedQueueEntry =
 
 interface LiveNotificationToastProps {
   activeTab?: string;
+  hasHeader?: boolean;
   onOpenNotifications?: () => void;
 }
 
@@ -132,7 +153,8 @@ function getToneVisuals(tone: DynamicIslandTone) {
     case 'error':
       return {
         dotClass: 'bg-rose-500 animate-pulse',
-        badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/40 hc-light:bg-black hc-light:text-white',
+        badgeClass:
+          'bg-rose-500/20 text-rose-200 border-rose-400/40 hc-light:bg-black hc-light:text-white',
         borderClass: 'border-rose-500/60',
         ringClass: 'focus:ring-rose-400',
         Icon: AlertCircle,
@@ -141,7 +163,8 @@ function getToneVisuals(tone: DynamicIslandTone) {
     case 'warning':
       return {
         dotClass: 'bg-amber-400',
-        badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/40 hc-light:bg-black hc-light:text-white',
+        badgeClass:
+          'bg-amber-500/20 text-amber-200 border-amber-400/40 hc-light:bg-black hc-light:text-white',
         borderClass: 'border-amber-500/50',
         ringClass: 'focus:ring-amber-400',
         Icon: AlertTriangle,
@@ -150,7 +173,8 @@ function getToneVisuals(tone: DynamicIslandTone) {
     case 'success':
       return {
         dotClass: 'bg-emerald-400',
-        badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40 hc-light:bg-black hc-light:text-white',
+        badgeClass:
+          'bg-emerald-500/20 text-emerald-200 border-emerald-400/40 hc-light:bg-black hc-light:text-white',
         borderClass: 'border-emerald-500/50',
         ringClass: 'focus:ring-emerald-400',
         Icon: CheckCircle2,
@@ -159,7 +183,8 @@ function getToneVisuals(tone: DynamicIslandTone) {
     case 'system':
       return {
         dotClass: 'bg-sky-400',
-        badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/40 hc-light:bg-black hc-light:text-white',
+        badgeClass:
+          'bg-sky-500/20 text-sky-200 border-sky-400/40 hc-light:bg-black hc-light:text-white',
         borderClass: 'border-sky-500/50',
         ringClass: 'focus:ring-sky-400',
         Icon: ShieldCheck,
@@ -169,7 +194,8 @@ function getToneVisuals(tone: DynamicIslandTone) {
     default:
       return {
         dotClass: 'bg-indigo-400',
-        badgeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40 hc-light:bg-black hc-light:text-white',
+        badgeClass:
+          'bg-indigo-500/20 text-indigo-200 border-indigo-400/40 hc-light:bg-black hc-light:text-white',
         borderClass: 'border-slate-700/80',
         ringClass: 'focus:ring-indigo-400',
         Icon: Info,
@@ -180,6 +206,7 @@ function getToneVisuals(tone: DynamicIslandTone) {
 
 export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
   activeTab,
+  hasHeader = false,
   onOpenNotifications,
 }) => {
   const { currentUser, userProfile, isSuperAdmin, isAdmin } = useAuth();
@@ -198,10 +225,108 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
 
   const mountedAtRef = useRef<number>(Date.now());
   const prevUnreadCountRef = useRef<number>(0);
-  const uid = userProfile?.id || currentUser?.uid || '';
+
+  const primaryUid = userProfile?.id || currentUser?.uid || '';
+  const secondaryUid =
+    currentUser?.uid && currentUser.uid !== primaryUid ? currentUser.uid : '';
+  const candidateIds = useMemo(
+    () => getUserCandidateIds(primaryUid, secondaryUid),
+    [primaryUid, secondaryUid]
+  );
+  const extraUserIds = useMemo(
+    () => (secondaryUid ? [secondaryUid] : []),
+    [secondaryUid]
+  );
+  const candidateIdsRef = useRef<string[]>(candidateIds);
+  candidateIdsRef.current = candidateIds;
+
   const profileBranchKey = `${userProfile?.branch || ''}|${userProfile?.branchCode || ''}`;
 
-  // Global Dynamic Island event bus (works before AND after login)
+  const evaluateIncomingNotifications = useCallback(
+    (notificationsList: AppNotification[], newlyAdded: AppNotification[]) => {
+      const ids = candidateIdsRef.current;
+      if (ids.length === 0) return;
+
+      const primary = ids[0];
+      const extras = ids.slice(1);
+      const profileSnapshot = userProfileRef.current;
+      const candidates: AppNotification[] = [];
+      const seenCandidateIds = new Set<string>();
+
+      const addCandidate = (n: AppNotification) => {
+        if (!n?.id || seenCandidateIds.has(n.id)) return;
+        seenCandidateIds.add(n.id);
+        candidates.push(n);
+      };
+
+      // 1. Live additions arriving via Firestore onSnapshot or optimistic System notifications
+      newlyAdded.forEach((n) => {
+        if (!hasShownIsland(ids, n.id)) {
+          addCandidate(n);
+        }
+      });
+
+      // 2. Recent unread notifications created within the last 2 minutes on initial load/login
+      notificationsList.forEach((n) => {
+        if (hasShownIsland(ids, n.id)) return;
+        const createdMs = Date.parse(n.createdAt || '');
+        const isRecent =
+          !Number.isNaN(createdMs) &&
+          createdMs >= mountedAtRef.current - RECENT_PUSH_WINDOW_MS;
+
+        if (isRecent && isNotificationUnreadForUser(n, primary, extras)) {
+          addCandidate(n);
+        } else if (!isRecent) {
+          markIslandShown(ids, n.id);
+        }
+      });
+
+      const validPushes: AppNotification[] = [];
+      candidates.forEach((n) => {
+        if (hasShownIsland(ids, n.id)) return;
+
+        // Defer branch-scoped notices until profile branch metadata hydrates
+        if (n.targetScope === 'branch' && !profileSnapshot) {
+          return;
+        }
+
+        if (!isAppVisibleNotification(n)) {
+          markIslandShown(ids, n.id);
+          return;
+        }
+        if (!isNotificationUnreadForUser(n, primary, extras)) {
+          markIslandShown(ids, n.id);
+          return;
+        }
+        if (!isNotificationForUser(n, profileSnapshot, secondaryUid || primary)) {
+          markIslandShown(ids, n.id);
+          return;
+        }
+        // Skip pushing back to sender unless explicitly targeted by user (or System notification)
+        if (ids.includes(n.senderId) && n.targetScope !== 'users') {
+          markIslandShown(ids, n.id);
+          return;
+        }
+
+        markIslandShown(ids, n.id);
+        validPushes.push(n);
+      });
+
+      if (validPushes.length > 0) {
+        setQueue((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const uniqueIncoming: UnifiedQueueEntry[] = validPushes
+            .filter((item) => !existingIds.has(item.id))
+            .map((notif) => ({ kind: 'firestore', id: notif.id, notif }));
+          if (uniqueIncoming.length === 0) return prev;
+          return [...prev, ...uniqueIncoming].slice(0, 6);
+        });
+      }
+    },
+    [secondaryUid]
+  );
+
+  // Global Dynamic Island event bus (stays mounted across login / password reset / main app)
   useEffect(() => {
     return subscribeIslandNotifications((event) => {
       if (event.type === 'clear') {
@@ -263,9 +388,9 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
     };
   }, []);
 
-  // Subscribe to shared live Firestore notifications when signed in
+  // Subscribe once per authenticated identity (never tear down when branch profile metadata loads)
   useEffect(() => {
-    if (!uid) {
+    if (!primaryUid) {
       setAllNotifications([]);
       setQueue((prev) => prev.filter((entry) => entry.kind !== 'firestore'));
       setSnoozedUnreadCount(null);
@@ -277,88 +402,28 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
 
     const unsubscribe = subscribeToNotifications((notificationsList, newlyAdded) => {
       setAllNotifications(notificationsList);
-      const profileSnapshot = userProfileRef.current;
-      const candidates: AppNotification[] = [];
-
-      // 1. Live additions arriving via Firestore onSnapshot or optimistic System notifications
-      newlyAdded.forEach((n) => {
-        if (!hasShownIsland(uid, n.id)) {
-          candidates.push(n);
-        }
-      });
-
-      // 2. Very recent unread notifications sent within the last 2 minutes on initial load/login
-      notificationsList.forEach((n) => {
-        if (hasShownIsland(uid, n.id)) return;
-        const createdMs = new Date(n.createdAt).getTime();
-        const isRecent =
-          !Number.isNaN(createdMs) &&
-          createdMs >= mountedAtRef.current - RECENT_PUSH_WINDOW_MS;
-
-        if (isRecent && isNotificationUnreadForUser(n, uid)) {
-          candidates.push(n);
-        } else if (!isRecent) {
-          // Record older existing notifications so they never replay later
-          markIslandShown(uid, n.id);
-        }
-      });
-
-      const validPushes: AppNotification[] = [];
-      candidates.forEach((n) => {
-        if (hasShownIsland(uid, n.id)) return;
-
-        // Wait until profile branch metadata is hydrated before deciding on branch-scoped notices
-        if (n.targetScope === 'branch' && !profileSnapshot) {
-          return;
-        }
-
-        if (!n.sendViaApp) {
-          markIslandShown(uid, n.id);
-          return;
-        }
-        if (!isNotificationUnreadForUser(n, uid)) {
-          markIslandShown(uid, n.id);
-          return;
-        }
-        if (!isNotificationForUser(n, profileSnapshot, uid)) {
-          markIslandShown(uid, n.id);
-          return;
-        }
-        // Skip pushing back to sender unless explicitly targeted by user (or System notification)
-        if (n.senderId === uid && n.targetScope !== 'users') {
-          markIslandShown(uid, n.id);
-          return;
-        }
-
-        markIslandShown(uid, n.id);
-        validPushes.push(n);
-      });
-
-      if (validPushes.length > 0) {
-        setQueue((prev) => {
-          const existingIds = new Set(prev.map((item) => item.id));
-          const uniqueIncoming: UnifiedQueueEntry[] = validPushes
-            .filter((item) => !existingIds.has(item.id))
-            .map((notif) => ({ kind: 'firestore', id: notif.id, notif }));
-          if (uniqueIncoming.length === 0) return prev;
-          return [...prev, ...uniqueIncoming].slice(0, 6);
-        });
-      }
+      evaluateIncomingNotifications(notificationsList, newlyAdded);
     });
 
     return () => unsubscribe();
-  }, [uid, profileBranchKey]);
+  }, [primaryUid, secondaryUid, evaluateIncomingNotifications]);
 
-  // Live unread count for the idle Dynamic Island capsule
+  // Re-evaluate any deferred branch-scoped recent notifications once profile branch hydrates
+  useEffect(() => {
+    if (!primaryUid || !userProfile || allNotifications.length === 0) return;
+    evaluateIncomingNotifications(allNotifications, []);
+  }, [profileBranchKey, primaryUid, userProfile, allNotifications, evaluateIncomingNotifications]);
+
+  // Live unread count for the idle Dynamic Island capsule (matches Navbar & NotificationCenter)
   const unreadCount = useMemo(() => {
-    if (!uid) return 0;
+    if (!primaryUid) return 0;
     return allNotifications.filter(
       (n) =>
-        n.sendViaApp &&
-        isNotificationForUser(n, userProfile, uid) &&
-        isNotificationUnreadForUser(n, uid)
+        isAppVisibleNotification(n) &&
+        isNotificationForUser(n, userProfile, secondaryUid || primaryUid) &&
+        isNotificationUnreadForUser(n, primaryUid, extraUserIds)
     ).length;
-  }, [allNotifications, userProfile, uid]);
+  }, [allNotifications, userProfile, primaryUid, secondaryUid, extraUserIds]);
 
   // Automatically re-show idle unread Dynamic Island whenever unread count rises or resets to 0
   useEffect(() => {
@@ -371,10 +436,21 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
   }, [unreadCount]);
 
   const activeEntry = queue[0] || null;
+  const activeEntryId = activeEntry?.id || '';
+  const activeEntryKind = activeEntry?.kind || null;
+  const isActiveSticky =
+    activeEntry?.kind === 'bus' ? Boolean(activeEntry.item.sticky) : false;
+  const activeDurationMs = !activeEntry
+    ? 0
+    : activeEntry.kind === 'bus'
+    ? activeEntry.item.durationMs
+    : activeEntry.notif.priority === 'high'
+    ? 6800
+    : 5800;
 
   // Drive Dynamic Island animation: top-center dot -> smooth horizontal expansion
   useEffect(() => {
-    if (!activeEntry) return;
+    if (!activeEntryId) return;
 
     setIslandPhase('dot');
     setIsPaused(false);
@@ -382,81 +458,73 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
 
     const expandTimer = setTimeout(() => {
       setIslandPhase('expanded');
-    }, 120);
+    }, 140);
 
     return () => clearTimeout(expandTimer);
-  }, [activeEntry?.id]);
+  }, [activeEntryId]);
 
-  // Smooth auto-dismiss collapse (unless hovered, focused, expanded for reading, or sticky)
+  // Smooth auto-dismiss collapse (keyed strictly on primitive values to prevent timer resets)
   useEffect(() => {
-    if (!activeEntry || islandPhase !== 'expanded' || isPaused || isTextExpanded) return;
-    if (activeEntry.kind === 'bus' && activeEntry.item.sticky) return;
-
-    const durationMs =
-      activeEntry.kind === 'bus'
-        ? activeEntry.item.durationMs
-        : activeEntry.notif.priority === 'high'
-        ? 6800
-        : 5800;
+    if (!activeEntryId || islandPhase !== 'expanded' || isPaused || isTextExpanded || isActiveSticky) {
+      return;
+    }
 
     const closeTimer = setTimeout(() => {
       setIslandPhase('closing');
-    }, durationMs);
+    }, activeDurationMs);
 
     return () => clearTimeout(closeTimer);
-  }, [activeEntry, islandPhase, isPaused, isTextExpanded]);
+  }, [activeEntryId, activeDurationMs, isActiveSticky, islandPhase, isPaused, isTextExpanded]);
 
   // Remove current item once collapse transition finishes
   useEffect(() => {
-    if (!activeEntry || islandPhase !== 'closing') return;
+    if (!activeEntryId || islandPhase !== 'closing') return;
 
     const removeTimer = setTimeout(() => {
-      if (activeEntry.kind === 'firestore' && uid) {
-        appendStoredId(
-          getSafeStorage('local'),
-          `${DISMISSED_TOASTS_KEY_PREFIX}${uid}`,
-          activeEntry.id
-        );
+      if (activeEntryKind === 'firestore' && candidateIdsRef.current.length > 0) {
+        markIslandDismissed(candidateIdsRef.current, activeEntryId);
       }
-      setQueue((prev) => prev.filter((item) => item.id !== activeEntry.id));
-    }, 280);
+      setQueue((prev) => prev.filter((item) => item.id !== activeEntryId));
+    }, 300);
 
     return () => clearTimeout(removeTimer);
-  }, [activeEntry, islandPhase, uid]);
+  }, [activeEntryId, activeEntryKind, islandPhase]);
 
   const selectedNotification = useMemo(() => {
     if (!selectedNotificationId) return null;
     return (
-      allNotifications.find((n) => n.id === selectedNotificationId) || fallbackSelectedNotification
+      allNotifications.find((n) => n.id === selectedNotificationId) ||
+      fallbackSelectedNotification
     );
   }, [selectedNotificationId, allNotifications, fallbackSelectedNotification]);
 
   const dismissCurrent = (entry: UnifiedQueueEntry) => {
-    if (entry.kind === 'firestore' && uid) {
-      appendStoredId(getSafeStorage('local'), `${DISMISSED_TOASTS_KEY_PREFIX}${uid}`, entry.id);
+    if (entry.kind === 'firestore' && candidateIdsRef.current.length > 0) {
+      markIslandDismissed(candidateIdsRef.current, entry.id);
     }
     setIsTextExpanded(false);
     setIslandPhase('closing');
   };
 
   const openDetails = async (notif: AppNotification) => {
-    if (uid) {
-      appendStoredId(getSafeStorage('local'), `${DISMISSED_TOASTS_KEY_PREFIX}${uid}`, notif.id);
+    if (candidateIdsRef.current.length > 0) {
+      markIslandDismissed(candidateIdsRef.current, notif.id);
     }
     setQueue((prev) => prev.filter((item) => item.id !== notif.id));
     setFallbackSelectedNotification(notif);
     setSelectedNotificationId(notif.id);
-    if (uid) {
-      await markNotificationAsRead(notif.id, uid, userProfileRef.current);
+    if (primaryUid) {
+      await markNotificationAsRead(notif.id, primaryUid, userProfileRef.current, extraUserIds);
     }
   };
 
+  const isDot = islandPhase === 'dot';
   const isExpanded = islandPhase === 'expanded';
   const isClosing = islandPhase === 'closing';
 
   const showIdleUnreadIsland =
     !activeEntry &&
-    Boolean(uid) &&
+    Boolean(primaryUid) &&
     Boolean(onOpenNotifications) &&
     unreadCount > 0 &&
     activeTab !== 'notifications' &&
@@ -484,17 +552,21 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               openDetails(notif);
+            } else if (e.key === 'Escape') {
+              dismissCurrent(activeEntry);
             }
           }}
           aria-label={`New ${isSystem ? 'System ' : ''}notification: ${notif.heading}. Click to view full details.`}
-          className={`pointer-events-auto animate-dynamic-island-dot flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
+          className={`pointer-events-auto ${
+            isDot ? 'animate-dynamic-island-dot' : ''
+          } flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
             isSystem ? 'border-sky-500/60' : 'border-slate-700/80'
-          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isExpanded
-              ? 'h-10 sm:h-11 w-fit min-w-[min(68vw,16rem)] max-w-[min(94vw,30rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100'
+              ? 'h-10 sm:h-11 w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,30rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0'
               : isClosing
-              ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75'
-              : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100'
+              ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
+              : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
           }`}
         >
           <span
@@ -511,7 +583,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           )}
 
           <span
-            className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black truncate transition-opacity duration-300 ${
+            className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black truncate transition-opacity duration-200 ${
               isExpanded ? 'opacity-100 flex-1 min-w-0 delay-75' : 'opacity-0 w-0 overflow-hidden'
             }`}
           >
@@ -519,7 +591,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           </span>
 
           {isExpanded && queue.length > 1 && (
-            <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0">
+            <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0 tabular-nums">
               +{queue.length - 1}
             </span>
           )}
@@ -544,8 +616,9 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
     const item = activeEntry.item;
     const visuals = getToneVisuals(item.tone);
     const ToneIcon = visuals.Icon;
+    const hasSubtitle = Boolean(item.subtitle && item.subtitle.length > 0);
     const hasLongText =
-      item.title.length > 42 || Boolean(item.subtitle && item.subtitle.length > 0);
+      item.title.length > 40 || (hasSubtitle && (item.subtitle?.length || 0) > 36);
 
     return (
       <div
@@ -560,7 +633,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           if (item.onClick) {
             item.onClick();
             dismissCurrent(activeEntry);
-          } else if (hasLongText) {
+          } else if (hasLongText || hasSubtitle) {
             setIsTextExpanded((prev) => !prev);
           }
         }}
@@ -570,29 +643,35 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
             if (item.onClick) {
               item.onClick();
               dismissCurrent(activeEntry);
-            } else if (hasLongText) {
+            } else if (hasLongText || hasSubtitle) {
               setIsTextExpanded((prev) => !prev);
             }
           } else if (e.key === 'Escape') {
             dismissCurrent(activeEntry);
           }
         }}
-        className={`pointer-events-auto animate-dynamic-island-dot flex ${
+        className={`pointer-events-auto ${
+          isDot ? 'animate-dynamic-island-dot' : ''
+        } flex ${
           isTextExpanded ? 'items-start rounded-2xl py-2.5' : 'items-center rounded-full'
         } justify-center overflow-hidden bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
           visuals.borderClass
         } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.52)] backdrop-blur-md ${
-          item.onClick || hasLongText ? 'cursor-pointer' : ''
+          item.onClick || hasLongText || hasSubtitle ? 'cursor-pointer' : ''
         } select-none focus:outline-hidden focus:ring-2 ${
           visuals.ringClass
-        } transition-[min-width,max-width,height,padding,border-radius,opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        } transition-[min-width,max-width,height,padding,border-radius,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExpanded
             ? `${
-                isTextExpanded ? 'min-h-[2.75rem]' : 'h-10 sm:h-11'
-              } w-fit min-w-[min(68vw,15rem)] max-w-[min(94vw,32rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100`
+                isTextExpanded
+                  ? 'min-h-[2.75rem]'
+                  : hasSubtitle
+                  ? 'min-h-[2.75rem] py-1.5'
+                  : 'h-10 sm:h-11'
+              } w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,34rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0`
             : isClosing
-            ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75'
-            : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100'
+            ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
+            : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
         }`}
       >
         {isExpanded ? (
@@ -616,12 +695,12 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         )}
 
         <div
-          className={`min-w-0 transition-opacity duration-300 ${
+          className={`min-w-0 transition-opacity duration-200 ${
             isExpanded ? 'opacity-100 flex-1 delay-75' : 'opacity-0 w-0 overflow-hidden'
           }`}
         >
           <p
-            className={`text-xs sm:text-[13px] font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-snug ${
+            className={`text-xs sm:text-[13px] font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight ${
               isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
             }`}
           >
@@ -629,8 +708,8 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           </p>
           {item.subtitle && (
             <p
-              className={`text-[11px] text-slate-300 hc-amber:text-amber-200 hc-light:text-black/80 leading-snug ${
-                isTextExpanded ? 'whitespace-normal break-words mt-0.5' : 'truncate hidden'
+              className={`text-[11px] text-slate-300 hc-amber:text-amber-200 hc-light:text-black/80 leading-tight mt-0.5 ${
+                isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
               }`}
             >
               {item.subtitle}
@@ -653,7 +732,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         )}
 
         {isExpanded && queue.length > 1 && (
-          <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0">
+          <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0 tabular-nums">
             +{queue.length - 1}
           </span>
         )}
@@ -677,56 +756,72 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
 
   return (
     <>
-      {(activeEntry || showIdleUnreadIsland) && (
+      {/* Transient Active Dynamic Island popup (top-center notch position) */}
+      {activeEntry && (
         <div
-          aria-live={activeEntry?.kind === 'bus' && activeEntry.item.tone === 'error' ? 'assertive' : 'polite'}
-          className="fixed top-2 sm:top-3 left-1/2 -translate-x-1/2 z-[140] pointer-events-none flex justify-center w-full px-3"
+          aria-live={
+            activeEntry.kind === 'bus' && activeEntry.item.tone === 'error'
+              ? 'assertive'
+              : 'polite'
+          }
+          className="fixed top-[calc(0.6rem+env(safe-area-inset-top,0px))] sm:top-3 left-1/2 -translate-x-1/2 z-[140] pointer-events-none flex justify-center w-full px-3"
         >
-          {activeEntry ? (
-            renderActiveIsland()
-          ) : (
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => onOpenNotifications?.()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenNotifications?.();
-                }
+          {renderActiveIsland()}
+        </div>
+      )}
+
+      {/* Persistent Idle Unread Capsule — docked cleanly BELOW sticky Navbar so it never blocks nav links */}
+      {showIdleUnreadIsland && (
+        <div
+          aria-live="polite"
+          className={`fixed ${
+            hasHeader
+              ? 'top-[calc(4.35rem+env(safe-area-inset-top,0px))] sm:top-[4.5rem]'
+              : 'top-[calc(0.6rem+env(safe-area-inset-top,0px))] sm:top-3'
+          } left-1/2 -translate-x-1/2 z-[115] pointer-events-none flex justify-center w-full px-3`}
+        >
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpenNotifications?.()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenNotifications?.();
+              }
+            }}
+            aria-label={`You have ${unreadCount} ${
+              unreadCount === 1 ? 'Notification' : 'Notifications'
+            }. Click to open Notifications.`}
+            className="pointer-events-auto animate-fade-in inline-flex items-center gap-2 h-8 sm:h-9 w-fit max-w-[min(92vw,24rem)] pl-3 pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.38)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+          >
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-400 hc-amber:bg-amber-300 hc-light:bg-black" />
+            </span>
+            <Bell className="w-3.5 h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
+            <span className="text-[11px] sm:text-xs font-semibold tracking-tight truncate tabular-nums">
+              You have {unreadCount} {unreadCount === 1 ? 'Notification' : 'Notifications'}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSnoozedUnreadCount(unreadCount);
               }}
-              aria-label={`You have ${unreadCount} ${
-                unreadCount === 1 ? 'Notification' : 'Notifications'
-              }. Click to open Notifications.`}
-              className="pointer-events-auto animate-fade-in inline-flex items-center gap-2 h-8 sm:h-9 w-fit max-w-[min(92vw,24rem)] pl-3 pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.42)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+              className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/15 hc-amber:text-amber-300 hc-light:text-black hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
+              aria-label="Hide unread notifications pill"
             >
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-400 hc-amber:bg-amber-300 hc-light:bg-black" />
-              </span>
-              <Bell className="w-3.5 h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
-              <span className="text-[11px] sm:text-xs font-semibold tracking-tight truncate">
-                You have {unreadCount} {unreadCount === 1 ? 'Notification' : 'Notifications'}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSnoozedUnreadCount(unreadCount);
-                }}
-                className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/15 hc-amber:text-amber-300 hc-light:text-black hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
-                aria-label="Hide unread notifications pill"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          )}
+              <X className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       )}
 
       <NotificationDetailModal
         notification={selectedNotification}
-        currentUserId={uid}
+        currentUserId={primaryUid}
+        extraUserIds={extraUserIds}
         currentUserProfile={userProfile}
         isAdminView={isAdmin}
         canDelete={canUserDeleteNotification(

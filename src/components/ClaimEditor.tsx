@@ -4315,9 +4315,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
 
       // Always send in-app System notification to the claimant (even if no email is registered)
-      if (claim.userId) {
+      if (claim.userId || claimantProfile?.id) {
+        const isSelfClaim =
+          claim.userId === currentUser?.uid ||
+          claim.userId === userProfile?.id ||
+          (claimantProfile?.id && claimantProfile.id === userProfile?.id);
         void sendSystemNotification({
-          userId: claim.userId,
+          userId: claimantProfile?.id || claim.userId,
+          extraUserIds: isSelfClaim
+            ? [claim.userId, currentUser?.uid, userProfile?.id]
+            : [claim.userId],
           userName: getCallingName(claimantProfile, claim.employeeName || 'Team Member'),
           userBranch: claim.branch || claimantProfile?.branch || '',
           heading: isClaimUpdate

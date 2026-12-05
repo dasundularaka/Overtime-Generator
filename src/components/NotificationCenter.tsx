@@ -20,6 +20,7 @@ import {
   Loader2,
   Trash2,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -41,12 +42,14 @@ import {
   getPriorityMeta,
   getUserReadTimestamp,
   hasUserReadNotification,
+  isAppVisibleNotification,
   isNotificationForUser,
   isNotificationSender,
   isNotificationUnreadForUser,
   isSystemNotification,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  refreshNotificationsFromFirestore,
   sendNotification,
   subscribeToNotifications,
 } from '../services/notificationService';
@@ -566,11 +569,19 @@ const SearchableTargetUsersDropdown: React.FC<SearchableTargetUsersDropdownProps
 export const NotificationCenter: React.FC = () => {
   const { currentUser, userProfile, isSuperAdmin, isAdmin } = useAuth();
   const uid = userProfile?.id || currentUser?.uid || '';
+  const secondaryUid =
+    currentUser?.uid && currentUser.uid !== uid ? currentUser.uid : '';
+  const extraUserIds = useMemo(
+    () => (secondaryUid ? [secondaryUid] : []),
+    [secondaryUid]
+  );
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
   // View Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -605,7 +616,6 @@ export const NotificationCenter: React.FC = () => {
   const [sendViaEmail, setSendViaEmail] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [statusBanner, setStatusBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [notifPendingDelete, setNotifPendingDelete] = useState<AppNotification | null>(null);
   const [isDeletingNotif, setIsDeletingNotif] = useState(false);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
@@ -613,15 +623,6 @@ export const NotificationCenter: React.FC = () => {
   useEffect(() => {
     if (formError) showIslandError(formError, 'Notification Error');
   }, [formError]);
-
-  useEffect(() => {
-    if (!statusBanner) return;
-    if (statusBanner.type === 'error') {
-      showIslandError(statusBanner.text, 'Notification Error');
-    } else {
-      showIslandSuccess(statusBanner.text, 'Notifications');
-    }
-  }, [statusBanner]);
 
   // Keep Admin's branch strictly locked to their assigned branch
   useEffect(() => {
@@ -631,13 +632,23 @@ export const NotificationCenter: React.FC = () => {
     }
   }, [isSuperAdmin, userProfile?.branch, userProfile?.branchCode]);
 
-  // Subscribe to Notifications
+  // Subscribe to Notifications with safety timeout so empty/slow loads never stall skeleton forever
   useEffect(() => {
+    let resolved = false;
+    const safetyTimer = setTimeout(() => {
+      if (!resolved) setIsLoading(false);
+    }, 3000);
+
     const unsub = subscribeToNotifications((list) => {
+      resolved = true;
+      clearTimeout(safetyTimer);
       setNotifications(list);
       setIsLoading(false);
     });
-    return () => unsub();
+    return () => {
+      clearTimeout(safetyTimer);
+      unsub();
+    };
   }, []);
 
   // Subscribe to Branches & Users when admin/superadmin
@@ -667,15 +678,24 @@ export const NotificationCenter: React.FC = () => {
   const usersForSelectedBranch = useMemo(() => {
     if (!isSuperAdmin) {
       const assigned = (userProfile?.branch || '').trim().toLowerCase();
-      return allUsers.filter((u) => (u.branch || '').trim().toLowerCase() === assigned);
+      const assignedCode = (userProfile?.branchCode || '').trim().toLowerCase();
+      return allUsers.filter((u) => {
+        const uBranch = (u.branch || '').trim().toLowerCase();
+        const uCode = (u.branchCode || '').trim().toLowerCase();
+        return (assigned && uBranch === assigned) || (assignedCode && uCode === assignedCode);
+      });
     }
     if (targetBranch === 'ALL') {
       return allUsers;
     }
-    return allUsers.filter(
-      (u) => (u.branch || '').trim().toLowerCase() === targetBranch.trim().toLowerCase()
-    );
-  }, [allUsers, isSuperAdmin, userProfile?.branch, targetBranch]);
+    const tb = targetBranch.trim().toLowerCase();
+    const tc = targetBranchCode.trim().toLowerCase();
+    return allUsers.filter((u) => {
+      const uBranch = (u.branch || '').trim().toLowerCase();
+      const uCode = (u.branchCode || '').trim().toLowerCase();
+      return (tb && uBranch === tb) || (tc && uCode === tc);
+    });
+  }, [allUsers, isSuperAdmin, userProfile?.branch, userProfile?.branchCode, targetBranch, targetBranchCode]);
 
   // Reset user selection to ALL if selected users no longer belong to changed branch
   useEffect(() => {
@@ -698,12 +718,19 @@ export const NotificationCenter: React.FC = () => {
     );
   };
 
-  // Separate Received vs Sent Notifications
+  // Unfiltered in-app received notifications (matches Navbar & Dynamic Island counts 1:1)
+  const allReceivedNotifications = useMemo(() => {
+    return notifications.filter(
+      (n) =>
+        isAppVisibleNotification(n) &&
+        isNotificationForUser(n, userProfile, secondaryUid || uid)
+    );
+  }, [notifications, userProfile, uid, secondaryUid]);
+
+  // Separate Received vs Sent Notifications (filtered by search/priority)
   const receivedNotifications = useMemo(() => {
-    return notifications
-      .filter((n) => isNotificationForUser(n, userProfile, uid))
-      .filter(filterFn);
-  }, [notifications, userProfile, uid, priorityFilter, searchQuery]);
+    return allReceivedNotifications.filter(filterFn);
+  }, [allReceivedNotifications, priorityFilter, searchQuery]);
 
   const sentNotifications = useMemo(() => {
     if (!isAdmin) return [];
@@ -718,10 +745,10 @@ export const NotificationCenter: React.FC = () => {
   }, [notifications, isAdmin, isSuperAdmin, userProfile, currentUser?.uid, priorityFilter, searchQuery]);
 
   const unreadReceivedCount = useMemo(() => {
-    return notifications.filter(
-      (n) => isNotificationForUser(n, userProfile, uid) && isNotificationUnreadForUser(n, uid)
+    return allReceivedNotifications.filter((n) =>
+      isNotificationUnreadForUser(n, uid, extraUserIds)
     ).length;
-  }, [notifications, userProfile, uid]);
+  }, [allReceivedNotifications, uid, extraUserIds]);
 
   const handleOpenBroadcastModal = () => {
     setFormError(null);
@@ -803,13 +830,12 @@ export const NotificationCenter: React.FC = () => {
       });
 
       setIsBroadcastOpen(false);
-      setStatusBanner({
-        type: 'success',
-        text: result.emailError
-          ? `Notification "${result.notification.heading}" sent (Email note: ${result.emailError}).`
-          : `Notification "${result.notification.heading}" sent successfully.`,
-      });
-      setTimeout(() => setStatusBanner(null), 5000);
+      showIslandSuccess(
+        result.emailError
+          ? `"${result.notification.heading}" sent (Email note: ${result.emailError}).`
+          : `"${result.notification.heading}" sent successfully.`,
+        'Notification Sent'
+      );
     } catch (err: any) {
       setFormError(err?.message || 'Failed to send notification.');
     } finally {
@@ -817,18 +843,53 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
+  const handleManualRefresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await refreshNotificationsFromFirestore();
+      showIslandSuccess('Notifications synced.', 'Up to Date', 2800);
+    } catch {
+      showIslandError('Could not refresh notifications right now. Showing latest cached updates.', 'Sync Issue');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!uid || isMarkingAllRead || unreadReceivedCount === 0) return;
+    setIsMarkingAllRead(true);
+    try {
+      const count = await markAllNotificationsAsRead(
+        allReceivedNotifications,
+        uid,
+        userProfile,
+        extraUserIds
+      );
+      if (count > 0) {
+        showIslandSuccess(
+          `Marked ${count} ${count === 1 ? 'notification' : 'notifications'} as read.`,
+          'Inbox Cleared',
+          3200
+        );
+      }
+    } finally {
+      setIsMarkingAllRead(false);
+    }
+  };
+
   const handleOpenDetails = async (notif: AppNotification, markRead: boolean) => {
     setFallbackSelectedNotification(notif);
     setSelectedNotificationId(notif.id);
-    if (markRead && uid && isNotificationUnreadForUser(notif, uid)) {
-      await markNotificationAsRead(notif.id, uid, userProfile);
+    if (markRead && uid && isNotificationUnreadForUser(notif, uid, extraUserIds)) {
+      await markNotificationAsRead(notif.id, uid, userProfile, extraUserIds);
     }
   };
 
   const handleQuickMarkRead = async (e: React.MouseEvent, notif: AppNotification) => {
     e.stopPropagation();
-    if (!uid || !isNotificationUnreadForUser(notif, uid)) return;
-    await markNotificationAsRead(notif.id, uid, userProfile);
+    if (!uid || !isNotificationUnreadForUser(notif, uid, extraUserIds)) return;
+    await markNotificationAsRead(notif.id, uid, userProfile, extraUserIds);
   };
 
   const handleRequestDeleteCard = (e: React.MouseEvent, notif: AppNotification) => {
@@ -852,18 +913,10 @@ export const NotificationCenter: React.FC = () => {
         setFallbackSelectedNotification(null);
       }
       setNotifPendingDelete(null);
-      setStatusBanner({
-        type: 'success',
-        text: `Deleted notification "${target.heading}".`,
-      });
-      setTimeout(() => setStatusBanner(null), 5000);
+      showIslandSuccess(`Deleted "${target.heading}".`, 'Notification Deleted');
     } catch (err: any) {
       setNotifPendingDelete(null);
-      setStatusBanner({
-        type: 'error',
-        text: err?.message || 'Failed to delete notification.',
-      });
-      setTimeout(() => setStatusBanner(null), 5000);
+      showIslandError(err?.message || 'Failed to delete notification.', 'Delete Failed');
     } finally {
       setIsDeletingNotif(false);
     }
@@ -871,12 +924,13 @@ export const NotificationCenter: React.FC = () => {
 
   const renderNotificationCard = (notif: AppNotification, mode: 'received' | 'sent') => {
     const pMeta = getPriorityMeta(notif.priority);
-    const isUnread = mode === 'received' && isNotificationUnreadForUser(notif, uid);
-    const hasRead = mode === 'received' && hasUserReadNotification(notif, uid);
-    const readTimestamp = mode === 'received' ? getUserReadTimestamp(notif, uid) : null;
+    const isUnread = mode === 'received' && isNotificationUnreadForUser(notif, uid, extraUserIds);
+    const hasRead = mode === 'received' && hasUserReadNotification(notif, uid, extraUserIds);
+    const readTimestamp = mode === 'received' ? getUserReadTimestamp(notif, uid, extraUserIds) : null;
     const readSummary = mode === 'sent' ? getNotificationReadSummary(notif, allUsers) : null;
+    const isSys = isSystemNotification(notif);
     const allowDeleteCard =
-      mode === 'sent' &&
+      (mode === 'sent' || isSys) &&
       canUserDeleteNotification(notif, userProfile, currentUser?.uid, isSuperAdmin);
 
     return (
@@ -1063,15 +1117,27 @@ export const NotificationCenter: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={handleManualRefresh}
+            className="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer disabled:opacity-60"
+            title="Refresh notifications"
+            aria-label="Refresh notifications"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          </button>
+
           {unreadReceivedCount > 0 && (
             <button
               type="button"
-              onClick={() => markAllNotificationsAsRead(receivedNotifications, uid, userProfile)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              disabled={isMarkingAllRead}
+              onClick={handleMarkAllRead}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-semibold transition cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <CheckCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 hc-light:text-black" />
-              <span>Mark All Read ({unreadReceivedCount})</span>
+              <span>{isMarkingAllRead ? 'Marking...' : `Mark All Read (${unreadReceivedCount})`}</span>
             </button>
           )}
 
@@ -1087,28 +1153,6 @@ export const NotificationCenter: React.FC = () => {
           )}
         </div>
       </div>
-
-      {statusBanner && (
-        <div
-          className={`p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-2 animate-fade-in ${
-            statusBanner.type === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-emerald-200 dark:border-emerald-800 hc-dark:border-emerald-400 hc-amber:border-amber-400 hc-light:border-black text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-200 hc-light:text-black'
-              : 'bg-rose-50 dark:bg-rose-950/50 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white border-rose-200 dark:border-rose-800 hc-dark:border-rose-400 hc-amber:border-amber-400 hc-light:border-black text-rose-800 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black'
-          }`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span className="font-medium">{statusBanner.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStatusBanner(null)}
-            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* One-line Filter Button + Search Bar */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3 sm:p-3.5 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black">
@@ -1643,6 +1687,7 @@ export const NotificationCenter: React.FC = () => {
       <NotificationDetailModal
         notification={selectedNotification}
         currentUserId={uid}
+        extraUserIds={extraUserIds}
         currentUserProfile={userProfile}
         isAdminView={isAdmin}
         allUsers={allUsers}
@@ -1654,11 +1699,7 @@ export const NotificationCenter: React.FC = () => {
         )}
         onDeleted={(deletedId) => {
           setNotifications((prev) => prev.filter((item) => item.id !== deletedId));
-          setStatusBanner({
-            type: 'success',
-            text: 'Sent notification deleted for all recipients.',
-          });
-          setTimeout(() => setStatusBanner(null), 5000);
+          showIslandSuccess('Notification deleted.', 'Notifications');
         }}
         onClose={() => {
           setSelectedNotificationId(null);
@@ -1666,13 +1707,21 @@ export const NotificationCenter: React.FC = () => {
         }}
       />
 
-      {/* Confirm Delete Sent Notification Modal */}
+      {/* Confirm Delete Notification Modal */}
       <ConfirmationModal
         isOpen={Boolean(notifPendingDelete)}
         onClose={() => !isDeletingNotif && setNotifPendingDelete(null)}
         onConfirm={handleConfirmDeleteNotification}
-        title="Delete Sent Notification"
-        message="This will permanently remove the notification from your sent history and all recipient inboxes."
+        title={
+          isSystemNotification(notifPendingDelete)
+            ? 'Delete System Notification'
+            : 'Delete Sent Notification'
+        }
+        message={
+          isSystemNotification(notifPendingDelete)
+            ? 'This will permanently remove this automated System notification from your inbox.'
+            : 'This will permanently remove the notification from your sent history and all recipient inboxes.'
+        }
         confirmText="Delete Notification"
         cancelText="Keep Notification"
         variant="danger"
@@ -1682,7 +1731,7 @@ export const NotificationCenter: React.FC = () => {
             ? [
                 { label: 'Heading', value: notifPendingDelete.heading },
                 {
-                  label: 'Sender Role',
+                  label: 'Sender',
                   value: getNotificationSenderRoleLabel(notifPendingDelete.senderRole, notifPendingDelete),
                 },
               ]

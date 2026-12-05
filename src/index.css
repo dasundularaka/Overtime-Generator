@@ -345,8 +345,6 @@ textarea {
   }
   .animate-dynamic-island-dot {
     animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
   }
 }
 

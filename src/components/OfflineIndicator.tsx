@@ -11,7 +11,7 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[125] pointer-events-none flex justify-center w-full px-3"
+      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-1/2 -translate-x-1/2 z-[125] pointer-events-none flex justify-center w-full px-3"
     >
       <div className="pointer-events-auto inline-flex items-center gap-2 h-8 sm:h-9 max-w-[min(92vw,26rem)] px-3.5 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-amber-400/60 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.45)] backdrop-blur-md animate-fade-in">
         <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />

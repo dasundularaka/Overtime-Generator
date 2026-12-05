@@ -250,61 +250,12 @@ function AppContent() {
     }
   }, [loading, isAdmin, isSuperAdmin, activeTab]);
 
-  // Loading screen during logout
-  if (isLoggingOut) {
-    return (
-      <>
-        <LoadingScreen
-          message="Signing Out..."
-          subMessage="Securing session & clearing credentials..."
-        />
-        <ScreenAnimationsOverlay suppressed={true} />
-      </>
-    );
-  }
-
-  // Loading screen on initial load (strictly adjusted to real loading time)
-  if (!isInitialReady) {
-    return (
-      <>
-        <LoadingScreen
-          message="Loading Overtime Claim Engine..."
-          subMessage="Authenticating session & verifying roles..."
-          isFadingOut={isInitialFadingOut}
-        />
-        <ScreenAnimationsOverlay suppressed={true} />
-      </>
-    );
-  }
-
-  // If not logged in, show Auth screen
-  if (!currentUser) {
-    return (
-      <>
-        <AuthScreen />
-        <LiveNotificationToast />
-        <ScreenAnimationsOverlay />
-      </>
-    );
-  }
-
-  // Force Password Reset Screen if password matches PF number or first-time setup
-  if (userProfile?.mustChangePassword || userProfile?.isFirstLogin || userProfile?.passwordMatchesPf) {
-    return (
-      <>
-        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-3 sm:p-4">
-          <PasswordResetModal
-            isOpen={true}
-            onPasswordChanged={async () => {
-              await refreshUserProfile();
-            }}
-          />
-        </div>
-        <LiveNotificationToast />
-        <ScreenAnimationsOverlay />
-      </>
-    );
-  }
+  const needsPasswordReset = Boolean(
+    userProfile?.mustChangePassword || userProfile?.isFirstLogin || userProfile?.passwordMatchesPf
+  );
+  const isAuthenticatedMainView = Boolean(
+    !isLoggingOut && isInitialReady && currentUser && !needsPasswordReset
+  );
 
   const handleEditClaim = (claim: ClaimRecord) => {
     transitionToTab(
@@ -324,117 +275,172 @@ function AppContent() {
     );
   };
 
-  return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-slate-900 dark:text-slate-100 hc-dark:text-white hc-light:text-black flex flex-col font-sans overflow-x-clip transition-colors duration-150">
-      {/* Inter-Pages Transmission with White Background Expanding from Center */}
-      <PageTransitionOverlay
-        isVisible={pageTransition.isVisible}
-        message={pageTransition.message}
-        subMessage={pageTransition.subMessage}
-      />
+  let screenContent: React.ReactNode;
 
-      {/* Top Navigation */}
-      <Navbar
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          if (tab === 'new-claim') handleStartFreshClaim();
-          else transitionToTab(tab);
-        }}
-      />
-
-      {/* Main Content Area */}
-      <main className="flex-1 min-w-0 max-w-7xl 2xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-6 mobile-nav-clearance">
-        <ErrorBoundary
-          resetKey={`${activeTab}:${editingClaim?.id || 'fresh'}`}
-          fallbackTitle={activeTab === 'new-claim' ? 'Unable to load New Claim sheet' : 'Unable to display this section'}
-          onBackHome={() => {
-            setEditingClaim(null);
-            setActiveTab('dashboard');
-          }}
-        >
-          {activeTab === 'dashboard' && (
-            <Dashboard
-              onNavigate={(tab) => {
-                if (tab === 'new-claim') handleStartFreshClaim();
-                else transitionToTab(tab);
-              }}
-              onEditClaim={handleEditClaim}
-            />
-          )}
-
-          {activeTab === 'new-claim' && (
-            <ClaimEditor
-              initialClaim={editingClaim}
-              onClaimSaved={() => {
-                transitionToTab(
-                  'history',
-                  undefined,
-                  'Saving Claim Record...',
-                  'Synchronizing claim to history...'
-                );
-              }}
-              onNavigateToDesigner={isSuperAdmin ? () => transitionToTab('designer') : undefined}
-            />
-          )}
-
-          {activeTab === 'calendar' && <CalendarManager />}
-
-          {activeTab === 'users' && isAdmin && <UserManagement />}
-          {activeTab === 'branches' && <BranchManagement />}
-          {activeTab === 'roles' && isAdmin && <RoleManagement />}
-          {activeTab === 'audit' && isAdmin && <AuditLogViewer />}
-
-          {activeTab === 'employees' && isAdmin && <EmployeeManager />}
-
-          {activeTab === 'history' && (
-            <ClaimHistory
-              onEditClaim={handleEditClaim}
-              onNavigateToNewClaim={handleStartFreshClaim}
-            />
-          )}
-
-          {activeTab === 'designer' && isSuperAdmin && <TemplateDesigner />}
-
-          {activeTab === 'notifications' && <NotificationCenter />}
-
-          {activeTab === 'profile' && (
-            <MyProfilePage
-              onNavigate={(tab) => {
-                if (tab === 'new-claim') handleStartFreshClaim();
-                else transitionToTab(tab);
-              }}
-              onEditClaim={handleEditClaim}
-            />
-          )}
-
-          {activeTab === 'settings' && <SettingsPage />}
-        </ErrorBoundary>
-      </main>
-
-      {/* Footer (Desktop only) */}
-      <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
-        <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div>
-            <strong className="text-slate-900 dark:text-white hc-light:text-black">OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
-          </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
-            <span>Signed in as: <strong className="text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black">{getCallingName(userProfile, currentUser.email || 'User')}</strong> ({isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'})</span>
-          </div>
+  if (isLoggingOut) {
+    screenContent = (
+      <>
+        <LoadingScreen
+          message="Signing Out..."
+          subMessage="Securing session & clearing credentials..."
+        />
+        <ScreenAnimationsOverlay suppressed={true} />
+      </>
+    );
+  } else if (!isInitialReady) {
+    screenContent = (
+      <>
+        <LoadingScreen
+          message="Loading Overtime Claim Engine..."
+          subMessage="Authenticating session & verifying roles..."
+          isFadingOut={isInitialFadingOut}
+        />
+        <ScreenAnimationsOverlay suppressed={true} />
+      </>
+    );
+  } else if (!currentUser) {
+    screenContent = (
+      <>
+        <AuthScreen />
+        <ScreenAnimationsOverlay />
+      </>
+    );
+  } else if (needsPasswordReset) {
+    screenContent = (
+      <>
+        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-3 sm:p-4">
+          <PasswordResetModal
+            isOpen={true}
+            onPasswordChanged={async () => {
+              await refreshUserProfile();
+            }}
+          />
         </div>
-      </footer>
+        <ScreenAnimationsOverlay />
+      </>
+    );
+  } else {
+    screenContent = (
+      <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-slate-900 dark:text-slate-100 hc-dark:text-white hc-light:text-black flex flex-col font-sans overflow-x-clip transition-colors duration-150">
+        {/* Inter-Pages Transmission with White Background Expanding from Center */}
+        <PageTransitionOverlay
+          isVisible={pageTransition.isVisible}
+          message={pageTransition.message}
+          subMessage={pageTransition.subMessage}
+        />
 
-      {/* Real-time App Pushed Notifications & Dynamic Island */}
+        {/* Top Navigation */}
+        <Navbar
+          activeTab={activeTab}
+          onSelectTab={(tab) => {
+            if (tab === 'new-claim') handleStartFreshClaim();
+            else transitionToTab(tab);
+          }}
+        />
+
+        {/* Main Content Area */}
+        <main className="flex-1 min-w-0 max-w-7xl 2xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-6 mobile-nav-clearance">
+          <ErrorBoundary
+            resetKey={`${activeTab}:${editingClaim?.id || 'fresh'}`}
+            fallbackTitle={activeTab === 'new-claim' ? 'Unable to load New Claim sheet' : 'Unable to display this section'}
+            onBackHome={() => {
+              setEditingClaim(null);
+              setActiveTab('dashboard');
+            }}
+          >
+            {activeTab === 'dashboard' && (
+              <Dashboard
+                onNavigate={(tab) => {
+                  if (tab === 'new-claim') handleStartFreshClaim();
+                  else transitionToTab(tab);
+                }}
+                onEditClaim={handleEditClaim}
+              />
+            )}
+
+            {activeTab === 'new-claim' && (
+              <ClaimEditor
+                initialClaim={editingClaim}
+                onClaimSaved={() => {
+                  transitionToTab(
+                    'history',
+                    undefined,
+                    'Saving Claim Record...',
+                    'Synchronizing claim to history...'
+                  );
+                }}
+                onNavigateToDesigner={isSuperAdmin ? () => transitionToTab('designer') : undefined}
+              />
+            )}
+
+            {activeTab === 'calendar' && <CalendarManager />}
+
+            {activeTab === 'users' && isAdmin && <UserManagement />}
+            {activeTab === 'branches' && <BranchManagement />}
+            {activeTab === 'roles' && isAdmin && <RoleManagement />}
+            {activeTab === 'audit' && isAdmin && <AuditLogViewer />}
+
+            {activeTab === 'employees' && isAdmin && <EmployeeManager />}
+
+            {activeTab === 'history' && (
+              <ClaimHistory
+                onEditClaim={handleEditClaim}
+                onNavigateToNewClaim={handleStartFreshClaim}
+              />
+            )}
+
+            {activeTab === 'designer' && isSuperAdmin && <TemplateDesigner />}
+
+            {activeTab === 'notifications' && <NotificationCenter />}
+
+            {activeTab === 'profile' && (
+              <MyProfilePage
+                onNavigate={(tab) => {
+                  if (tab === 'new-claim') handleStartFreshClaim();
+                  else transitionToTab(tab);
+                }}
+                onEditClaim={handleEditClaim}
+              />
+            )}
+
+            {activeTab === 'settings' && <SettingsPage />}
+          </ErrorBoundary>
+        </main>
+
+        {/* Footer (Desktop only) */}
+        <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
+          <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>
+              <strong className="text-slate-900 dark:text-white hc-light:text-black">OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
+              <span>Signed in as: <strong className="text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black">{getCallingName(userProfile, currentUser.email || 'User')}</strong> ({isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'})</span>
+            </div>
+          </div>
+        </footer>
+
+        {/* Screen Animations Overlay */}
+        <ScreenAnimationsOverlay />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {screenContent}
+
+      {/* Single persistent Dynamic Island host so notifications survive auth/view transitions */}
       <LiveNotificationToast
-        activeTab={activeTab}
-        onOpenNotifications={() => transitionToTab('notifications')}
+        activeTab={isAuthenticatedMainView ? activeTab : undefined}
+        hasHeader={isAuthenticatedMainView}
+        onOpenNotifications={
+          isAuthenticatedMainView ? () => transitionToTab('notifications') : undefined
+        }
       />
 
-      {/* Offline Status Toast */}
+      {/* Offline Status Capsule */}
       <OfflineIndicator />
-
-      {/* Screen Animations Overlay */}
-      <ScreenAnimationsOverlay />
-    </div>
+    </>
   );
 }
 

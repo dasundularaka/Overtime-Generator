@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -27,6 +28,12 @@ import { sendNotificationEmailViaMake } from './makeEmailService';
 
 const NOTIFICATIONS_COLLECTION = 'notifications';
 const LOCAL_NOTIFICATIONS_CACHE_KEY = 'ot_notifications_cache_v1';
+const PENDING_SYS_NOTIFS_KEY = 'ot_pending_sys_notifs_v1';
+const PENDING_READS_KEY = 'ot_pending_read_notifs_v1';
+const MAX_IMAGE_URL_LENGTH = 500000;
+const OPTIMISTIC_CREATE_TTL_MS = 25000;
+const OPTIMISTIC_READ_TTL_MS = 30000;
+const OPTIMISTIC_DELETE_TTL_MS = 25000;
 
 export interface PriorityMeta {
   key: NotificationPriority;
@@ -74,6 +81,41 @@ export function getPriorityMeta(priority: NotificationPriority): PriorityMeta {
   }
 }
 
+/**
+ * Returns deduplicated non-empty candidate user IDs (e.g. Firestore profile doc ID and Firebase Auth UID).
+ * Handles users whose pre-registered profile doc ID differs from their Auth UID.
+ */
+export function getUserCandidateIds(
+  primaryOrIds?: string | (string | null | undefined)[] | null,
+  ...extras: (string | null | undefined)[]
+): string[] {
+  const raw: (string | null | undefined)[] = Array.isArray(primaryOrIds)
+    ? [...primaryOrIds, ...extras]
+    : [primaryOrIds, ...extras];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  raw.forEach((val) => {
+    const cleaned = typeof val === 'string' ? val.trim() : '';
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      out.push(cleaned);
+    }
+  });
+  return out;
+}
+
+/**
+ * Normalizes in-app visibility consistently across Navbar, Dynamic Island, and Notification Center.
+ * Email-only notifications (`sendViaApp === false`) are excluded from in-app inbox & unread badges,
+ * while legacy docs where `sendViaApp` is undefined default to visible.
+ */
+export function isAppVisibleNotification(
+  notification?: Pick<AppNotification, 'sendViaApp'> | null
+): boolean {
+  if (!notification) return false;
+  return notification.sendViaApp !== false;
+}
+
 export function isSystemNotification(
   notification?: Pick<AppNotification, 'senderId' | 'senderRole' | 'senderName'> | null
 ): boolean {
@@ -105,6 +147,17 @@ export function getNotificationSenderRoleLabel(
   return 'Branch Admin';
 }
 
+function normalizeSenderRoleForRules(
+  role?: string,
+  isSuperAdmin = false
+): 'super_admin' | 'admin' | 'user' {
+  if (isSuperAdmin) return 'super_admin';
+  const normalized = (role || '').trim().toLowerCase();
+  if (normalized === 'super_admin' || normalized === 'superadmin') return 'super_admin';
+  if (normalized === 'admin') return 'admin';
+  return 'user';
+}
+
 export function readCachedNotifications(): AppNotification[] {
   try {
     const raw = localStorage.getItem(LOCAL_NOTIFICATIONS_CACHE_KEY);
@@ -118,7 +171,7 @@ export function readCachedNotifications(): AppNotification[] {
 
 function writeCachedNotifications(list: AppNotification[]): void {
   try {
-    localStorage.setItem(LOCAL_NOTIFICATIONS_CACHE_KEY, JSON.stringify(list.slice(0, 120)));
+    localStorage.setItem(LOCAL_NOTIFICATIONS_CACHE_KEY, JSON.stringify(list.slice(0, 150)));
   } catch {
     // ignore storage quota errors
   }
@@ -135,13 +188,67 @@ function removeNotificationFromCache(notificationId: string): void {
   }
 }
 
+// Persistent offline retry queues so System notices & Read receipts survive reloads/offline blips
+function readPendingSystemWrites(): AppNotification[] {
+  try {
+    const raw = localStorage.getItem(PENDING_SYS_NOTIFS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingSystemWrites(list: AppNotification[]): void {
+  try {
+    if (list.length === 0) {
+      localStorage.removeItem(PENDING_SYS_NOTIFS_KEY);
+    } else {
+      localStorage.setItem(PENDING_SYS_NOTIFS_KEY, JSON.stringify(list.slice(0, 30)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+interface StoredPendingRead {
+  notificationId: string;
+  userIds: string[];
+  primaryUserId: string;
+  receipt: NotificationReadReceipt;
+}
+
+function readPendingReadWrites(): StoredPendingRead[] {
+  try {
+    const raw = localStorage.getItem(PENDING_READS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingReadWrites(list: StoredPendingRead[]): void {
+  try {
+    if (list.length === 0) {
+      localStorage.removeItem(PENDING_READS_KEY);
+    } else {
+      localStorage.setItem(PENDING_READS_KEY, JSON.stringify(list.slice(0, 100)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function isNotificationSender(
   notification: AppNotification | null | undefined,
   user?: UserProfile | null,
   fallbackUid?: string | null
 ): boolean {
   if (!notification) return false;
-  const candidateIds = [user?.id, fallbackUid].filter(Boolean) as string[];
+  const candidateIds = getUserCandidateIds(user?.id, fallbackUid);
   if (candidateIds.includes(notification.senderId)) {
     return true;
   }
@@ -157,25 +264,40 @@ export function canUserDeleteNotification(
   isSuperAdmin = false
 ): boolean {
   if (!notification) return false;
-  return isSuperAdmin || isNotificationSender(notification, user, fallbackUid);
+  if (isSuperAdmin || isNotificationSender(notification, user, fallbackUid)) {
+    return true;
+  }
+  // Allow users to delete/dismiss their own personal automated System notifications
+  if (isSystemNotification(notification)) {
+    const candidateIds = getUserCandidateIds(user?.id, fallbackUid);
+    if (
+      candidateIds.length > 0 &&
+      Array.isArray(notification.targetUserIds) &&
+      candidateIds.some((id) => notification.targetUserIds.includes(id))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isNotificationForUser(
   notification: AppNotification,
   user: UserProfile | null,
-  fallbackUid?: string
+  fallbackUid?: string | null
 ): boolean {
-  const uid = user?.id || fallbackUid || '';
-  if (!uid && !user) return false;
+  const candidateIds = getUserCandidateIds(user?.id, fallbackUid);
+  if (candidateIds.length === 0 && !user) return false;
 
   if (notification.targetScope === 'all') {
     return true;
   }
 
+  const targetIds = Array.isArray(notification.targetUserIds) ? notification.targetUserIds : [];
+  const matchesById = candidateIds.some((id) => targetIds.includes(id));
+
   if (notification.targetScope === 'branch') {
-    if (uid && Array.isArray(notification.targetUserIds) && notification.targetUserIds.includes(uid)) {
-      return true;
-    }
+    if (matchesById) return true;
     const targetBranch = (notification.targetBranch || '').trim().toLowerCase();
     const userBranch = (user?.branch || '').trim().toLowerCase();
     if (targetBranch && userBranch && targetBranch === userBranch) {
@@ -189,38 +311,51 @@ export function isNotificationForUser(
     return false;
   }
 
-  return uid ? Array.isArray(notification.targetUserIds) && notification.targetUserIds.includes(uid) : false;
+  return matchesById;
 }
 
 export function hasUserReadNotification(
   notification: AppNotification,
-  userId?: string | null
+  userId?: string | null,
+  extraUserIds?: (string | null | undefined)[]
 ): boolean {
-  if (!userId) return false;
-  return Boolean(
-    (Array.isArray(notification.readBy) && notification.readBy.includes(userId)) ||
-      (notification.readReceipts && Boolean(notification.readReceipts[userId]))
+  const candidateIds = getUserCandidateIds(userId, ...(extraUserIds || []));
+  if (candidateIds.length === 0) return false;
+  const readBy = Array.isArray(notification.readBy) ? notification.readBy : [];
+  const receipts = notification.readReceipts && typeof notification.readReceipts === 'object'
+    ? notification.readReceipts
+    : null;
+  return candidateIds.some(
+    (id) => readBy.includes(id) || Boolean(receipts && receipts[id])
   );
 }
 
 export function getUserReadTimestamp(
   notification: AppNotification,
-  userId?: string | null
+  userId?: string | null,
+  extraUserIds?: (string | null | undefined)[]
 ): string | null {
-  if (!userId || !notification.readReceipts) return null;
-  return notification.readReceipts[userId]?.readAt || null;
+  const candidateIds = getUserCandidateIds(userId, ...(extraUserIds || []));
+  if (candidateIds.length === 0 || !notification.readReceipts) return null;
+  for (const id of candidateIds) {
+    const ts = notification.readReceipts[id]?.readAt;
+    if (ts) return ts;
+  }
+  return null;
 }
 
 export function isNotificationUnreadForUser(
   notification: AppNotification,
-  userId?: string | null
+  userId?: string | null,
+  extraUserIds?: (string | null | undefined)[]
 ): boolean {
-  if (!userId) return false;
+  const candidateIds = getUserCandidateIds(userId, ...(extraUserIds || []));
+  if (candidateIds.length === 0) return false;
   // Do not mark an admin's own branch/org-wide broadcast as unread for themselves
-  if (notification.senderId === userId && notification.targetScope !== 'users') {
+  if (candidateIds.includes(notification.senderId) && notification.targetScope !== 'users') {
     return false;
   }
-  return !hasUserReadNotification(notification, userId);
+  return !hasUserReadNotification(notification, userId, extraUserIds);
 }
 
 type NotificationSubscriber = (
@@ -232,10 +367,21 @@ const notificationSubscribers = new Set<NotificationSubscriber>();
 let sharedNotificationsList: AppNotification[] = [];
 let sharedFirestoreUnsub: (() => void) | null = null;
 let sharedIsFirstSnapshot = true;
+let sharedHasServerSnapshot = false;
+let sharedUseUnorderedFallback = false;
 let sharedRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let sharedRetryCount = 0;
-let sharedOnlineListenerAttached = false;
-const MAX_SHARED_RETRIES = 4;
+let sharedGlobalListenersAttached = false;
+let sharedFlushingOfflineQueue = false;
+const MAX_SHARED_RETRIES = 6;
+
+// Pending optimistic mutations so stale long-polling onSnapshot packets never wipe fresh creates/reads/deletes
+const pendingCreates = new Map<string, { record: AppNotification; expiresAt: number }>();
+const pendingReads = new Map<
+  string,
+  { userIds: string[]; primaryUserId: string; receipt: NotificationReadReceipt; expiresAt: number }
+>();
+const pendingDeletes = new Map<string, number>();
 
 // Deduplicate automated system events (e.g. rapid duplicate auth callback)
 const recentSystemEventMap = new Map<string, number>();
@@ -245,19 +391,160 @@ function normalizeNotificationDoc(data: AppNotification, docId: string): AppNoti
   return {
     ...data,
     id: data.id || docId,
+    heading: typeof data.heading === 'string' ? data.heading : 'Notification',
+    body: typeof data.body === 'string' ? data.body : '',
+    priority:
+      data.priority === 'high' || data.priority === 'medium' || data.priority === 'low'
+        ? data.priority
+        : 'low',
+    sendViaApp: data.sendViaApp !== false,
+    sendViaEmail: Boolean(data.sendViaEmail),
     readBy: Array.isArray(data.readBy) ? data.readBy : [],
     readReceipts:
       data.readReceipts && typeof data.readReceipts === 'object' ? data.readReceipts : {},
     targetUserIds: Array.isArray(data.targetUserIds) ? data.targetUserIds : [],
+    createdAt: typeof data.createdAt === 'string' && data.createdAt ? data.createdAt : new Date(0).toISOString(),
   };
+}
+
+function sortNotificationsDesc(list: AppNotification[]): AppNotification[] {
+  return [...list].sort((a, b) => {
+    const tsA = Date.parse(a.createdAt || '') || 0;
+    const tsB = Date.parse(b.createdAt || '') || 0;
+    if (tsB !== tsA) return tsB - tsA;
+    return (b.id || '').localeCompare(a.id || '');
+  });
+}
+
+function applyReadEntry(
+  item: AppNotification,
+  userIds: string[],
+  primaryUserId: string,
+  receipt: NotificationReadReceipt
+): AppNotification {
+  const existingReadBy = Array.isArray(item.readBy) ? item.readBy : [];
+  const nextReadBy = Array.from(new Set([...existingReadBy, ...userIds]));
+  const existingReceipts =
+    item.readReceipts && typeof item.readReceipts === 'object' ? item.readReceipts : {};
+  const nextReceipts: Record<string, NotificationReadReceipt> = {
+    ...existingReceipts,
+    ...(existingReceipts[primaryUserId] ? {} : { [primaryUserId]: receipt }),
+  };
+  return {
+    ...item,
+    readBy: nextReadBy,
+    readReceipts: nextReceipts,
+  };
+}
+
+function reconcileWithPending(serverList: AppNotification[], isAuthoritativeSnapshot: boolean): AppNotification[] {
+  const now = Date.now();
+  const serverIds = new Set(serverList.map((item) => item.id));
+
+  // Clear expired or confirmed pending deletes
+  for (const [id, expiresAt] of pendingDeletes.entries()) {
+    if ((isAuthoritativeSnapshot && !serverIds.has(id)) || now > expiresAt) {
+      pendingDeletes.delete(id);
+    }
+  }
+
+  // Filter out pending deleted items
+  const map = new Map<string, AppNotification>();
+  serverList.forEach((raw) => {
+    if (pendingDeletes.has(raw.id)) return;
+    const normalized = normalizeNotificationDoc(raw, raw.id);
+    map.set(normalized.id, normalized);
+  });
+
+  // Merge pending in-flight optimistic creates
+  for (const [id, entry] of pendingCreates.entries()) {
+    if (isAuthoritativeSnapshot && serverIds.has(id)) {
+      pendingCreates.delete(id);
+      continue;
+    }
+    if (now > entry.expiresAt) {
+      pendingCreates.delete(id);
+      continue;
+    }
+    if (!map.has(id) && !pendingDeletes.has(id)) {
+      map.set(id, entry.record);
+    }
+  }
+
+  // Merge offline-queued system notifications so they never disappear before syncing
+  const storedPendingSys = readPendingSystemWrites();
+  if (storedPendingSys.length > 0) {
+    let remaining: AppNotification[] | null = null;
+    storedPendingSys.forEach((rec) => {
+      if (isAuthoritativeSnapshot && serverIds.has(rec.id)) {
+        if (!remaining) remaining = storedPendingSys.filter((x) => !serverIds.has(x.id));
+        return;
+      }
+      if (!map.has(rec.id) && !pendingDeletes.has(rec.id)) {
+        map.set(rec.id, normalizeNotificationDoc(rec, rec.id));
+      }
+    });
+    if (remaining) {
+      writePendingSystemWrites(remaining);
+    }
+  }
+
+  // Apply persistent offline pending reads
+  const storedPendingReads = readPendingReadWrites();
+  if (storedPendingReads.length > 0) {
+    const stillPending: StoredPendingRead[] = [];
+    storedPendingReads.forEach((entry) => {
+      const target = map.get(entry.notificationId);
+      if (!target) {
+        if (!isAuthoritativeSnapshot) stillPending.push(entry);
+        return;
+      }
+      const alreadySynced = entry.userIds.every(
+        (id) => Array.isArray(target.readBy) && target.readBy.includes(id)
+      );
+      if (isAuthoritativeSnapshot && alreadySynced) {
+        return;
+      }
+      map.set(
+        entry.notificationId,
+        applyReadEntry(target, entry.userIds, entry.primaryUserId, entry.receipt)
+      );
+      stillPending.push(entry);
+    });
+    if (stillPending.length !== storedPendingReads.length) {
+      writePendingReadWrites(stillPending);
+    }
+  }
+
+  // Apply in-memory pending optimistic reads
+  for (const [notifId, entry] of pendingReads.entries()) {
+    const target = map.get(notifId);
+    if (!target || now > entry.expiresAt) {
+      pendingReads.delete(notifId);
+      continue;
+    }
+    const alreadySynced = entry.userIds.every(
+      (id) => Array.isArray(target.readBy) && target.readBy.includes(id)
+    );
+    if (isAuthoritativeSnapshot && alreadySynced) {
+      pendingReads.delete(notifId);
+      continue;
+    }
+    map.set(notifId, applyReadEntry(target, entry.userIds, entry.primaryUserId, entry.receipt));
+  }
+
+  return sortNotificationsDesc(Array.from(map.values())).slice(0, 150);
 }
 
 function broadcastSharedNotifications(
   list: AppNotification[],
-  newlyAdded: AppNotification[] = []
+  newlyAdded: AppNotification[] = [],
+  writeCache = true
 ): void {
   sharedNotificationsList = list;
-  writeCachedNotifications(list);
+  if (writeCache) {
+    writeCachedNotifications(list);
+  }
   notificationSubscribers.forEach((cb) => {
     try {
       cb(list, newlyAdded);
@@ -265,6 +552,90 @@ function broadcastSharedNotifications(
       // Ignore individual listener failure
     }
   });
+}
+
+async function persistReadReceiptToFirestore(
+  notificationId: string,
+  allUserIds: string[],
+  primaryUserId: string,
+  receipt: NotificationReadReceipt,
+  existingReceipts?: Record<string, NotificationReadReceipt> | null
+): Promise<boolean> {
+  const ref = doc(db, NOTIFICATIONS_COLLECTION, notificationId);
+  const sanitizedReceipt = sanitizeFirestoreData(receipt);
+
+  try {
+    await updateDoc(
+      ref,
+      new FieldPath('readBy'),
+      arrayUnion(...allUserIds),
+      new FieldPath('readReceipts', primaryUserId),
+      sanitizedReceipt
+    );
+    return true;
+  } catch (primaryErr) {
+    // Fallback for legacy documents where `readReceipts` was null or non-map
+    try {
+      const safeReceipts =
+        existingReceipts && typeof existingReceipts === 'object' ? { ...existingReceipts } : {};
+      safeReceipts[primaryUserId] = sanitizedReceipt;
+      await updateDoc(ref, {
+        readBy: arrayUnion(...allUserIds),
+        readReceipts: sanitizeFirestoreData(safeReceipts),
+      });
+      return true;
+    } catch (fallbackErr) {
+      console.warn(
+        'Could not mark notification read in Firestore:',
+        `${NOTIFICATIONS_COLLECTION}/${notificationId}`,
+        primaryErr,
+        fallbackErr
+      );
+      return false;
+    }
+  }
+}
+
+async function flushOfflineNotificationQueues(): Promise<void> {
+  if (sharedFlushingOfflineQueue) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+  sharedFlushingOfflineQueue = true;
+  try {
+    const pendingSys = readPendingSystemWrites();
+    if (pendingSys.length > 0) {
+      const failed: AppNotification[] = [];
+      for (const rec of pendingSys) {
+        try {
+          await setDoc(doc(db, NOTIFICATIONS_COLLECTION, rec.id), sanitizeFirestoreData(rec));
+        } catch {
+          failed.push(rec);
+        }
+      }
+      writePendingSystemWrites(failed);
+    }
+
+    const pendingReadList = readPendingReadWrites();
+    if (pendingReadList.length > 0) {
+      const failedReads: StoredPendingRead[] = [];
+      for (const entry of pendingReadList) {
+        const existing = sharedNotificationsList.find((n) => n.id === entry.notificationId);
+        const ok = await persistReadReceiptToFirestore(
+          entry.notificationId,
+          entry.userIds,
+          entry.primaryUserId,
+          entry.receipt,
+          existing?.readReceipts
+        );
+        if (!ok) {
+          failedReads.push(entry);
+        }
+      }
+      writePendingReadWrites(failedReads);
+    }
+  } finally {
+    sharedFlushingOfflineQueue = false;
+  }
 }
 
 function stopSharedNotificationListener(): void {
@@ -284,42 +655,79 @@ function stopSharedNotificationListener(): void {
 }
 
 function handleWindowOnlineForNotifications(): void {
+  void flushOfflineNotificationQueues();
   if (notificationSubscribers.size > 0 && !sharedFirestoreUnsub) {
     sharedRetryCount = 0;
     startSharedNotificationListener();
   }
 }
 
+function handleVisibilityChangeForNotifications(): void {
+  if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+    void flushOfflineNotificationQueues();
+    if (notificationSubscribers.size > 0 && !sharedFirestoreUnsub) {
+      sharedRetryCount = 0;
+      startSharedNotificationListener();
+    }
+  }
+}
+
+function handleCrossTabStorageSync(event: StorageEvent): void {
+  if (event.key !== LOCAL_NOTIFICATIONS_CACHE_KEY || !event.newValue) return;
+  if (notificationSubscribers.size === 0) return;
+  try {
+    const parsed = JSON.parse(event.newValue);
+    if (!Array.isArray(parsed)) return;
+    const prevIds = new Set(sharedNotificationsList.map((n) => n.id));
+    const reconciled = reconcileWithPending(parsed as AppNotification[], false);
+    const newlyAdded = reconciled.filter((n) => !prevIds.has(n.id));
+    broadcastSharedNotifications(reconciled, newlyAdded, false);
+  } catch {
+    // ignore malformed storage sync payload
+  }
+}
+
+function ensureGlobalNotificationListeners(): void {
+  if (typeof window === 'undefined' || sharedGlobalListenersAttached) return;
+  window.addEventListener('online', handleWindowOnlineForNotifications);
+  window.addEventListener('storage', handleCrossTabStorageSync);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChangeForNotifications);
+  }
+  sharedGlobalListenersAttached = true;
+}
+
 function startSharedNotificationListener(): void {
   if (sharedFirestoreUnsub || notificationSubscribers.size === 0) return;
 
-  if (typeof window !== 'undefined' && !sharedOnlineListenerAttached) {
-    window.addEventListener('online', handleWindowOnlineForNotifications);
-    sharedOnlineListenerAttached = true;
-  }
+  ensureGlobalNotificationListeners();
+  void flushOfflineNotificationQueues();
 
   const colPath = NOTIFICATIONS_COLLECTION;
   sharedIsFirstSnapshot = true;
 
   try {
-    const q = query(
-      collection(db, NOTIFICATIONS_COLLECTION),
-      orderBy('createdAt', 'desc'),
-      limit(150)
-    );
+    const q = sharedUseUnorderedFallback
+      ? query(collection(db, NOTIFICATIONS_COLLECTION), limit(150))
+      : query(
+          collection(db, NOTIFICATIONS_COLLECTION),
+          orderBy('createdAt', 'desc'),
+          limit(150)
+        );
 
     sharedFirestoreUnsub = onSnapshot(
       q,
       (snapshot) => {
         sharedRetryCount = 0;
-        const list: AppNotification[] = snapshot.docs.map((d) =>
+        sharedHasServerSnapshot = true;
+        const rawList: AppNotification[] = snapshot.docs.map((d) =>
           normalizeNotificationDoc(d.data() as AppNotification, d.id)
         );
 
         const newlyAdded: AppNotification[] = [];
         if (!sharedIsFirstSnapshot) {
           snapshot.docChanges().forEach((change) => {
-            if (change.type === 'added') {
+            if (change.type === 'added' && !pendingDeletes.has(change.doc.id)) {
               newlyAdded.push(
                 normalizeNotificationDoc(change.doc.data() as AppNotification, change.doc.id)
               );
@@ -328,7 +736,8 @@ function startSharedNotificationListener(): void {
         }
         sharedIsFirstSnapshot = false;
 
-        broadcastSharedNotifications(list, newlyAdded);
+        const reconciled = reconcileWithPending(rawList, true);
+        broadcastSharedNotifications(reconciled, newlyAdded);
       },
       (error) => {
         console.warn('Notifications snapshot listener error:', colPath, error);
@@ -340,18 +749,22 @@ function startSharedNotificationListener(): void {
           }
           sharedFirestoreUnsub = null;
         }
-        const fallback =
+
+        // If the ordered query failed (e.g. missing index or malformed field), switch to unordered fallback immediately
+        if (!sharedUseUnorderedFallback && notificationSubscribers.size > 0) {
+          sharedUseUnorderedFallback = true;
+          startSharedNotificationListener();
+          return;
+        }
+
+        const base =
           sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-        notificationSubscribers.forEach((cb) => {
-          try {
-            cb(fallback, []);
-          } catch {
-            // ignore
-          }
-        });
+        const reconciled = reconcileWithPending(base, false);
+        broadcastSharedNotifications(reconciled, [], false);
+
         if (notificationSubscribers.size > 0 && sharedRetryCount < MAX_SHARED_RETRIES) {
           sharedRetryCount += 1;
-          const delayMs = Math.min(2000 * Math.pow(2, sharedRetryCount - 1), 16000);
+          const delayMs = Math.min(2000 * Math.pow(2, sharedRetryCount - 1), 30000);
           sharedRetryTimer = setTimeout(() => {
             sharedRetryTimer = null;
             startSharedNotificationListener();
@@ -361,26 +774,52 @@ function startSharedNotificationListener(): void {
     );
   } catch (err) {
     console.warn('Could not subscribe to notifications:', err);
-    const fallback =
+    const base =
       sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-    notificationSubscribers.forEach((cb) => {
-      try {
-        cb(fallback, []);
-      } catch {
-        // ignore
-      }
-    });
+    const reconciled = reconcileWithPending(base, false);
+    broadcastSharedNotifications(reconciled, [], false);
   }
+}
+
+/**
+ * Forces a fresh one-shot Firestore fetch and reconnects the real-time listener if dormant.
+ */
+export async function refreshNotificationsFromFirestore(): Promise<AppNotification[]> {
+  await flushOfflineNotificationQueues();
+
+  let snap;
+  try {
+    snap = await getDocs(
+      query(collection(db, NOTIFICATIONS_COLLECTION), orderBy('createdAt', 'desc'), limit(150))
+    );
+  } catch {
+    snap = await getDocs(query(collection(db, NOTIFICATIONS_COLLECTION), limit(150)));
+  }
+
+  const rawList = snap.docs.map((d) =>
+    normalizeNotificationDoc(d.data() as AppNotification, d.id)
+  );
+  sharedHasServerSnapshot = true;
+  const reconciled = reconcileWithPending(rawList, true);
+  broadcastSharedNotifications(reconciled, []);
+
+  if (notificationSubscribers.size > 0 && !sharedFirestoreUnsub) {
+    sharedRetryCount = 0;
+    startSharedNotificationListener();
+  }
+
+  return reconciled;
 }
 
 export function subscribeToNotifications(onUpdate: NotificationSubscriber): () => void {
   notificationSubscribers.add(onUpdate);
 
-  const initialList =
+  const cachedBase =
     sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-  if (initialList.length > 0) {
-    sharedNotificationsList = initialList;
-    onUpdate(initialList, []);
+  if (cachedBase.length > 0 || sharedHasServerSnapshot) {
+    const reconciled = reconcileWithPending(cachedBase, false);
+    sharedNotificationsList = reconciled;
+    onUpdate(reconciled, []);
   }
 
   startSharedNotificationListener();
@@ -397,6 +836,7 @@ export type SystemNotificationEventType = 'login' | 'password_change' | 'claim_s
 
 export interface SendSystemNotificationInput {
   userId: string;
+  extraUserIds?: (string | null | undefined)[];
   userName?: string;
   userBranch?: string;
   heading: string;
@@ -408,19 +848,19 @@ export interface SendSystemNotificationInput {
 /**
  * Sends a Firestore-backed per-user System notification (labeled "System").
  * Strictly conforms to firestore.rules allowed keys and senderRole enum.
- * Optimistically broadcasts to the live hub so Dynamic Island & unread counts update immediately.
+ * Optimistically broadcasts to the live hub and defends against stale snapshot overwrites.
  */
 export async function sendSystemNotification(
   input: SendSystemNotificationInput
 ): Promise<AppNotification | null> {
-  const targetUserId = (input.userId || '').trim();
+  const targetUserIds = getUserCandidateIds(input.userId, ...(input.extraUserIds || []));
   const cleanHeading = (input.heading || '').trim();
   const cleanBody = (input.body || '').trim();
-  if (!targetUserId || !cleanHeading || !cleanBody) return null;
+  if (targetUserIds.length === 0 || !cleanHeading || !cleanBody) return null;
 
   if (input.eventType) {
     const now = Date.now();
-    const dedupeKey = `${targetUserId}::${input.eventType}`;
+    const dedupeKey = `${targetUserIds[0]}::${input.eventType}`;
     const lastTs = recentSystemEventMap.get(dedupeKey);
     if (lastTs && now - lastTs < SYSTEM_EVENT_DEDUPE_MS) {
       return null;
@@ -442,7 +882,7 @@ export async function sendSystemNotification(
     priority: input.priority || 'low',
     targetScope: 'users',
     targetLabel: targetLabel.slice(0, 200),
-    targetUserIds: [targetUserId],
+    targetUserIds,
     recipientCount: 1,
     sendViaApp: true,
     sendViaEmail: false,
@@ -457,17 +897,28 @@ export async function sendSystemNotification(
     createdAt: nowIso,
   };
 
+  // Pin in pendingCreates BEFORE broadcasting so in-flight snapshots cannot wipe it
+  pendingCreates.set(id, {
+    record,
+    expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
+  });
+
   // Immediate optimistic update for instant Dynamic Island popup + unread counter sync
   const baseList =
     sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-  const optimisticNext = [record, ...baseList.filter((item) => item.id !== id)].slice(0, 150);
+  const optimisticNext = reconcileWithPending(
+    [record, ...baseList.filter((item) => item.id !== id)],
+    false
+  );
   broadcastSharedNotifications(optimisticNext, [record]);
 
   try {
     await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(record));
   } catch (error) {
-    // Non-fatal: login, password change, and claim submission must never fail if notification write fails
-    console.warn('Could not persist system notification to Firestore:', error);
+    // Non-fatal: queue for retry when online so login/password/claim alerts never vanish
+    console.warn('Could not persist system notification to Firestore; queued locally:', error);
+    const existingPending = readPendingSystemWrites().filter((item) => item.id !== id);
+    writePendingSystemWrites([record, ...existingPending]);
   }
 
   return record;
@@ -501,14 +952,19 @@ export async function sendNotification(
 ): Promise<SendNotificationResult> {
   const cleanHeading = input.heading.trim();
   const cleanBody = input.body.trim();
+  const cleanImageUrl = (input.imageUrl || '').trim();
 
   if (!cleanHeading) throw new Error('Please enter a notification heading.');
   if (!cleanBody) throw new Error('Please enter a notification message body.');
   if (!input.sendViaApp && !input.sendViaEmail) {
     throw new Error('Select at least one delivery channel (App or Email).');
   }
+  if (cleanImageUrl && cleanImageUrl.length > MAX_IMAGE_URL_LENGTH) {
+    throw new Error('Attached image is too large. Please upload a smaller image or use a shorter image URL.');
+  }
 
-  const isAdminSender = input.isSuperAdmin || input.sender.role === 'admin' || input.sender.role === 'super_admin';
+  const isAdminSender =
+    input.isSuperAdmin || input.sender.role === 'admin' || input.sender.role === 'super_admin';
   if (!isAdminSender) {
     throw new Error('Only administrators can broadcast notifications.');
   }
@@ -519,18 +975,28 @@ export async function sendNotification(
   const effectiveTargetBranch = input.isSuperAdmin
     ? (input.targetBranch || 'ALL').trim()
     : senderBranch;
+  const effectiveTargetBranchCode = (
+    input.isSuperAdmin ? input.targetBranchCode || '' : input.sender.branchCode || ''
+  ).trim();
 
   if (!input.isSuperAdmin && !senderBranch) {
     throw new Error('Your administrator profile does not have an assigned branch.');
   }
 
-  // Resolve target user records
+  // Resolve target user records (match by branch name OR branch code for resilience)
+  const targetBranchLower = effectiveTargetBranch.toLowerCase();
+  const targetCodeLower = effectiveTargetBranchCode.toLowerCase();
   const branchFilteredUsers =
     effectiveTargetBranch === 'ALL'
       ? input.allUsers
-      : input.allUsers.filter(
-          (u) => (u.branch || '').trim().toLowerCase() === effectiveTargetBranch.toLowerCase()
-        );
+      : input.allUsers.filter((u) => {
+          const uBranch = (u.branch || '').trim().toLowerCase();
+          const uCode = (u.branchCode || '').trim().toLowerCase();
+          return (
+            (targetBranchLower && uBranch === targetBranchLower) ||
+            (targetCodeLower && uCode === targetCodeLower)
+          );
+        });
 
   const isAllUsersSelected =
     input.selectedUserIds.length === 0 || input.selectedUserIds.includes('ALL');
@@ -568,34 +1034,35 @@ export async function sendNotification(
     effectiveScope === 'all'
       ? 'All Branches · All Users'
       : effectiveScope === 'branch'
-      ? `${effectiveTargetBranch}${input.targetBranchCode ? ` (#${input.targetBranchCode})` : ''} · All Branch Users`
+      ? `${effectiveTargetBranch}${effectiveTargetBranchCode ? ` (#${effectiveTargetBranchCode})` : ''} · All Branch Users`
       : resolvedRecipients.length === 1
       ? `${getCallingName(resolvedRecipients[0], 'Staff Member')} (${resolvedRecipients[0].branch || effectiveTargetBranch})`
       : `${resolvedRecipients.length} Selected Users (${effectiveTargetBranch === 'ALL' ? 'Multi-Branch' : effectiveTargetBranch})`;
 
   const id = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
+  const normalizedSenderId = (input.sender.id || 'admin').trim().slice(0, 128);
 
   const notificationRecord: AppNotification = {
     id,
     heading: cleanHeading.slice(0, 160),
     body: cleanBody.slice(0, 4000),
     priority: input.priority,
-    ...(input.imageUrl?.trim() ? { imageUrl: input.imageUrl.trim() } : {}),
+    ...(cleanImageUrl ? { imageUrl: cleanImageUrl } : {}),
     targetScope: effectiveScope,
     targetLabel: targetLabel.slice(0, 200),
     ...(effectiveTargetBranch !== 'ALL' ? { targetBranch: effectiveTargetBranch.slice(0, 120) } : {}),
-    ...(input.targetBranchCode?.trim() ? { targetBranchCode: input.targetBranchCode.trim().slice(0, 40) } : {}),
+    ...(effectiveTargetBranchCode ? { targetBranchCode: effectiveTargetBranchCode.slice(0, 40) } : {}),
     targetUserIds: resolvedUserIds,
     recipientCount: resolvedRecipients.length,
     sendViaApp: input.sendViaApp,
     sendViaEmail: input.sendViaEmail,
     emailDispatchStatus: input.sendViaEmail ? 'sent' : 'not_requested',
     emailDispatchedCount: 0,
-    senderId: input.sender.id,
+    senderId: normalizedSenderId,
     senderName: getCallingName(input.sender, 'Administrator').slice(0, 120),
-    ...(input.sender.email ? { senderEmail: input.sender.email.slice(0, 160) } : {}),
-    senderRole: input.isSuperAdmin ? 'super_admin' : input.sender.role || 'admin',
+    ...(input.sender.email ? { senderEmail: input.sender.email.trim().slice(0, 160) } : {}),
+    senderRole: normalizeSenderRoleForRules(input.sender.role, input.isSuperAdmin),
     senderBranch: (senderBranch || 'Head Office').slice(0, 120),
     readBy: [],
     readReceipts: {},
@@ -654,20 +1121,26 @@ export async function sendNotification(
     }
   }
 
+  pendingCreates.set(id, {
+    record: notificationRecord,
+    expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
+  });
+
   const docPath = `${NOTIFICATIONS_COLLECTION}/${id}`;
   try {
     await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(notificationRecord));
   } catch (error) {
+    pendingCreates.delete(id);
     handleFirestoreError(error, OperationType.WRITE, docPath);
   }
 
   // Broadcast immediately to local shared subscribers so UI reflects the new notification without waiting
   const baseList =
     sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-  const nextList = [
-    notificationRecord,
-    ...baseList.filter((item) => item.id !== notificationRecord.id),
-  ].slice(0, 150);
+  const nextList = reconcileWithPending(
+    [notificationRecord, ...baseList.filter((item) => item.id !== notificationRecord.id)],
+    false
+  );
   broadcastSharedNotifications(nextList, [notificationRecord]);
 
   await recordAuditLog({
@@ -688,7 +1161,7 @@ export async function sendNotification(
       emailFailedCount: input.sendViaEmail ? emailFailedCount : 0,
       recipientCount: resolvedRecipients.length,
     },
-  });
+  }).catch(() => {});
 
   return {
     notification: notificationRecord,
@@ -706,14 +1179,17 @@ export type ReaderProfileSummary = Pick<
 export async function markNotificationAsRead(
   notificationId: string,
   userId?: string | null,
-  readerProfile?: ReaderProfileSummary | null
+  readerProfile?: ReaderProfileSummary | null,
+  extraUserIds?: (string | null | undefined)[]
 ): Promise<void> {
-  if (!notificationId || !userId) return;
-  const docPath = `${NOTIFICATIONS_COLLECTION}/${notificationId}`;
+  const allUserIds = getUserCandidateIds(userId, ...(extraUserIds || []));
+  if (!notificationId || allUserIds.length === 0) return;
+
+  const primaryUserId = allUserIds[0];
   const readAt = new Date().toISOString();
   const displayReaderName = getCallingName(readerProfile, '').slice(0, 120);
   const receipt: NotificationReadReceipt = {
-    userId,
+    userId: primaryUserId,
     readAt,
     ...(displayReaderName ? { userName: displayReaderName } : {}),
     ...(readerProfile?.employeeNumber || readerProfile?.pfNumber
@@ -726,51 +1202,82 @@ export async function markNotificationAsRead(
     ...(readerProfile?.branch ? { userBranch: readerProfile.branch.slice(0, 120) } : {}),
   };
 
+  // Pin in pendingReads so in-flight snapshots never revert the notification back to Unread
+  pendingReads.set(notificationId, {
+    userIds: allUserIds,
+    primaryUserId,
+    receipt,
+    expiresAt: Date.now() + OPTIMISTIC_READ_TTL_MS,
+  });
+
   // Update local cache & active subscribers optimistically for instant UI feedback
+  let existingReceipts: Record<string, NotificationReadReceipt> | null = null;
   try {
     const cached =
       sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
     if (cached.length > 0) {
-      const nextCached = cached.map((item) => {
-        if (item.id !== notificationId) return item;
-        const nextReadBy = Array.from(new Set([...(item.readBy || []), userId]));
-        const existingReceipt = item.readReceipts?.[userId];
-        return {
-          ...item,
-          readBy: nextReadBy,
-          readReceipts: {
-            ...(item.readReceipts || {}),
-            [userId]: existingReceipt || receipt,
-          },
-        };
-      });
+      const target = cached.find((item) => item.id === notificationId);
+      existingReceipts = target?.readReceipts || null;
+      const nextCached = cached.map((item) =>
+        item.id === notificationId
+          ? applyReadEntry(item, allUserIds, primaryUserId, receipt)
+          : item
+      );
       broadcastSharedNotifications(nextCached, []);
     }
   } catch {
     // ignore local cache error
   }
 
-  try {
-    await updateDoc(
-      doc(db, NOTIFICATIONS_COLLECTION, notificationId),
-      new FieldPath('readBy'),
-      arrayUnion(userId),
-      new FieldPath('readReceipts', userId),
-      sanitizeFirestoreData(receipt)
+  // If this notification is still only in the local pending system queue, mark it read there too
+  const pendingSys = readPendingSystemWrites();
+  if (pendingSys.some((item) => item.id === notificationId)) {
+    const updatedPendingSys = pendingSys.map((item) =>
+      item.id === notificationId
+        ? applyReadEntry(item, allUserIds, primaryUserId, receipt)
+        : item
     );
-  } catch (error) {
-    console.warn('Could not mark notification read:', docPath, error);
+    writePendingSystemWrites(updatedPendingSys);
+    return;
+  }
+
+  const persisted = await persistReadReceiptToFirestore(
+    notificationId,
+    allUserIds,
+    primaryUserId,
+    receipt,
+    existingReceipts
+  );
+
+  if (!persisted) {
+    const existingPendingReads = readPendingReadWrites().filter(
+      (r) => r.notificationId !== notificationId
+    );
+    writePendingReadWrites([
+      ...existingPendingReads,
+      { notificationId, userIds: allUserIds, primaryUserId, receipt },
+    ]);
   }
 }
 
 export async function markAllNotificationsAsRead(
   notifications: AppNotification[],
   userId?: string | null,
-  readerProfile?: ReaderProfileSummary | null
-): Promise<void> {
-  if (!userId) return;
-  const unread = notifications.filter((n) => isNotificationUnreadForUser(n, userId));
-  await Promise.all(unread.map((n) => markNotificationAsRead(n.id, userId, readerProfile)));
+  readerProfile?: ReaderProfileSummary | null,
+  extraUserIds?: (string | null | undefined)[]
+): Promise<number> {
+  const allUserIds = getUserCandidateIds(userId, ...(extraUserIds || []));
+  if (allUserIds.length === 0) return 0;
+
+  const unread = notifications.filter(
+    (n) => isAppVisibleNotification(n) && isNotificationUnreadForUser(n, allUserIds[0], allUserIds.slice(1))
+  );
+  if (unread.length === 0) return 0;
+
+  await Promise.all(
+    unread.map((n) => markNotificationAsRead(n.id, allUserIds[0], readerProfile, allUserIds.slice(1)))
+  );
+  return unread.length;
 }
 
 export interface NotificationRecipientReceipt {
@@ -826,8 +1333,6 @@ export function getNotificationReadSummary(
     ...Object.keys(receiptMap),
   ]);
 
-  // For non-user-specific broadcasts created with legacy sender auto-read (no receipt entry),
-  // avoid counting sender as a recipient open unless they are explicitly in targetSet & have a receipt or no other targets exist.
   const validReaderIds = Array.from(rawReaders).filter((readerId) => {
     if (!readerId) return false;
     if (
@@ -843,7 +1348,6 @@ export function getNotificationReadSummary(
 
   const validReaderSet = new Set(validReaderIds);
 
-  // Include any targeted user + any unexpected reader
   const combinedIds = Array.from(new Set([...targetIds, ...validReaderIds]));
   const recipients: NotificationRecipientReceipt[] = combinedIds.map((uid) => {
     const profile = userMap.get(uid);
@@ -851,7 +1355,9 @@ export function getNotificationReadSummary(
     const hasRead = validReaderSet.has(uid);
     return {
       userId: uid,
-      name: profile ? getCallingName(profile, receipt?.userName || 'Staff Member') : (receipt?.userName || 'Staff Member'),
+      name: profile
+        ? getCallingName(profile, receipt?.userName || 'Staff Member')
+        : receipt?.userName || 'Staff Member',
       pfNumber: receipt?.userPfNumber || profile?.employeeNumber || profile?.pfNumber,
       branch: receipt?.userBranch || profile?.branch || notification.targetBranch,
       hasRead,
@@ -907,20 +1413,35 @@ export async function deleteNotificationById(
     throw new Error('Only the notification sender or a Super Admin can delete this notification.');
   }
 
+  const prevList =
+    sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
+
+  // Optimistically hide and pin against in-flight snapshots
+  pendingDeletes.set(notification.id, Date.now() + OPTIMISTIC_DELETE_TTL_MS);
+  pendingCreates.delete(notification.id);
+  pendingReads.delete(notification.id);
+  writePendingSystemWrites(
+    readPendingSystemWrites().filter((item) => item.id !== notification.id)
+  );
+  writePendingReadWrites(
+    readPendingReadWrites().filter((item) => item.notificationId !== notification.id)
+  );
+
+  removeNotificationFromCache(notification.id);
+  broadcastSharedNotifications(
+    prevList.filter((item) => item.id !== notification.id),
+    []
+  );
+
   const docPath = `${NOTIFICATIONS_COLLECTION}/${notification.id}`;
   try {
     await deleteDoc(doc(db, NOTIFICATIONS_COLLECTION, notification.id));
   } catch (error) {
+    // Roll back optimistic delete if Firestore rejected the operation
+    pendingDeletes.delete(notification.id);
+    broadcastSharedNotifications(prevList, []);
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }
-
-  removeNotificationFromCache(notification.id);
-  const currentList =
-    sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-  broadcastSharedNotifications(
-    currentList.filter((item) => item.id !== notification.id),
-    []
-  );
 
   await recordAuditLog({
     action: 'NOTIFICATION_DELETE',
@@ -972,7 +1493,11 @@ export async function compressNotificationImage(
           dataUrl = canvas.toDataURL('image/jpeg', quality);
         }
         if (dataUrl.length > maxChars) {
-          reject(new Error('Image is too large even after compression. Please pick a smaller image or paste an image URL.'));
+          reject(
+            new Error(
+              'Image is too large even after compression. Please pick a smaller image or paste an image URL.'
+            )
+          );
           return;
         }
         resolve(dataUrl);

@@ -33,6 +33,7 @@ import { showIslandError } from '../utils/dynamicIslandBus';
 interface NotificationDetailModalProps {
   notification: AppNotification | null;
   currentUserId?: string | null;
+  extraUserIds?: string[];
   currentUserProfile?: (ReaderProfileSummary & Partial<UserProfile>) | null;
   isAdminView?: boolean;
   allUsers?: UserProfile[];
@@ -44,6 +45,7 @@ interface NotificationDetailModalProps {
 export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = ({
   notification,
   currentUserId,
+  extraUserIds,
   currentUserProfile,
   isAdminView = false,
   allUsers,
@@ -72,9 +74,12 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
     setShowRecipientList(true);
   }, [notification?.id]);
 
+  const isSystemNotif = isSystemNotification(notification);
+  const showAdminReceipts = Boolean(isAdminView && notification && !isSystemNotif);
+
   // If opened outside NotificationCenter (e.g. from LiveNotificationToast) by an admin, load user directory for recipient breakdown
   useEffect(() => {
-    if (!notification || !isAdminView || (allUsers && allUsers.length > 0)) {
+    if (!showAdminReceipts || (allUsers && allUsers.length > 0)) {
       return;
     }
     const unsub = onSnapshot(
@@ -90,14 +95,14 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
       () => {}
     );
     return () => unsub();
-  }, [notification?.id, isAdminView, allUsers]);
+  }, [notification?.id, showAdminReceipts, allUsers]);
 
   const effectiveUsers = allUsers && allUsers.length > 0 ? allUsers : fallbackUsers;
 
   const readSummary = useMemo(() => {
-    if (!notification || !isAdminView) return null;
+    if (!notification || !showAdminReceipts) return null;
     return getNotificationReadSummary(notification, effectiveUsers);
-  }, [notification, isAdminView, effectiveUsers]);
+  }, [notification, showAdminReceipts, effectiveUsers]);
 
   const filteredRecipients = useMemo(() => {
     if (!readSummary) return [];
@@ -117,18 +122,24 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
   if (!notification) return null;
 
   const priorityMeta = getPriorityMeta(notification.priority);
-  const hasReadInDb = hasUserReadNotification(notification, currentUserId);
+  const allCandidateIds = [currentUserId, ...(extraUserIds || [])].filter(Boolean) as string[];
+  const hasReadInDb = hasUserReadNotification(notification, currentUserId, extraUserIds);
   const hasRead = hasReadInDb || Boolean(optimisticReadAt);
-  const readAtIso = getUserReadTimestamp(notification, currentUserId) || optimisticReadAt;
+  const readAtIso =
+    getUserReadTimestamp(notification, currentUserId, extraUserIds) || optimisticReadAt;
   const isSenderBroadcast =
-    Boolean(currentUserId) &&
-    notification.senderId === currentUserId &&
+    allCandidateIds.length > 0 &&
+    allCandidateIds.includes(notification.senderId) &&
     notification.targetScope !== 'users';
   const isRecipientOfNotification =
-    Boolean(currentUserId) &&
+    allCandidateIds.length > 0 &&
     !isSenderBroadcast &&
-    (isNotificationForUser(notification, (currentUserProfile as UserProfile) || null, currentUserId || '') ||
-      (notification.targetUserIds || []).includes(currentUserId || ''));
+    (isNotificationForUser(
+      notification,
+      (currentUserProfile as UserProfile) || null,
+      extraUserIds?.[0] || currentUserId || ''
+    ) ||
+      allCandidateIds.some((id) => (notification.targetUserIds || []).includes(id)));
 
   const handleMarkRead = async () => {
     if (!currentUserId || hasRead || isMarkingRead) return;
@@ -136,7 +147,12 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
     try {
       const nowIso = new Date().toISOString();
       setOptimisticReadAt(nowIso);
-      await markNotificationAsRead(notification.id, currentUserId, currentUserProfile);
+      await markNotificationAsRead(
+        notification.id,
+        currentUserId,
+        currentUserProfile,
+        extraUserIds
+      );
     } finally {
       setIsMarkingRead(false);
     }
@@ -252,8 +268,8 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
             {notification.body}
           </div>
 
-          {/* Admin Read-Receipt Summary Section */}
-          {isAdminView && readSummary && (
+          {/* Admin Read-Receipt Summary Section (hidden for personal automated System alerts) */}
+          {showAdminReceipts && readSummary && (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 hc-light:border-black/30 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

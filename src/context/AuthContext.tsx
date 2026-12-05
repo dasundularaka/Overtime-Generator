@@ -388,6 +388,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       void sendSystemNotification({
         userId: profile.id || cred.user.uid,
+        extraUserIds: [cred.user.uid],
         userName: getCallingName(profile, 'Team Member'),
         userBranch: profile.branch || '',
         heading: 'New Sign-In Detected',
@@ -835,6 +836,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       void sendSystemNotification({
         userId: finalProfile.id,
+        extraUserIds: [auth.currentUser?.uid],
         userName: getCallingName(finalProfile, 'Team Member'),
         userBranch: finalProfile.branch || '',
         heading: 'New Sign-In Detected',
@@ -1420,6 +1422,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       void sendSystemNotification({
         userId: updatedProfile.id,
+        extraUserIds: [auth.currentUser?.uid],
         userName: getCallingName(updatedProfile, 'Team Member'),
         userBranch: updatedProfile.branch || '',
         heading: wasFirstTimeSetup ? 'Password Setup Completed' : 'Password Changed',
