@@ -417,10 +417,13 @@ export async function generateOvertimePdf(
       if (r.isHoliday && !r.isHolidayOverride) return false;
 
       if (isOutOfPocket) {
-        const hasTimes = Boolean(r.startTime?.trim() && r.endTime?.trim());
-        const hasOpAmount = (r.daysPaymentAmount || 0) > 0;
-        const hasDuration = (r.totalWorkMinutes || r.totalMinutes || 0) > 0;
-        return hasTimes || hasOpAmount || hasDuration;
+        const isLegacyOpRow =
+          r.opAmount === undefined &&
+          (r.totalMinutes || 0) === 0 &&
+          (r.daysPaymentAmount || 0) > 0;
+        const hasClaimableOp = (r.totalMinutes || 0) >= 15;
+        const hasOpAmount = (r.opAmount || 0) > 0 || isLegacyOpRow;
+        return hasClaimableOp || hasOpAmount;
       }
 
       const isSat = r.dayOfWeek === 'Sat' || (r.date ? getDayOfWeek(r.date) === 'Sat' : false);
@@ -463,17 +466,26 @@ export async function generateOvertimePdf(
       let rowValues: Array<{ col: typeof cols.date | undefined; val: string }> = [];
 
       if (isOutOfPocket) {
-        // Isolated Out of Pocket Form 10610 row layout — NEVER applies OT hourly rates, Saturday Day's Pay, or Col A/B
+        // Isolated Out of Pocket Form 10610 row layout — NEVER allocates Day's Pay or Col A/B
         let rowAmountRs = '';
         let rowAmountCts = '';
-        const dayAmt = (row.daysPaymentAmount || 0) > 0 ? Number(row.daysPaymentAmount) : 0;
+        const isLegacyOpRow =
+          row.opAmount === undefined &&
+          (row.totalMinutes || 0) === 0 &&
+          (row.daysPaymentAmount || 0) > 0;
+        const dayAmt =
+          row.opAmount !== undefined && row.opAmount !== null
+            ? Math.max(0, Number(row.opAmount) || 0)
+            : (row.daysPaymentAmount || 0) > 0
+            ? Number(row.daysPaymentAmount)
+            : 0;
         if (dayAmt > 0) {
           const rInt = Math.floor(dayAmt);
           const rCts = Math.round((dayAmt - rInt) * 100);
           rowAmountRs = rInt.toLocaleString('en-US');
           rowAmountCts = String(rCts).padStart(2, '0');
         }
-        const workedMins = row.totalWorkMinutes || row.totalMinutes || 0;
+        const opMins = isLegacyOpRow ? (row.totalWorkMinutes || 0) : (row.totalMinutes || 0);
 
         rowValues = [
           { col: cols.date, val: row.date ? row.date.split('-').slice(1).join('/') : '' },
@@ -484,7 +496,7 @@ export async function generateOvertimePdf(
           { col: cols.endTime, val: row.endTime ? `${row.endTime}${row.isOvernight ? '*' : ''}` : '' },
           {
             col: cols.totalHours,
-            val: workedMins > 0 ? formatMinutesToTime(workedMins, 'hhmm') : (row.totalFormatted || ''),
+            val: opMins > 0 ? formatMinutesToTime(opMins, 'hhmm') : (row.totalFormatted || ''),
           },
           { col: cols.amountRs, val: rowAmountRs },
           { col: cols.amountCts, val: rowAmountCts },

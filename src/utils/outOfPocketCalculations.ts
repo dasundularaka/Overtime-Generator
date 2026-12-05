@@ -1,5 +1,14 @@
 import { OvertimeRow } from '../types';
-import { formatMinutesToTime, timeStringToMinutes } from './timeCalculations';
+import { formatMinutesToTime, getDayOfWeek, timeStringToMinutes } from './timeCalculations';
+
+/** OP starts 1 hour (60 mins) after an assigned shift end time on working weekdays. */
+export const OP_SHIFT_GRACE_MINUTES = 60;
+/** OP is calculated in completed 15-minute increments. */
+export const OP_INCREMENT_STEP = 15;
+/** OP strictly exceeding 2 hours (120 mins) requires Manager Approval. */
+export const OP_MANAGER_APPROVAL_THRESHOLD_MINUTES = 120;
+/** Weekend & holiday OP rate multiplier. */
+export const OP_WEEKEND_HOLIDAY_MULTIPLIER = 1.5;
 
 export interface OutOfPocketDurationResult {
   durationMinutes: number;
@@ -7,12 +16,67 @@ export interface OutOfPocketDurationResult {
   isOvernight: boolean;
 }
 
+export interface OutOfPocketRowCalculationInput {
+  startTime: string;
+  endTime: string;
+  /** True for Saturdays, Sundays, and Holidays (when worked via override). */
+  isOtherDay: boolean;
+  /** Assigned shift end time ("HH:MM"). When omitted/blank on weekdays, full worked duration counts. */
+  shiftEndTime?: string;
+  /** Role OP hourly rate in Rs. */
+  opRate?: number;
+  displayFormat?: 'hhmm' | 'decimal';
+}
+
+export interface OutOfPocketRowCalculationResult {
+  totalWorkMinutes: number;
+  rawOpMinutes: number;
+  opMinutes: number;
+  opFormatted: string;
+  isOvernight: boolean;
+  hasAssignedShift: boolean;
+  opStartCutoffFormatted: string | null;
+  multiplier: 1 | 1.5;
+  opAmount: number;
+  requiresManagerApproval: boolean;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
+}
+
 /**
- * Isolated duration calculator for Monthly Out of Pocket Allowance (Form 10610).
- * Strictly separated from Form 10756 Overtime rules:
- * - Does NOT apply 08:00 - 16:45 shift cutoffs
- * - Does NOT apply 15-minute OT stepping
- * - Does NOT apply late attendance penalties or daily OT caps
+ * Computes the weekday OP start cutoff ("HH:MM") given an assigned shift end time ("HH:MM"),
+ * which is strictly +1 hour (60 minutes) after shift end (e.g. 16:45 -> 17:45).
+ */
+export function getOpShiftCutoffTime(shiftEndTime?: string): string | null {
+  const clean = (shiftEndTime || '').trim();
+  if (!clean || !/^\d{1,2}:\d{2}$/.test(clean)) return null;
+  const shiftEndMin = timeStringToMinutes(clean);
+  if (!Number.isFinite(shiftEndMin)) return null;
+  const cutoffWrapped = (shiftEndMin + OP_SHIFT_GRACE_MINUTES) % 1440;
+  const hh = String(Math.floor(cutoffWrapped / 60)).padStart(2, '0');
+  const mm = String(cutoffWrapped % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/**
+ * Formats a 24h "HH:MM" time string into concise 12h display (e.g. "17:45" -> "5:45 PM").
+ */
+export function formatTimeShort12h(timeStr?: string | null): string {
+  const clean = (timeStr || '').trim();
+  if (!clean || !/^\d{1,2}:\d{2}$/.test(clean)) return '';
+  const [hStr, mStr] = clean.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return clean;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+/**
+ * Raw worked duration calculator (overnight-safe) kept for general OP duration display.
  */
 export function calculateOutOfPocketDuration(
   startTime: string,
@@ -33,7 +97,7 @@ export function calculateOutOfPocketDuration(
   let durationMinutes = 0;
 
   if (endMin < startMin) {
-    durationMinutes = (1440 - startMin) + endMin;
+    durationMinutes = 1440 - startMin + endMin;
     isOvernight = true;
   } else {
     durationMinutes = Math.max(0, endMin - startMin);
@@ -46,45 +110,214 @@ export function calculateOutOfPocketDuration(
   };
 }
 
+/**
+ * Full Out of Pocket (Form 10610) row calculator:
+ * - Weekday with assigned shift: OP begins +1 hour after shift end (e.g. 16:45 -> 17:45).
+ * - Weekday without assigned shift: Full worked duration counts toward OP.
+ * - Weekend / Holiday: Full worked duration counts toward OP at 1.5x OP rate.
+ * - Always stepped in completed 15-minute blocks (`Math.floor(raw / 15) * 15`).
+ * - No daily maximum hour cap.
+ * - Strictly > 02:00 hours (> 120 mins) requires Manager Approval.
+ * - Day's Pay is NEVER allocated for OP claims.
+ */
+export function calculateOutOfPocketRow({
+  startTime,
+  endTime,
+  isOtherDay,
+  shiftEndTime,
+  opRate = 0,
+  displayFormat = 'hhmm',
+}: OutOfPocketRowCalculationInput): OutOfPocketRowCalculationResult {
+  const cleanShiftEnd = (shiftEndTime || '').trim();
+  const hasAssignedShift = Boolean(cleanShiftEnd && /^\d{1,2}:\d{2}$/.test(cleanShiftEnd));
+  const opStartCutoffFormatted = hasAssignedShift ? getOpShiftCutoffTime(cleanShiftEnd) : null;
+  const multiplier: 1 | 1.5 = isOtherDay ? OP_WEEKEND_HOLIDAY_MULTIPLIER : 1;
+
+  if (!startTime || !endTime) {
+    return {
+      totalWorkMinutes: 0,
+      rawOpMinutes: 0,
+      opMinutes: 0,
+      opFormatted: formatMinutesToTime(0, displayFormat),
+      isOvernight: false,
+      hasAssignedShift,
+      opStartCutoffFormatted,
+      multiplier,
+      opAmount: 0,
+      requiresManagerApproval: false,
+    };
+  }
+
+  const startMin = timeStringToMinutes(startTime);
+  const endMin = timeStringToMinutes(endTime);
+  const isOvernight = endMin < startMin;
+  const effectiveEndMin = isOvernight ? endMin + 1440 : endMin;
+  const totalWorkMinutes = Math.max(0, effectiveEndMin - startMin);
+
+  let rawOpMinutes = 0;
+  if (isOtherDay) {
+    // Weekends & holidays: full worked duration at 1.5x
+    rawOpMinutes = totalWorkMinutes;
+  } else if (hasAssignedShift) {
+    // Working weekday with an assigned shift: OP begins 1 hour after shift end
+    const shiftEndMin = timeStringToMinutes(cleanShiftEnd);
+    const cutoffMin = shiftEndMin + OP_SHIFT_GRACE_MINUTES;
+    if (effectiveEndMin > cutoffMin) {
+      rawOpMinutes = Math.max(0, effectiveEndMin - Math.max(startMin, cutoffMin));
+    } else {
+      rawOpMinutes = 0;
+    }
+  } else {
+    // Working weekday without an assigned shift: full worked duration at 1x
+    rawOpMinutes = totalWorkMinutes;
+  }
+
+  const opMinutes = Math.floor(rawOpMinutes / OP_INCREMENT_STEP) * OP_INCREMENT_STEP;
+  const safeRate = Math.max(0, Number(opRate) || 0);
+  const opAmount = opMinutes > 0 && safeRate > 0
+    ? roundCurrency((opMinutes / 60) * safeRate * multiplier)
+    : 0;
+
+  return {
+    totalWorkMinutes,
+    rawOpMinutes,
+    opMinutes,
+    opFormatted: formatMinutesToTime(opMinutes, displayFormat),
+    isOvernight,
+    hasAssignedShift,
+    opStartCutoffFormatted,
+    multiplier,
+    opAmount,
+    requiresManagerApproval: opMinutes > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES,
+  };
+}
+
+export function isOpRowNonWorkingDay(row: OvertimeRow): boolean {
+  const dow = row.dayOfWeek || (row.date ? getDayOfWeek(row.date) : '');
+  return dow === 'Sat' || dow === 'Sun' || Boolean(row.isWeekend) || Boolean(row.isHoliday);
+}
+
+export function getOpRowAmount(row: OvertimeRow): number {
+  if (row.opAmount !== undefined && row.opAmount !== null) {
+    return Math.max(0, Number(row.opAmount) || 0);
+  }
+  // Legacy fallback for previously saved OP claims before dedicated opAmount existed
+  return Math.max(0, Number(row.daysPaymentAmount || 0));
+}
+
+export function isOpRowClaimable(row: OvertimeRow): boolean {
+  if (!row || row.isLeave) return false;
+  if (row.isHoliday && !row.isHolidayOverride) return false;
+  const isLegacy =
+    row.opAmount === undefined &&
+    (row.totalMinutes || 0) === 0 &&
+    (row.daysPaymentAmount || 0) > 0;
+  return (row.totalMinutes || 0) >= OP_INCREMENT_STEP || (row.opAmount || 0) > 0 || isLegacy;
+}
+
 export interface OutOfPocketSummary {
   loggedDaysCount: number;
+  weekdayDaysCount: number;
+  nonWorkingDaysCount: number;
+  weekdayMinutes: number;
+  nonWorkingMinutes: number;
+  weekdayFormatted: string;
+  nonWorkingFormatted: string;
+  weekdayDecimalHours: number;
+  nonWorkingDecimalHours: number;
+  totalOpMinutes: number;
   totalWorkMinutes: number;
   totalHoursFormatted: string;
   totalDecimalHours: number;
+  weekdayAmountRs: number;
+  nonWorkingAmountRs: number;
   totalAmountRs: number;
+  overTwoHourCount: number;
+  unapprovedOverTwoHourCount: number;
 }
 
 /**
- * Computes summary totals strictly from Out of Pocket rows without invoking
- * any Form 10756 Overtime hourly rates, Day's Pay rules, or Col A / Col B logic.
+ * Computes summary totals strictly from Out of Pocket rows (Form 10610).
+ * Never allocates Day's Pay or merges Form 10756 OT rules.
  */
 export function summarizeOutOfPocketRows(
   rows: OvertimeRow[],
   displayFormat: 'hhmm' | 'decimal' = 'hhmm'
 ): OutOfPocketSummary {
-  const activeRows = rows.filter(r => {
-    if (!r || r.isLeave) return false;
-    if (r.isHoliday && !r.isHolidayOverride) return false;
-    const hasTimes = Boolean((r.startTime || '').trim() && (r.endTime || '').trim());
-    const hasAmount = (r.daysPaymentAmount || 0) > 0;
-    return hasTimes || hasAmount || (r.totalWorkMinutes || 0) > 0;
-  });
+  let loggedDaysCount = 0;
+  let weekdayDaysCount = 0;
+  let nonWorkingDaysCount = 0;
+  let weekdayMinutes = 0;
+  let nonWorkingMinutes = 0;
+  let totalWorkMinutes = 0;
+  let weekdayAmountRaw = 0;
+  let nonWorkingAmountRaw = 0;
+  let overTwoHourCount = 0;
+  let unapprovedOverTwoHourCount = 0;
 
-  const totalWorkMinutes = activeRows.reduce(
-    (sum, r) => sum + Math.max(0, r.totalWorkMinutes || r.totalMinutes || 0),
-    0
-  );
+  for (const r of rows) {
+    if (!r || r.isLeave) continue;
+    if (r.isHoliday && !r.isHolidayOverride) continue;
 
-  const totalAmountRs =
-    Math.round(
-      activeRows.reduce((sum, r) => sum + Math.max(0, Number(r.daysPaymentAmount || 0)), 0) * 100
-    ) / 100;
+    if ((r.totalWorkMinutes || 0) > 0) {
+      totalWorkMinutes += Math.max(0, r.totalWorkMinutes || 0);
+    }
+
+    if (!isOpRowClaimable(r)) continue;
+
+    const isLegacy =
+      r.opAmount === undefined &&
+      (r.totalMinutes || 0) === 0 &&
+      (r.daysPaymentAmount || 0) > 0;
+    const opMins = isLegacy
+      ? Math.max(0, r.totalWorkMinutes || 0)
+      : Math.max(0, r.totalMinutes || 0);
+    const amt = getOpRowAmount(r);
+    const nonWorking =
+      r.opMultiplier !== undefined ? r.opMultiplier === 1.5 : isOpRowNonWorkingDay(r);
+
+    loggedDaysCount += 1;
+    if (nonWorking) {
+      nonWorkingDaysCount += 1;
+      nonWorkingMinutes += opMins;
+      nonWorkingAmountRaw += amt;
+    } else {
+      weekdayDaysCount += 1;
+      weekdayMinutes += opMins;
+      weekdayAmountRaw += amt;
+    }
+
+    if (!isLegacy && opMins > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES) {
+      overTwoHourCount += 1;
+      if (!r.opApprovedByManager) {
+        unapprovedOverTwoHourCount += 1;
+      }
+    }
+  }
+
+  const totalOpMinutes = weekdayMinutes + nonWorkingMinutes;
+  const weekdayAmountRs = roundCurrency(weekdayAmountRaw);
+  const nonWorkingAmountRs = roundCurrency(nonWorkingAmountRaw);
+  const totalAmountRs = roundCurrency(weekdayAmountRaw + nonWorkingAmountRaw);
 
   return {
-    loggedDaysCount: activeRows.length,
+    loggedDaysCount,
+    weekdayDaysCount,
+    nonWorkingDaysCount,
+    weekdayMinutes,
+    nonWorkingMinutes,
+    weekdayFormatted: formatMinutesToTime(weekdayMinutes, displayFormat),
+    nonWorkingFormatted: formatMinutesToTime(nonWorkingMinutes, displayFormat),
+    weekdayDecimalHours: parseFloat((weekdayMinutes / 60).toFixed(2)),
+    nonWorkingDecimalHours: parseFloat((nonWorkingMinutes / 60).toFixed(2)),
+    totalOpMinutes,
     totalWorkMinutes,
-    totalHoursFormatted: formatMinutesToTime(totalWorkMinutes, displayFormat),
-    totalDecimalHours: parseFloat((totalWorkMinutes / 60).toFixed(2)),
+    totalHoursFormatted: formatMinutesToTime(totalOpMinutes, displayFormat),
+    totalDecimalHours: parseFloat((totalOpMinutes / 60).toFixed(2)),
+    weekdayAmountRs,
+    nonWorkingAmountRs,
     totalAmountRs,
+    overTwoHourCount,
+    unapprovedOverTwoHourCount,
   };
 }

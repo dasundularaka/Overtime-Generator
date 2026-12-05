@@ -33,6 +33,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ModernSelect } from './ModernSelect';
+import { ModernDatePicker } from './ModernDatePicker';
 import {
   collection,
   doc,
@@ -80,8 +81,14 @@ import {
   getClaimTypeFormMeta,
 } from '../utils/defaultTemplate';
 import {
-  calculateOutOfPocketDuration,
+  calculateOutOfPocketRow,
   summarizeOutOfPocketRows,
+  getOpShiftCutoffTime,
+  formatTimeShort12h,
+  getOpRowAmount,
+  isOpRowClaimable,
+  OP_INCREMENT_STEP,
+  OP_MANAGER_APPROVAL_THRESHOLD_MINUTES,
 } from '../utils/outOfPocketCalculations';
 import {
   getActiveTemplate,
@@ -213,7 +220,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const validationBannerRef = useRef<HTMLDivElement | null>(null);
   const rowElementRefs = useRef<Record<string, HTMLElement | null>>({});
   const reasonInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const dateInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const dateInputRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Clean up any active animation frames / timers on unmount
   useEffect(() => {
@@ -307,6 +314,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   );
   const [otPaymentDueB, setOtPaymentDueB] = useState<number | ''>(
     toSafeRate(initialClaim?.otPaymentDueB)
+  );
+  const [opRate, setOpRate] = useState<number | ''>(
+    initialClaim?.opRate !== undefined ? toSafeRate(initialClaim.opRate) : ''
   );
   const [lastMonthRates, setLastMonthRates] = useState<{
     hourlyRate?: number;
@@ -752,7 +762,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const baseHalfDay = detectHalfDaySession(safeStart, safeEnd, userShiftEndTime || GENERAL_SHIFT_END);
     const hasRelevantActivity = Boolean(
       safeEnd ||
-      (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
+      (isOpClaim && (safeStart || (r.opAmount || 0) > 0 || (r.daysPaymentAmount || 0) > 0)) ||
       (!isOpClaim && safeStart && safeStart !== defaultStart)
     );
     const isLate = hasRelevantActivity && isTimeInLateWindow(safeStart);
@@ -791,6 +801,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate: false,
         isUnapprovedEarlyDep: false,
+        isUnapprovedOpOverTwoHours: false,
         isLateEarlyLimitExceeded: false,
         isHalfDayConflict: false,
         isHalfDayOutError: false,
@@ -840,16 +851,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const isUnapprovedEarlyDep = attendanceFlags.isEarlyDep && !isEarlyExceeds && !isApprovedByMgr;
 
     if (isOpClaim) {
-      // Form 10610 (OP) isolated row validation — plus Manager Approval & Half Day enforcement
+      // Form 10610 (OP) isolated row validation — plus >2h OP Manager Approval, Late/Early & Half Day enforcement
       const isMissingTimeOut = hasStartTime && !hasEndTime;
       const isMissingTimeIn = !hasStartTime && hasEndTime;
       const isZeroDuration = Boolean(hasStartTime && hasEndTime && safeStartTime === safeEndTime);
-      const hasOpWork = (r.totalWorkMinutes || 0) > 0 || (r.daysPaymentAmount || 0) > 0;
+      const isClaimableOpRow = isOpRowClaimable(r);
       const isMissingReason = Boolean(
-        hasStartTime && hasEndTime && hasOpWork && !safeReason.trim()
+        hasStartTime && hasEndTime && isClaimableOpRow && !safeReason.trim()
       );
       const isDuplicateDate = Boolean(safeDate && (dateOccurrences.get(safeDate) || 0) > 1);
       const isHolidayNotOverridden = Boolean(isHol && !r.isHolidayOverride && hasTimes);
+      const isUnapprovedOpOverTwoHours = Boolean(
+        !(isHol && !r.isHolidayOverride) &&
+        (r.totalMinutes || 0) > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES &&
+        !Boolean(r.opApprovedByManager)
+      );
 
       const issues: string[] = [];
       let friendlyMessage: string | null = null;
@@ -923,10 +939,17 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           focusTarget = 'endTime';
         }
       }
+      if (isUnapprovedOpOverTwoHours) {
+        issues.push('OP > 2h (Approval Required)');
+        if (!friendlyMessage) {
+          friendlyMessage = 'OP exceeding 02:00 hours requires Manager Approval. Tick "Approved by Manager" to continue.';
+          focusTarget = 'endTime';
+        }
+      }
       if (isMissingReason) {
         issues.push('Duties Required');
         if (!friendlyMessage) {
-          friendlyMessage = 'Please describe the duties / nature of work for this entry.';
+          friendlyMessage = 'Please describe the duties / nature of work for this OP entry.';
           focusTarget = 'reason';
         }
       }
@@ -957,6 +980,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isSatShortHours: false,
         isUnapprovedLate,
         isUnapprovedEarlyDep,
+        isUnapprovedOpOverTwoHours,
         isLateEarlyLimitExceeded,
         isHalfDayConflict,
         isHalfDayOutError,
@@ -1119,6 +1143,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isSatShortHours,
       isUnapprovedLate,
       isUnapprovedEarlyDep,
+      isUnapprovedOpOverTwoHours: false,
       isLateEarlyLimitExceeded,
       isHalfDayConflict,
       isHalfDayOutError,
@@ -1253,6 +1278,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     };
   }, [isOpClaim, isTargetUserRatesLocked, isRoleLocked, userRelevantRole, targetProfile]);
 
+  // Role OP hourly rate & assigned shift cutoff (+1 hour after shift end for working weekdays)
+  const resolvedRoleOpRate = useMemo(() => {
+    const val = Number(userRelevantRole?.opRate || 0);
+    return Number.isFinite(val) && val >= 0 ? Math.round(val * 100) / 100 : 0;
+  }, [userRelevantRole]);
+
+  const effectiveOpRate = useMemo(() => {
+    if (opRate !== '' && Number.isFinite(Number(opRate)) && Number(opRate) >= 0) {
+      return Number(opRate);
+    }
+    return resolvedRoleOpRate;
+  }, [opRate, resolvedRoleOpRate]);
+
+  const opAssignedShiftStart = useMemo(() => {
+    const raw = toSafeStr(targetProfile?.shiftStartTime).trim();
+    return /^\d{1,2}:\d{2}$/.test(raw) ? raw : '';
+  }, [targetProfile?.shiftStartTime]);
+
+  const opAssignedShiftEnd = useMemo(() => {
+    const raw = toSafeStr(targetProfile?.shiftEndTime).trim();
+    return /^\d{1,2}:\d{2}$/.test(raw) ? raw : '';
+  }, [targetProfile?.shiftEndTime]);
+
+  const opShiftCutoffTime = useMemo(
+    () => (opAssignedShiftEnd ? getOpShiftCutoffTime(opAssignedShiftEnd) : null),
+    [opAssignedShiftEnd]
+  );
+
   // Visible rows for user-friendly Card View filtering
   const visibleCardRows = useMemo(() => {
     return rows
@@ -1266,7 +1319,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         }
         if (cardFilter === 'claimed') {
           if (isOpClaim) {
-            return !row.isLeave && !(isRowHoliday(row) && !row.isHolidayOverride) && ((row.totalWorkMinutes || 0) > 0 || (row.daysPaymentAmount || 0) > 0);
+            return !row.isLeave && !(isRowHoliday(row) && !row.isHolidayOverride) && isOpRowClaimable(row);
           }
           const isSatRow = row.dayOfWeek === 'Sat' || getDayOfWeek(row.date) === 'Sat';
           const isHolRow = isRowHoliday(row);
@@ -1692,6 +1745,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setDaysPay(toSafeRate(initialClaim.daysPay));
       setHourlyRateNonWorkingDays(toSafeRate(initialClaim.hourlyRateNonWorkingDays));
       setOtPaymentDueB(toSafeRate(initialClaim.otPaymentDueB));
+      setOpRate(initialClaim.opRate !== undefined ? toSafeRate(initialClaim.opRate) : '');
       setActiveClaimId(toSafeStr(initialClaim.id));
       setActiveClaimNumber(toSafeStr(initialClaim.claimNumber));
       if (initialClaim.status === 'draft') {
@@ -1728,13 +1782,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setClaimType(nextClaimType);
 
       if (nextClaimType === 'OP') {
-        // Strictly isolate OP (Form 10610) from Form 10756 OT limits, shift times, and rates
+        // Isolate OP (Form 10610) from Form 10756 OT limits, OT rates, and Day's Pay;
+        // preserve assigned duty shift times when present so OP starts +1h after shift end.
         setIsSpecialAssignedOt(false);
         setTotalRemuneration('');
         setHourlyRate('');
         setDaysPay('');
         setHourlyRateNonWorkingDays('');
         setOtPaymentDueB('');
+        setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime, GENERAL_SHIFT_START));
+        setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime, GENERAL_SHIFT_END));
+        if (isNewContext) {
+          setOpRate(resolvedRoleOpRate > 0 ? resolvedRoleOpRate : '');
+        }
       } else {
         setMaxOtLimitHours(
           typeof targetProfile.maxOtHoursPerDay === 'number' && Number.isFinite(targetProfile.maxOtHoursPerDay)
@@ -1779,6 +1839,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setDaysPay(lockedFixedRates.daysPay);
     setHourlyRateNonWorkingDays(0);
   }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim, isAdmin, isSuperAdmin]);
+
+  // Keep OP hourly rate synced to the user's assigned role rate unless Super Admin manually overrode or viewing a submitted snapshot
+  useEffect(() => {
+    if (!isOpClaim) return;
+    if (initialClaim && initialClaim.status !== 'draft') {
+      if (initialClaim.opRate === undefined && resolvedRoleOpRate > 0 && opRate === '') {
+        setOpRate(resolvedRoleOpRate);
+      }
+      return;
+    }
+    if (isSuperAdmin && hasRateOverrideRef.current) return;
+    setOpRate(resolvedRoleOpRate);
+  }, [isOpClaim, resolvedRoleOpRate, initialClaim, isSuperAdmin]);
 
   // Fetch & display Last Month's submitted OT rates for reference in New Claim (only for rates-unlocked users)
   useEffect(() => {
@@ -2202,6 +2275,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.lateNote = '';
         target.isDaysPayment = false;
         target.daysPaymentAmount = 0;
+        target.opAmount = 0;
+        target.opMultiplier = undefined;
+        target.opApprovedByManager = false;
         target.approvedByManager = false;
         target.halfDaySession = null;
         target.halfDayLeaveType = undefined;
@@ -2231,6 +2307,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.totalMinutes = 0;
         target.totalFormatted = '';
         target.isDaysPayment = false;
+        target.daysPaymentAmount = 0;
+        target.opAmount = 0;
+        target.opMultiplier = undefined;
+        target.opApprovedByManager = false;
         target.isCapped = false;
         target.lateDeductionMinutes = 0;
         target.isLateDisqualified = false;
@@ -2275,18 +2355,31 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             target.halfDayLeaveType = undefined;
           }
           if (isOpClaim) {
-            const dur = calculateOutOfPocketDuration(target.startTime, target.endTime);
-            target.totalWorkMinutes = dur.durationMinutes;
-            target.rawOtMinutes = 0;
-            target.totalMinutes = dur.durationMinutes;
-            target.totalFormatted = formatMinutesToTime(dur.durationMinutes, otDisplayFormat);
-            target.isOvernight = dur.isOvernight;
+            const opCalc = calculateOutOfPocketRow({
+              startTime: target.startTime,
+              endTime: target.endTime,
+              isOtherDay: isSat,
+              shiftEndTime: opAssignedShiftEnd || undefined,
+              opRate: effectiveOpRate,
+              displayFormat: otDisplayFormat,
+            });
+            target.totalWorkMinutes = opCalc.totalWorkMinutes;
+            target.rawOtMinutes = opCalc.rawOpMinutes;
+            target.totalMinutes = opCalc.opMinutes;
+            target.totalFormatted = opCalc.opFormatted;
+            target.isOvernight = opCalc.isOvernight;
             target.isCapped = false;
             target.uncappedMinutes = 0;
             target.lateDeductionMinutes = 0;
             target.isLateDisqualified = false;
             target.lateNote = '';
             target.isDaysPayment = false;
+            target.daysPaymentAmount = 0;
+            target.opAmount = opCalc.opAmount;
+            target.opMultiplier = opCalc.multiplier;
+            if (!opCalc.requiresManagerApproval) {
+              target.opApprovedByManager = false;
+            }
           } else {
             const isSpecial = isSpecialAssignedOt || !!target.isSpecialAssignment;
             const calc = calculateShiftOvertime(
@@ -2399,6 +2492,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         lateNote: '',
         isDaysPayment: false,
         daysPaymentAmount: 0,
+        opAmount: 0,
+        opMultiplier: undefined,
+        opApprovedByManager: false,
         approvedByManager: false,
         halfDaySession: null,
         halfDayLeaveType: undefined,
@@ -2448,19 +2544,35 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.totalFormatted = '';
         target.isDaysPayment = false;
         target.daysPaymentAmount = 0;
+        target.opAmount = 0;
+        target.opMultiplier = undefined;
+        target.opApprovedByManager = false;
         const holName = holidayMap.get(target.date)?.name || (isSun ? 'Sunday' : 'Holiday');
         target.reason = defaultHolidayReason.trim() ? defaultHolidayReason.trim() : holName;
       }
 
       if (target.startTime && target.endTime) {
         if (isOpClaim) {
-          const dur = calculateOutOfPocketDuration(target.startTime, target.endTime);
-          target.totalWorkMinutes = dur.durationMinutes;
-          target.rawOtMinutes = 0;
-          target.totalMinutes = dur.durationMinutes;
-          target.totalFormatted = formatMinutesToTime(dur.durationMinutes, otDisplayFormat);
-          target.isOvernight = dur.isOvernight;
+          const opCalc = calculateOutOfPocketRow({
+            startTime: target.startTime,
+            endTime: target.endTime,
+            isOtherDay: isOther,
+            shiftEndTime: opAssignedShiftEnd || undefined,
+            opRate: effectiveOpRate,
+            displayFormat: otDisplayFormat,
+          });
+          target.totalWorkMinutes = opCalc.totalWorkMinutes;
+          target.rawOtMinutes = opCalc.rawOpMinutes;
+          target.totalMinutes = opCalc.opMinutes;
+          target.totalFormatted = opCalc.opFormatted;
+          target.isOvernight = opCalc.isOvernight;
           target.isDaysPayment = false;
+          target.daysPaymentAmount = 0;
+          target.opAmount = opCalc.opAmount;
+          target.opMultiplier = opCalc.multiplier;
+          if (!opCalc.requiresManagerApproval) {
+            target.opApprovedByManager = false;
+          }
         } else {
           const isSpecial = isDaysPayOnlyNonWorking && isOther ? false : (isSpecialAssignedOt || !!target.isSpecialAssignment);
           if (isDaysPayOnlyNonWorking && isOther) {
@@ -2600,7 +2712,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
       if (field === 'daysPaymentAmount') {
         const parsedAmt = Number(value);
-        target.daysPaymentAmount = Number.isFinite(parsedAmt) && parsedAmt >= 0 ? parsedAmt : 0;
+        target.daysPaymentAmount = isOpClaim ? 0 : (Number.isFinite(parsedAmt) && parsedAmt >= 0 ? parsedAmt : 0);
+        updated[index] = target;
+        return updated;
+      }
+
+      if (field === 'opApprovedByManager') {
+        target.opApprovedByManager = Boolean(value);
         updated[index] = target;
         return updated;
       }
@@ -2717,21 +2835,33 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const forceQuotaFirstHalfDay = isFirstQuotaHd && !hdDetection?.isFirstSessionTriggered;
 
       if (isOpClaim) {
-        // Isolated OP (Form 10610) duration computation — zero Form 10756 OT calculations
-        const dur = calculateOutOfPocketDuration(target.startTime, target.endTime);
-        target.totalWorkMinutes = dur.durationMinutes;
-        target.rawOtMinutes = 0;
-        target.totalMinutes = dur.durationMinutes;
-        target.totalFormatted = (effectiveIsHoliday && !isHolOverride)
-          ? ''
-          : formatMinutesToTime(dur.durationMinutes, otDisplayFormat);
-        target.isOvernight = dur.isOvernight;
+        // OP (Form 10610) rules: +1h after assigned shift end on weekdays (1x), full hours on wknd/hol (1.5x), 15-min steps, no limit, no Day's Pay
+        const opCalc = calculateOutOfPocketRow({
+          startTime: target.startTime,
+          endTime: target.endTime,
+          isOtherDay: isOther,
+          shiftEndTime: opAssignedShiftEnd || undefined,
+          opRate: effectiveOpRate,
+          displayFormat: otDisplayFormat,
+        });
+        const isLockedHoliday = effectiveIsHoliday && !isHolOverride;
+        target.totalWorkMinutes = isLockedHoliday ? 0 : opCalc.totalWorkMinutes;
+        target.rawOtMinutes = isLockedHoliday ? 0 : opCalc.rawOpMinutes;
+        target.totalMinutes = isLockedHoliday ? 0 : opCalc.opMinutes;
+        target.totalFormatted = isLockedHoliday ? '' : opCalc.opFormatted;
+        target.isOvernight = isLockedHoliday ? false : opCalc.isOvernight;
         target.isCapped = false;
         target.uncappedMinutes = 0;
         target.lateDeductionMinutes = 0;
         target.isLateDisqualified = false;
         target.lateNote = '';
         target.isDaysPayment = false;
+        target.daysPaymentAmount = 0;
+        target.opAmount = isLockedHoliday ? 0 : opCalc.opAmount;
+        target.opMultiplier = opCalc.multiplier;
+        if (isLockedHoliday || !opCalc.requiresManagerApproval) {
+          target.opApprovedByManager = false;
+        }
         target.isSpecialAssignment = false;
 
         updated[index] = target;
@@ -2947,23 +3077,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         }
 
         if (isOpClaim) {
-          const dur = calculateOutOfPocketDuration(row.startTime, row.endTime);
+          const opCalc = calculateOutOfPocketRow({
+            startTime: row.startTime,
+            endTime: row.endTime,
+            isOtherDay: isOther,
+            shiftEndTime: opAssignedShiftEnd || undefined,
+            opRate: effectiveOpRate,
+            displayFormat: otDisplayFormat,
+          });
           return {
             ...row,
             halfDaySession: syncedHalfDaySession,
             halfDayLeaveType: syncedHalfDayLeaveType,
             halfDayReason: syncedHalfDayReason,
-            totalWorkMinutes: dur.durationMinutes,
-            rawOtMinutes: 0,
-            totalMinutes: dur.durationMinutes,
-            totalFormatted: formatMinutesToTime(dur.durationMinutes, otDisplayFormat),
-            isOvernight: dur.isOvernight,
+            totalWorkMinutes: opCalc.totalWorkMinutes,
+            rawOtMinutes: opCalc.rawOpMinutes,
+            totalMinutes: opCalc.opMinutes,
+            totalFormatted: opCalc.opFormatted,
+            isOvernight: opCalc.isOvernight,
             isCapped: false,
             uncappedMinutes: 0,
             lateDeductionMinutes: 0,
             isLateDisqualified: false,
             lateNote: '',
             isDaysPayment: false,
+            daysPaymentAmount: 0,
+            opAmount: opCalc.opAmount,
+            opMultiplier: opCalc.multiplier,
+            opApprovedByManager: opCalc.requiresManagerApproval ? Boolean(row.opApprovedByManager) : false,
             isSpecialAssignment: false,
           };
         }
@@ -3002,7 +3143,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         };
       })
     );
-  }, [maxOtLimitHours, otDisplayFormat, holidayMap, holidaysLoaded, userShiftEndTime, userShiftStartTime, isSpecialAssignedOt, isOpClaim, isDaysPayOnlyNonWorking]);
+  }, [maxOtLimitHours, otDisplayFormat, holidayMap, holidaysLoaded, userShiftEndTime, userShiftStartTime, isSpecialAssignedOt, isOpClaim, isDaysPayOnlyNonWorking, effectiveOpRate, opAssignedShiftEnd]);
 
   // Keep all rows' Half Day session & OT note in sync whenever monthly combined Late/Early Dep. quota status shifts across dates
   useEffect(() => {
@@ -3310,7 +3451,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         !(isRowHoliday(r) && !r.isHolidayOverride) &&
         ((r.totalWorkMinutes || 0) > 0 ||
           (r.totalMinutes || 0) > 0 ||
-          (isOpClaim && (r.daysPaymentAmount || 0) > 0))
+          (isOpClaim && ((r.opAmount || 0) > 0 || (r.daysPaymentAmount || 0) > 0)))
     ).length;
   }, [rows, holidayMap, isOpClaim]);
 
@@ -3318,7 +3459,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return rows.filter(r => {
       if (r.isLeave || !isWeekdayWorkingDay(r)) return false;
       if (isOpClaim) {
-        return (r.totalWorkMinutes || 0) > 0 || (r.daysPaymentAmount || 0) > 0;
+        return (r.totalMinutes || 0) >= OP_INCREMENT_STEP || isOpRowClaimable(r);
       }
       // Standard OT policy: working-day OT is calculated in 15-minute increments (minimum 15 mins required to claim)
       return (r.totalMinutes || 0) >= 15;
@@ -3398,7 +3539,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const summary = useMemo(() => {
     if (isOpClaim) {
       return {
-        totalMinutes: opSummary.totalWorkMinutes,
+        totalMinutes: opSummary.totalOpMinutes,
         totalHoursFormatted: opSummary.totalHoursFormatted,
         totalDecimalHours: opSummary.totalDecimalHours,
         colAMinutes: 0,
@@ -3517,9 +3658,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     if (isOpClaim) {
-      if (opSummary.totalWorkMinutes <= 0 && opSummary.totalAmountRs <= 0) {
+      if (opSummary.totalOpMinutes <= 0 && opSummary.totalAmountRs <= 0) {
         setValidationError(
-          'No Out of Pocket entries recorded yet. Enter worked times or an allowance amount on at least one day.'
+          opShiftCutoffTime
+            ? `No claimable Out of Pocket hours recorded yet (on working weekdays, OP begins 1 hour after shift end at ${opShiftCutoffTime} in 15-minute steps).`
+            : 'No claimable Out of Pocket hours recorded yet (minimum 15 minutes required).'
         );
         scrollToErrorTarget({ type: 'timesheet' });
         return false;
@@ -3572,11 +3715,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isHol && !r.isHolidayOverride) return false;
 
     if (isOpClaim) {
-      return Boolean(
-        (r.totalWorkMinutes || 0) > 0 ||
-        (r.daysPaymentAmount || 0) > 0 ||
-        (Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim()))
-      );
+      return isOpRowClaimable(r);
     }
 
     const safeDate = toSafeStr(r.date);
@@ -3640,19 +3779,27 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     );
 
     if (isOpClaim) {
-      // Strictly isolated Form 10610 Out of Pocket record (zero Form 10756 OT rates/rules)
+      // Strictly isolated Form 10610 Out of Pocket record — NO Day's Pay ever allocated
       const opRecordSummary = summarizeOutOfPocketRows(activeRows, otDisplayFormat);
       return {
         ...commonBase,
         claimType: 'OP',
         templateId: OP_TEMPLATE_ID,
+        opRate: effectiveOpRate,
+        opWeekdayMinutes: opRecordSummary.weekdayMinutes,
+        opNonWorkingMinutes: opRecordSummary.nonWorkingMinutes,
+        opWeekdayPayment: opRecordSummary.weekdayAmountRs,
+        opNonWorkingPayment: opRecordSummary.nonWorkingAmountRs,
+        daysPayCount: 0,
+        daysPayTotal: 0,
         rows: activeRows.map(r => ({
           ...r,
           isSpecialAssignment: false,
           isDaysPayment: false,
+          daysPaymentAmount: 0,
         })),
         timesheetSnapshotRows: snapshotRows,
-        totalMinutes: opRecordSummary.totalWorkMinutes,
+        totalMinutes: opRecordSummary.totalOpMinutes,
         totalHoursFormatted: opRecordSummary.totalHoursFormatted,
         totalDecimalHours: opRecordSummary.totalDecimalHours,
         otDaysCount: opRecordSummary.loggedDaysCount,
@@ -3819,6 +3966,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           hdlt: r.halfDayLeaveType || '',
           hdr: r.halfDayReason || '',
           abm: Boolean(r.approvedByManager),
+          opabm: Boolean(r.opApprovedByManager),
+          opa: r.opAmount || 0,
         })),
         snapHd: (draftClaim.timesheetSnapshotRows || [])
           .filter(r => r.isLeave || r.halfDaySession || r.halfDayLeaveType)
@@ -3826,6 +3975,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         tot: draftClaim.totalMinutes,
         hr: draftClaim.hourlyRate,
         dp: draftClaim.daysPay,
+        opr: draftClaim.opRate,
         rem: draftClaim.totalRemuneration,
       });
 
@@ -4519,29 +4669,118 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
       {/* Collapsible Rates / OP Allowance Bar */}
       {isOpClaim ? (
-        <div className="rounded-2xl p-4 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
-              <Banknote className="w-4 h-4" />
+        <div className="rounded-2xl p-3.5 sm:p-4 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
+                <Banknote className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
+                    Out of Pocket Allowance Rates (Form 10610)
+                  </h3>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                    No Day&apos;s Pay
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5 leading-relaxed">
+                  {opAssignedShiftEnd && opShiftCutoffTime ? (
+                    <>
+                      Assigned shift{' '}
+                      <strong className="font-mono text-slate-700 dark:text-slate-200">
+                        {opAssignedShiftStart || '08:00'}&ndash;{opAssignedShiftEnd}
+                      </strong>{' '}
+                      &bull; Weekday OP starts after{' '}
+                      <strong className="font-mono text-emerald-700 dark:text-emerald-300">
+                        {opShiftCutoffTime} ({formatTimeShort12h(opShiftCutoffTime)})
+                      </strong>
+                    </>
+                  ) : (
+                    <>No shift assigned &bull; Weekday OP calculates on full worked duration</>
+                  )}
+                  {' '}&bull; 15-min steps &bull; No limit (&gt;2h requires Manager approval).
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
-                Monthly Out of Pocket Allowance (Form 10610)
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5">
-                Isolated OP rules active under {claimFormMeta.templateName}. Daily overtime caps do not apply.
-              </p>
+
+            <div className="shrink-0 bg-emerald-50 dark:bg-emerald-950/60 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 rounded-xl px-3.5 py-2 text-right">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300">
+                Total OP Allowance
+              </span>
+              <span className="text-base sm:text-lg font-bold text-emerald-900 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-100 font-mono tabular-nums">
+                Rs. {opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
             </div>
           </div>
 
-          <div className="shrink-0 bg-emerald-50 dark:bg-emerald-950/60 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 rounded-xl px-4 py-2 text-right">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300">
-              Logged OP Amount
-            </span>
-            <span className="text-base sm:text-lg font-bold text-emerald-900 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-100 font-mono tabular-nums">
-              Rs. {opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
+          {/* One-line OP Rates Strip */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
+            <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-slate-50/70 dark:bg-slate-800/50 hc-dark:bg-black px-2.5 sm:px-3 py-2 space-y-1">
+              <div className="flex items-center justify-between gap-1 min-w-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
+                  Weekday OP (1&times;)
+                </span>
+                {isSuperAdmin && Number(effectiveOpRate) !== Number(resolvedRoleOpRate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hasRateOverrideRef.current = false;
+                      setOpRate(resolvedRoleOpRate);
+                      markUserModified();
+                    }}
+                    className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+                {!isSuperAdmin && (
+                  <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                )}
+              </div>
+              {isSuperAdmin ? (
+                <div className="relative">
+                  <span className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-[11px] sm:text-xs pointer-events-none">Rs.</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={opRate === '' || !Number.isFinite(Number(opRate)) ? '' : opRate}
+                    onChange={e => {
+                      hasRateOverrideRef.current = true;
+                      setOpRate(toSafeRate(e.target.value));
+                      markUserModified();
+                    }}
+                    placeholder="0.00"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1 pl-7 sm:pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+              ) : (
+                <div className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums py-1 text-xs sm:text-sm truncate">
+                  Rs. {effectiveOpRate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 rounded-xl border border-amber-200/80 dark:border-amber-800/60 hc-dark:border-white hc-amber:border-amber-400 bg-amber-50/50 dark:bg-amber-950/25 hc-dark:bg-black px-2.5 sm:px-3 py-2 space-y-1">
+              <span className="block font-semibold text-amber-900 dark:text-amber-200 text-[11px] truncate">
+                Weekend &amp; Holiday (1.5&times;)
+              </span>
+              <div className="font-mono font-bold text-amber-950 dark:text-amber-100 tabular-nums py-1 text-xs sm:text-sm truncate">
+                Rs. {(effectiveOpRate * 1.5).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr
+              </div>
+            </div>
           </div>
+
+          {effectiveOpRate <= 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                No OP hourly rate is configured for role <strong>{designation || 'this user'}</strong> yet.{' '}
+                {isSuperAdmin ? 'Enter a rate above or set it in Role Admin.' : 'Ask a Super Admin to set the OP rate in Role Admin.'}
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         /* Compact Two-Entry Overtime Payment Rates Island with Last Month Rates Reference */
@@ -4772,20 +5011,42 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
           {isOpClaim ? (
             <div className="space-y-2 tabular-nums">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs text-slate-500 dark:text-slate-400">Worked Duration</span>
-                <span className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                  {opSummary.totalHoursFormatted}{' '}
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    ({opSummary.totalDecimalHours}h)
-                  </span>
-                </span>
-              </div>
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-baseline justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Total Allowance</span>
-                <span className="text-base font-bold text-emerald-700 dark:text-emerald-400 hc-amber:text-amber-200 font-mono">
-                  Rs. {opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
+              <div className="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
+                <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80 min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 truncate">
+                    Weekday 1&times;
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                    {opSummary.weekdayFormatted}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                    Rs. {opSummary.weekdayAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div className="p-2 rounded-xl bg-amber-50/60 dark:bg-amber-950/35 hc-dark:bg-neutral-900 border border-amber-200/70 dark:border-amber-800/60 min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300 truncate">
+                    Wknd/Hol 1.5&times;
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                    {opSummary.nonWorkingFormatted}
+                  </div>
+                  <div className="text-[10px] text-amber-700/90 dark:text-amber-300/80 font-mono truncate">
+                    Rs. {opSummary.nonWorkingAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div className="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/50 hc-dark:bg-neutral-900 border border-emerald-200/80 dark:border-emerald-800/60 min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 truncate">
+                    Total OP
+                  </div>
+                  <div className="mt-0.5 text-sm sm:text-base font-bold text-emerald-950 dark:text-white hc-amber:text-amber-200">
+                    {opSummary.totalHoursFormatted}
+                  </div>
+                  <div className="text-[10px] text-emerald-700/90 dark:text-emerald-300/80 truncate">
+                    {opSummary.totalDecimalHours}h
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -4853,7 +5114,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 border border-slate-200/70 dark:border-slate-700/80">
               <div
                 className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate"
-                title={isOpClaim ? 'Working days with logged Out-of-Pocket entries' : 'Working-day entries with >= 15 mins claimable OT'}
+                title={isOpClaim ? 'Working-day entries with >= 15 mins claimable OP' : 'Working-day entries with >= 15 mins claimable OT'}
               >
                 Can be claimed
               </div>
@@ -4865,17 +5126,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               </div>
             </div>
 
-            <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 hc-dark:bg-neutral-900 border border-amber-200/80 dark:border-amber-800/60">
-              <div
-                className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 truncate"
-                title="Allocated Days Pay"
-              >
-                Allocated Days Pay
+            {isOpClaim ? (
+              <div className="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 border border-emerald-200/80 dark:border-emerald-800/60">
+                <div
+                  className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 truncate"
+                  title="Weekend & Holiday OP days (1.5x rate — no Day's Pay for OP)"
+                >
+                  Wknd / Hol OP
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1">
+                  <span className="text-lg font-bold text-emerald-900 dark:text-emerald-200">
+                    {opSummary.nonWorkingDaysCount}
+                  </span>
+                  <span className="text-[10px] text-emerald-700/75 dark:text-emerald-300/75 truncate">1.5&times;</span>
+                </div>
               </div>
-              <div className="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-200">
-                {isOpClaim ? opSummary.loggedDaysCount : summary.daysPayCount}
+            ) : (
+              <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 hc-dark:bg-neutral-900 border border-amber-200/80 dark:border-amber-800/60">
+                <div
+                  className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 truncate"
+                  title="Allocated Days Pay"
+                >
+                  Allocated Days Pay
+                </div>
+                <div className="mt-0.5 text-lg font-bold text-amber-900 dark:text-amber-200">
+                  {summary.daysPayCount}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -5237,18 +5515,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               #{index + 1}
                             </span>
 
-                            <input
+                            <ModernDatePicker
                               ref={el => {
                                 dateInputRefs.current[row.id] = el;
                               }}
-                              type="date"
+                              size="xs"
                               value={toSafeStr(row.date)}
-                              onChange={e => updateRowField(index, 'date', e.target.value)}
-                              className={`font-mono tabular-nums text-xs font-semibold px-2 py-1 rounded-lg border bg-white dark:bg-slate-800 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+                              onChange={nextDate => updateRowField(index, 'date', nextDate)}
+                              lockToMonth={{ year: claimYear, monthIndex: claimMonthIndex }}
+                              modalTitle={`Select Date — ${claimMonth} ${claimYear}`}
+                              ariaLabel={`Row ${index + 1} Date`}
+                              placeholder="YYYY-MM-DD"
+                              error={Boolean(hasVisualIssue && val.isDuplicateDate)}
+                              className="w-[128px] sm:w-[136px] shrink-0"
+                              triggerClassName={
                                 hasVisualIssue && val.isDuplicateDate
-                                  ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 ring-1 ring-rose-400'
-                                  : 'border-slate-200 dark:border-slate-700'
-                              }`}
+                                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
+                                  : 'bg-white dark:bg-slate-800'
+                              }
                             />
 
                             <span
@@ -5830,6 +6114,43 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 );
                               })()}
 
+                              {/* OP > 2 Hours Manager Approval Gate */}
+                              {isOpClaim &&
+                                !(isHol && !row.isHolidayOverride) &&
+                                (row.totalMinutes || 0) > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES && (
+                                  <div
+                                    className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
+                                      row.opApprovedByManager
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/30 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                        : 'bg-amber-50 dark:bg-amber-950/45 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100 hc-dark:bg-neutral-900 hc-dark:border-white hc-dark:text-white hc-amber:bg-amber-950/40 hc-amber:border-amber-400 hc-amber:text-amber-200'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-white font-bold text-[10px] shrink-0 ${
+                                          row.opApprovedByManager ? 'bg-emerald-600' : 'bg-amber-600'
+                                        }`}
+                                      >
+                                        OP &gt; 2h
+                                      </span>
+                                      <span className="font-semibold">
+                                        {row.opApprovedByManager
+                                          ? `Manager approved (${formatMinutesToTime(row.totalMinutes || 0, otDisplayFormat)} OP)`
+                                          : 'Over 02:00h OP — Manager approval required'}
+                                      </span>
+                                    </div>
+                                    <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(row.opApprovedByManager)}
+                                        onChange={e => updateRowField(index, 'opApprovedByManager', e.target.checked)}
+                                        className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-amber-400 dark:border-amber-600 cursor-pointer"
+                                      />
+                                      <span>Approved by Manager</span>
+                                    </label>
+                                  </div>
+                                )}
+
                             {/* Friendly Inline Error Guidance */}
                             {hasVisualIssue && val.friendlyMessage && (
                               <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 text-[11px] space-y-2">
@@ -5914,31 +6235,52 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               </div>
                             )}
 
+                            {isOpClaim &&
+                              !isLeave &&
+                              !(isHol && !row.isHolidayOverride) &&
+                              Boolean(row.startTime && row.endTime) &&
+                              (row.totalWorkMinutes || 0) > 0 &&
+                              (row.totalMinutes || 0) < OP_INCREMENT_STEP && (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                                  {!isOther && opShiftCutoffTime
+                                    ? `OP starts after ${opShiftCutoffTime} / <15m OP (00:00 OP) — will not print on sheet`
+                                    : '<15m OP (00:00 OP) — will not print on sheet'}
+                                </div>
+                              )}
+
                             {/* 4. Card Bottom Strip */}
                             {isOpClaim ? (
                               <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap text-xs">
                                 <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
                                   {row.totalWorkMinutes > 0 ? (
-                                    <span className="text-[11px] font-mono font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/60">
-                                      {formatMinutesToTime(row.totalWorkMinutes, otDisplayFormat)} worked
+                                    <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                                      {formatMinutesToTime(row.totalWorkMinutes, 'hhmm')} worked
                                     </span>
                                   ) : (
                                     <span className="text-[11px] text-slate-400 dark:text-slate-500">No hours logged</span>
                                   )}
+
+                                  {(row.totalMinutes || 0) >= OP_INCREMENT_STEP && (
+                                    <span
+                                      className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                                        (row.opMultiplier ?? (isOther ? 1.5 : 1)) === 1.5
+                                          ? 'text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800/70'
+                                          : 'text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800/70'
+                                      }`}
+                                    >
+                                      {formatMinutesToTime(row.totalMinutes || 0, otDisplayFormat)} OP ({(row.opMultiplier ?? (isOther ? 1.5 : 1)) === 1.5 ? '1.5×' : '1×'})
+                                    </span>
+                                  )}
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Rs.</span>
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    disabled={isHol && !row.isHolidayOverride}
-                                    value={row.daysPaymentAmount ? row.daysPaymentAmount : ''}
-                                    onChange={e => updateRowField(index, 'daysPaymentAmount', e.target.value)}
-                                    placeholder="0.00"
-                                    className="w-24 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-mono tabular-nums font-bold text-slate-800 dark:text-white text-right focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-400"
-                                  />
+                                <div className="flex items-center gap-1 font-mono tabular-nums font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-lg">
+                                  <span className="text-[10px] uppercase opacity-80">Rs.</span>
+                                  <span>
+                                    {getOpRowAmount(row).toLocaleString('en-US', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}
+                                  </span>
                                 </div>
                               </div>
                             ) : (
@@ -6090,11 +6432,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           {isOpClaim ? (
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-slate-700 dark:text-slate-300 hc-amber:text-amber-100 hc-light:text-black tabular-nums">
               <span>
-                Logged Days: <strong className="text-emerald-700 dark:text-emerald-400 hc-dark:text-white hc-amber:text-amber-300">{opSummary.loggedDaysCount}</strong>
+                OP Days: <strong className="text-emerald-700 dark:text-emerald-400 hc-dark:text-white hc-amber:text-amber-300">{opSummary.loggedDaysCount}</strong>
               </span>
               <div className="h-3.5 w-px bg-slate-200 dark:bg-slate-700 hc-dark:bg-white/40 hc-amber:bg-amber-400/40 hidden sm:block" />
               <span>
-                Total Worked:{' '}
+                Total OP:{' '}
                 <strong className="text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black font-bold">{opSummary.totalHoursFormatted}</strong>{' '}
                 ({opSummary.totalDecimalHours}h)
               </span>
@@ -6276,8 +6618,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 { label: 'Claimant Name', value: employeeName },
                 { label: 'Claim Type', value: 'OP — Monthly Out of Pocket (Form 10610)' },
                 { label: 'Claim Period', value: `${claimMonth} ${claimYear}` },
-                { label: 'Worked Duration', value: `${opSummary.totalHoursFormatted} (${opSummary.totalDecimalHours}h)` },
-                { label: 'Logged Days', value: `${opSummary.loggedDaysCount} Days` },
+                { label: 'Claimable OP Hours', value: `${opSummary.totalHoursFormatted} (${opSummary.totalDecimalHours}h)` },
+                { label: 'OP Days', value: `${opSummary.loggedDaysCount} Days (${opSummary.weekdayDaysCount} wkdy · ${opSummary.nonWorkingDaysCount} wknd/hol)` },
                 {
                   label: 'Total Allowance Amount',
                   value: `Rs. ${opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
@@ -6320,8 +6662,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             ? [
                 { label: 'Claimant', value: employeeName },
                 { label: 'Claim Period', value: `${claimMonth} ${claimYear}` },
-                { label: 'Worked Duration', value: `${opSummary.totalHoursFormatted} (${opSummary.totalDecimalHours} hrs)` },
-                { label: 'Logged Days', value: `${opSummary.loggedDaysCount} Days` },
+                { label: 'Claimable OP Hours', value: `${opSummary.totalHoursFormatted} (${opSummary.totalDecimalHours} hrs)` },
+                { label: 'OP Days', value: `${opSummary.loggedDaysCount} Days` },
+                {
+                  label: 'Total Allowance Amount',
+                  value: `Rs. ${opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                },
               ]
             : [
                 { label: 'Claimant', value: employeeName },

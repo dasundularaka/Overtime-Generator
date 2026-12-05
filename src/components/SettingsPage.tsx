@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ModernSelect } from './ModernSelect';
+import { ModernDatePicker } from './ModernDatePicker';
 import {
   Settings as SettingsIcon,
   Save,
@@ -4475,11 +4476,13 @@ export const SettingsPage: React.FC = () => {
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     <div className="md:col-span-3">
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">Date</label>
-                      <input
-                        type="date"
+                      <ModernDatePicker
+                        size="md"
                         value={quickHolidayDate}
-                        onChange={(e) => setQuickHolidayDate(e.target.value)}
-                        className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white tabular-nums"
+                        onChange={setQuickHolidayDate}
+                        modalTitle="Select Holiday Date"
+                        ariaLabel="Holiday Date"
+                        placeholder="Select date"
                       />
                     </div>
                     <div className="md:col-span-4">

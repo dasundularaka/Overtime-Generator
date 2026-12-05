@@ -48,6 +48,7 @@ export const RoleManagement: React.FC = () => {
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
   const [hourlyRateWorkingDays, setHourlyRateWorkingDays] = useState<number | ''>(0);
   const [daysPaymentNonWorkingDays, setDaysPaymentNonWorkingDays] = useState<number | ''>(0);
+  const [opRate, setOpRate] = useState<number | ''>(0);
   const [isLeaveOverrideEnabled, setIsLeaveOverrideEnabled] = useState<boolean>(false);
   const [leaveOverrides, setLeaveOverrides] = useState<Record<string, RoleLeaveOverride>>({});
 
@@ -108,6 +109,7 @@ export const RoleManagement: React.FC = () => {
     setIsRatesLocked(false);
     setHourlyRateWorkingDays(0);
     setDaysPaymentNonWorkingDays(0);
+    setOpRate(0);
     setIsLeaveOverrideEnabled(false);
     setLeaveOverrides(buildMergedOverrides());
     setFormError(null);
@@ -122,6 +124,7 @@ export const RoleManagement: React.FC = () => {
     setIsRatesLocked(Boolean(r.isRatesLocked));
     setHourlyRateWorkingDays(r.hourlyRateWorkingDays ?? 0);
     setDaysPaymentNonWorkingDays(r.daysPaymentNonWorkingDays ?? 0);
+    setOpRate(r.opRate ?? 0);
     setIsLeaveOverrideEnabled(Boolean(r.isLeaveOverrideEnabled));
     setLeaveOverrides(buildMergedOverrides(r.leaveOverrides));
     setFormError(null);
@@ -202,6 +205,13 @@ export const RoleManagement: React.FC = () => {
       }
     }
 
+    if (claimType === 'OP' && isSuperAdmin) {
+      if (opRate !== '' && (isNaN(Number(opRate)) || Number(opRate) < 0)) {
+        setFormError('Please enter a valid OP hourly rate (Rs. 0 or greater).');
+        return;
+      }
+    }
+
     let effectiveLeaveOverrideEnabled = Boolean(editingRole?.isLeaveOverrideEnabled);
     let effectiveLeaveOverrides = editingRole?.leaveOverrides;
 
@@ -250,6 +260,12 @@ export const RoleManagement: React.FC = () => {
           claimType === 'OT' && isRatesLocked
             ? 0
             : (editingRole?.hourlyRateNonWorkingDays ?? 0),
+        opRate:
+          claimType === 'OP'
+            ? isSuperAdmin
+              ? Math.round(Math.max(0, Number(opRate) || 0) * 100) / 100
+              : (editingRole?.opRate ?? 0)
+            : (editingRole?.opRate ?? 0),
         ...(editingRole?.specialHourlyRate !== undefined ? { specialHourlyRate: editingRole.specialHourlyRate } : {}),
         isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
         isLeaveOverrideEnabled: effectiveLeaveOverrideEnabled,
@@ -431,15 +447,36 @@ export const RoleManagement: React.FC = () => {
 
               {role.claimType === 'OP' ? (
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30">
-                  <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 space-y-1">
+                  <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
-                      <span>Monthly Out of Pocket (Form 10610)</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Banknote className="w-3.5 h-3.5 shrink-0" />
+                        <span>Out of Pocket (Form 10610)</span>
+                      </span>
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white">
-                        Isolated Rules
+                        No Day&apos;s Pay
                       </span>
                     </div>
-                    <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-relaxed">
-                      Assigned automatically to Form 10610. Form 10756 overtime rates and rules are not applied to OP roles.
+                    <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-900/90 hc-dark:bg-black border border-amber-200/80 dark:border-amber-800/70 hc-dark:border-white/50 px-2.5 py-1.5">
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">Weekday OP (1&times;)</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums">
+                          {Number(role.opRate || 0) > 0
+                            ? `Rs. ${Number(role.opRate || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h`
+                            : 'Not set'}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-white/90 dark:bg-slate-900/90 hc-dark:bg-black border border-amber-200/80 dark:border-amber-800/70 hc-dark:border-white/50 px-2.5 py-1.5">
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">Wknd / Hol (1.5&times;)</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 tabular-nums">
+                          {Number(role.opRate || 0) > 0
+                            ? `Rs. ${(Number(role.opRate || 0) * 1.5).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/h`
+                            : 'Not set'}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-amber-800/90 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-relaxed">
+                      +1h after assigned shift end &bull; 15-min steps &bull; No limit (&gt;2h needs Manager approval).
                     </p>
                   </div>
                 </div>
@@ -760,13 +797,53 @@ export const RoleManagement: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="p-4 bg-amber-50 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 rounded-2xl space-y-1.5 text-amber-950 dark:text-amber-100">
-                  <div className="flex items-center gap-2 font-bold text-xs text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
-                    <FileText className="w-4 h-4 text-amber-700 dark:text-amber-400 hc-amber:text-amber-300 shrink-0" />
-                    <span>Monthly Out of Pocket Allowance (Form 10610) — Separate Rules</span>
+                <div className="p-4 bg-amber-50 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-200 dark:border-amber-800 hc-dark:border-white hc-amber:border-amber-400 rounded-2xl space-y-3 text-amber-950 dark:text-amber-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-xs text-amber-900 dark:text-amber-200 hc-dark:text-white hc-amber:text-amber-200">
+                      <FileText className="w-4 h-4 text-amber-700 dark:text-amber-400 hc-amber:text-amber-300 shrink-0" />
+                      <span>Out of Pocket Allowance Rate (Form 10610)</span>
+                    </div>
+                    {!isSuperAdmin && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <ShieldAlert className="w-3 h-3" />
+                        Super Admin Only
+                      </span>
+                    )}
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                        OP Hourly Rate — Weekday (1&times;)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-2 text-slate-400 font-mono text-xs">Rs.</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          disabled={!isSuperAdmin}
+                          value={opRate}
+                          onChange={e =>
+                            setOpRate(e.target.value === '' ? '' : parseFloat(e.target.value))
+                          }
+                          placeholder="0.00"
+                          className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-slate-900 dark:text-white font-mono font-bold tabular-nums focus:border-amber-500 focus:ring-1 focus:ring-amber-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                        Weekend &amp; Holiday Rate (1.5&times;)
+                      </label>
+                      <div className="w-full rounded-xl border border-amber-200/90 dark:border-amber-800/80 bg-white/75 dark:bg-slate-900/70 py-2 px-3 text-amber-950 dark:text-amber-100 font-mono font-bold tabular-nums">
+                        Rs. {((Math.max(0, Number(opRate) || 0)) * 1.5).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / hr
+                      </div>
+                    </div>
+                  </div>
+
                   <p className="text-[11px] text-amber-800 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-relaxed">
-                    Form 10756 overtime rate matrices and lock rules are hidden and never merged into OP roles. Dedicated OP allowance rates and calculation rules can be configured separately once defined.
+                    Weekdays: OP calculates after <strong>1 hour</strong> past assigned shift end (hours &times; OP rate). Weekends &amp; holidays: hours &times; OP rate &times; 1.5. Calculated in 15-minute steps with no daily limit; over 2 hours requires Manager approval. Day&apos;s Pay is never allocated for OP.
                   </p>
                 </div>
               )}

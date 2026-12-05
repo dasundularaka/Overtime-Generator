@@ -480,13 +480,20 @@ export function buildAuthoritativeDateMap(
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
       if (yearFilter !== undefined && Number(dateStr.slice(0, 4)) !== yearFilter) continue;
 
+      const isLegacyOpClaimed =
+        claim.claimType === 'OP' &&
+        row.opAmount === undefined &&
+        (row.totalMinutes || 0) === 0 &&
+        (row.daysPaymentAmount || 0) > 0;
+
       const rowIsClaimed =
         claimedDateSet.has(dateStr) ||
         (!row.isLeave &&
-          ((row.totalMinutes || 0) > 0 ||
-            Boolean(row.isHolidayOverride && (row.totalWorkMinutes || 0) > 0) ||
-            Boolean(row.isDaysPayment && (row.totalWorkMinutes || 0) > 0) ||
-            (claim.claimType === 'OP' && ((row.totalWorkMinutes || 0) > 0 || (row.daysPaymentAmount || 0) > 0))));
+          (claim.claimType === 'OP'
+            ? (row.totalMinutes || 0) >= 15 || (row.opAmount || 0) > 0 || isLegacyOpClaimed
+            : (row.totalMinutes || 0) > 0 ||
+              Boolean(row.isHolidayOverride && (row.totalWorkMinutes || 0) > 0) ||
+              Boolean(row.isDaysPayment && (row.totalWorkMinutes || 0) > 0)));
 
       const incomingHasData =
         rowIsClaimed ||
@@ -494,6 +501,7 @@ export function buildAuthoritativeDateMap(
         Boolean(row.halfDaySession) ||
         (row.totalMinutes || 0) > 0 ||
         (row.totalWorkMinutes || 0) > 0 ||
+        (row.opAmount || 0) > 0 ||
         (row.daysPaymentAmount || 0) > 0 ||
         Boolean(row.endTime?.trim());
 

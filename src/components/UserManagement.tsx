@@ -117,6 +117,7 @@ export const UserManagement: React.FC = () => {
   const [maxOtHoursPerDay, setMaxOtHoursPerDay] = useState<number>(2.0);
   const [shiftStartTime, setShiftStartTime] = useState<string>('08:00');
   const [shiftEndTime, setShiftEndTime] = useState<string>('16:45');
+  const [hasAssignedShift, setHasAssignedShift] = useState<boolean>(false);
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
   const [hourlyRate, setHourlyRate] = useState<number | ''>('');
   const [daysPay, setDaysPay] = useState<number | ''>('');
@@ -277,6 +278,7 @@ export const UserManagement: React.FC = () => {
     setMaxOtHoursPerDay(2.0);
     setShiftStartTime('08:00');
     setShiftEndTime('16:45');
+    setHasAssignedShift(false);
     const initLocked = firstRole?.claimType !== 'OP' && Boolean(firstRole?.isRatesLocked);
     setIsRatesLocked(initLocked);
     setHourlyRate(initLocked ? (firstRole?.hourlyRateWorkingDays ?? 0) : '');
@@ -315,6 +317,7 @@ export const UserManagement: React.FC = () => {
     setMaxOtHoursPerDay(user.maxOtHoursPerDay !== undefined ? user.maxOtHoursPerDay : 2.0);
     setShiftStartTime(user.shiftStartTime || '08:00');
     setShiftEndTime(user.shiftEndTime || '16:45');
+    setHasAssignedShift(Boolean(user.shiftEndTime && user.shiftEndTime.trim()));
     setIsRatesLocked(Boolean(user.isRatesLocked));
     setHourlyRate(effLocked ? resolved.hourlyRate : '');
     setDaysPay(effLocked ? resolved.daysPay : '');
@@ -543,8 +546,8 @@ export const UserManagement: React.FC = () => {
           branchCode: branchCode || deleteField(),
           department: department.trim(),
           maxOtHoursPerDay: isOtClaimType ? (Number(maxOtHoursPerDay) || 0) : 0,
-          shiftStartTime: isOtClaimType ? (shiftStartTime || '08:00') : deleteField(),
-          shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : deleteField(),
+          shiftStartTime: (isOtClaimType || hasAssignedShift) ? (shiftStartTime || '08:00') : deleteField(),
+          shiftEndTime: (isOtClaimType || hasAssignedShift) ? (shiftEndTime || '16:45') : deleteField(),
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
           hourlyRate: saveLockedRates ? numericHourlyRate : deleteField(),
@@ -572,8 +575,8 @@ export const UserManagement: React.FC = () => {
           branchCode: branchCode || undefined,
           department: department.trim(),
           maxOtHoursPerDay: isOtClaimType ? (Number(maxOtHoursPerDay) || 0) : 0,
-          shiftStartTime: isOtClaimType ? (shiftStartTime || '08:00') : undefined,
-          shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : undefined,
+          shiftStartTime: (isOtClaimType || hasAssignedShift) ? (shiftStartTime || '08:00') : undefined,
+          shiftEndTime: (isOtClaimType || hasAssignedShift) ? (shiftEndTime || '16:45') : undefined,
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
           hourlyRate: saveLockedRates ? numericHourlyRate : undefined,
@@ -791,8 +794,8 @@ export const UserManagement: React.FC = () => {
           branchCode: branchCode || undefined,
           department: department.trim(),
           maxOtHoursPerDay: isOtClaimType ? (Number(maxOtHoursPerDay) || 0) : 0,
-          shiftStartTime: isOtClaimType ? (shiftStartTime || '08:00') : undefined,
-          shiftEndTime: isOtClaimType ? (shiftEndTime || '16:45') : undefined,
+          shiftStartTime: (isOtClaimType || hasAssignedShift) ? (shiftStartTime || '08:00') : undefined,
+          shiftEndTime: (isOtClaimType || hasAssignedShift) ? (shiftEndTime || '16:45') : undefined,
           assignedTemplateIds: autoAssignedTemplateIds,
           isRatesLocked: isOtClaimType ? isRatesLocked : false,
           ...(saveLockedRates ? { hourlyRate: numericHourlyRate, daysPay: numericDaysPay, hourlyRateNonWorkingDays: 0 } : {}),
@@ -1497,7 +1500,7 @@ export const UserManagement: React.FC = () => {
           ? 'Admin'
           : 'User';
         const isOp = u.claimType === 'OP';
-        const mRole = !isOp ? findMatchedRole(u.roleId, u.designation) : undefined;
+        const mRole = findMatchedRole(u.roleId, u.designation);
         const uLocked = !isOp && Boolean(u.isRatesLocked || mRole?.isRatesLocked);
         const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
         const canModify = isSuperAdmin || !isSuperAdminOwner;
@@ -1641,7 +1644,7 @@ export const UserManagement: React.FC = () => {
                     </p>
                   </div>
 
-                  {!isOp && (
+                  {!isOp ? (
                     <>
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
                         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
@@ -1661,15 +1664,34 @@ export const UserManagement: React.FC = () => {
                         </p>
                       </div>
                     </>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                        <Clock className="w-3 h-3" /> Assigned Shift
+                      </span>
+                      <p className="mt-1 font-bold font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                        {u.shiftEndTime
+                          ? `${u.shiftStartTime || '08:00'} – ${u.shiftEndTime}`
+                          : 'No shift assigned'}
+                      </p>
+                    </div>
                   )}
                 </div>
 
                 {/* Claim Rate Policy Section */}
                 {isOp ? (
-                  <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200">
-                    <p className="font-bold text-xs">Separate OP Policy (Form 10610)</p>
-                    <p className="text-[11px] opacity-85 mt-0.5">
-                      Daily OT caps, shift schedules, and Form 10756 fixed rate locks do not apply to Out of Pocket accounts.
+                  <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 space-y-1">
+                    <p className="font-bold text-xs">Out of Pocket Policy (Form 10610)</p>
+                    <p className="text-[11px] font-mono tabular-nums font-bold">
+                      {Number(mRole?.opRate || 0) > 0
+                        ? `Weekday (1×): Rs. ${Number(mRole?.opRate).toFixed(2)}/h · Wknd/Hol (1.5×): Rs. ${(Number(mRole?.opRate) * 1.5).toFixed(2)}/h`
+                        : 'Role OP Rate: Not set (configure in Role Admin)'}
+                    </p>
+                    <p className="text-[11px] opacity-85">
+                      {u.shiftEndTime
+                        ? `Weekday OP begins 1 hour after shift end (${u.shiftEndTime}). `
+                        : 'No shift assigned — OP calculates on full worked duration. '}
+                      15-min steps, no limit (&gt;2h needs Manager approval), no Day&apos;s Pay.
                     </p>
                   </div>
                 ) : (
@@ -2027,16 +2049,108 @@ export const UserManagement: React.FC = () => {
                   </div>
                 </>
               ) : (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl space-y-1.5 text-amber-950 dark:text-amber-200">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-                    <span className="font-bold text-xs text-amber-900 dark:text-amber-200">
-                      Monthly Out of Pocket Allowance (Form 10610) — Separate Rules
-                    </span>
+                <div className="space-y-3">
+                  <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-2xl space-y-1.5 text-amber-950 dark:text-amber-200">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                        <span className="font-bold text-xs text-amber-900 dark:text-amber-200">
+                          Monthly Out of Pocket Allowance (Form 10610)
+                        </span>
+                      </div>
+                      {Number(modalSelectedRole?.opRate || 0) > 0 && (
+                        <span className="font-mono font-bold text-[11px] bg-white/80 dark:bg-slate-900/70 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-md tabular-nums">
+                          Rs. {Number(modalSelectedRole?.opRate).toFixed(2)}/h (1.5&times; wknd/hol)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+                      15-minute steps with no daily limit (&gt;2h requires Manager approval). Weekday rate is <strong>1&times; OP rate</strong>, weekend/holiday is <strong>1.5&times; OP rate</strong>. Day&apos;s Pay is never allocated for OP.
+                    </p>
                   </div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
-                    Selecting <strong>OP</strong> automatically assigns <strong>Monthly Out of Pocket Allowance (Form 10610)</strong>. Form 10756 daily OT limits, shift schedules, and OT rates are kept strictly isolated and do not apply to OP users.
-                  </p>
+
+                  {/* Optional Duty Shift Assignment for OP Users */}
+                  <div className="p-3.5 bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 hc-dark:bg-neutral-900 hc-dark:border-white hc-amber:bg-amber-950/20 hc-amber:border-amber-400 rounded-2xl space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Clock className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+                        <span className="font-bold text-sky-950 dark:text-sky-200 text-xs">
+                          Assigned Duty Shift (Optional)
+                        </span>
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-900 dark:text-sky-200 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={hasAssignedShift}
+                          onChange={e => setHasAssignedShift(e.target.checked)}
+                          className="rounded border-sky-300 text-sky-700 focus:ring-sky-500 cursor-pointer"
+                        />
+                        <span>Assign Shift</span>
+                      </label>
+                    </div>
+                    <p className="text-[11px] text-sky-800/85 dark:text-sky-300/85">
+                      {hasAssignedShift
+                        ? 'On working weekdays, OP begins automatically 1 hour after the assigned shift end time (e.g. 16:45 shift end → OP starts after 17:45).'
+                        : 'Leave unchecked if this user has no assigned shift. When unchecked, weekday OP calculates on full worked duration.'}
+                    </p>
+
+                    {hasAssignedShift && (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-sky-900 dark:text-sky-200 mb-1">
+                              Shift Start Time
+                            </label>
+                            <input
+                              type="time"
+                              value={shiftStartTime}
+                              onChange={e => setShiftStartTime(e.target.value)}
+                              className="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs text-slate-800 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-sky-900 dark:text-sky-200 mb-1">
+                              Shift End Time
+                            </label>
+                            <input
+                              type="time"
+                              value={shiftEndTime}
+                              onChange={e => setShiftEndTime(e.target.value)}
+                              className="w-full rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs text-slate-800 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300 mr-1">Presets:</span>
+                          {[
+                            { label: 'General (08:00 - 16:45)', start: '08:00', end: '16:45' },
+                            { label: 'Morning (07:30 - 16:15)', start: '07:30', end: '16:15' },
+                            { label: 'Regular (08:30 - 17:15)', start: '08:30', end: '17:15' },
+                            { label: 'Late (09:00 - 17:45)', start: '09:00', end: '17:45' },
+                          ].map(preset => {
+                            const isCurrent = shiftStartTime === preset.start && shiftEndTime === preset.end;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setShiftStartTime(preset.start);
+                                  setShiftEndTime(preset.end);
+                                }}
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-sky-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
+                                    : 'bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 text-sky-900 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 

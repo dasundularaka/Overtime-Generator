@@ -30,6 +30,7 @@ import { ConfirmationModal } from './ConfirmationModal';
 import { MONTH_NAMES, DAYS_SHORT, formatMinutesToTime } from '../utils/timeCalculations';
 import { subscribeToUserClaims, buildAuthoritativeDateMap } from '../services/leaveService';
 import { ModernSelect } from './ModernSelect';
+import { ModernDatePicker } from './ModernDatePicker';
 
 export const CalendarManager: React.FC = () => {
   const { currentUser, userProfile, isSuperAdmin } = useAuth();
@@ -673,18 +674,18 @@ export const CalendarManager: React.FC = () => {
             <CalendarGridSkeleton />
           ) : (
             <div className="w-full max-w-[min(100%,42rem)] lg:max-w-[min(100%,68dvh)] mx-auto space-y-3.5 sm:space-y-5">
-              {/* Separated Year Changer & Month Changer Header (replaces heading icon & details) */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
+              {/* Separated Year Changer & Month Changer Header (always on one line) */}
+              <div className="flex flex-row items-center justify-between gap-1.5 sm:gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/25 hc-light:border-black">
                 {/* Separated Year Changer */}
-                <div className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white p-1 min-h-[40px] sm:w-auto">
+                <div className="flex items-center justify-between gap-0.5 sm:gap-1 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white p-0.5 sm:p-1 min-h-[38px] sm:min-h-[40px] flex-[0.88] sm:flex-none min-w-0">
                   <button
                     type="button"
                     onClick={() => setSelectedYear((y) => y - 1)}
-                    className="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
+                    className="p-1 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
                     title="Previous Year"
                     aria-label="Previous Year"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </button>
                   <ModernSelect
                     size="xs"
@@ -693,8 +694,8 @@ export const CalendarManager: React.FC = () => {
                     searchable={false}
                     value={String(selectedYear)}
                     onChange={(val) => setSelectedYear(Number(val))}
-                    className="flex-1 min-w-[78px]"
-                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold tabular-nums"
+                    className="flex-1 min-w-0 sm:min-w-[78px]"
+                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold tabular-nums px-1 sm:px-2"
                     options={yearOptions.map((y) => ({
                       value: String(y),
                       label: String(y),
@@ -703,24 +704,24 @@ export const CalendarManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedYear((y) => y + 1)}
-                    className="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
+                    className="p-1 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
                     title="Next Year"
                     aria-label="Next Year"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </button>
                 </div>
 
                 {/* Separated Month Changer */}
-                <div className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white p-1 min-h-[40px] sm:w-auto">
+                <div className="flex items-center justify-between gap-0.5 sm:gap-1 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white p-0.5 sm:p-1 min-h-[38px] sm:min-h-[40px] flex-[1.12] sm:flex-none min-w-0">
                   <button
                     type="button"
                     onClick={handlePrevMonth}
-                    className="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
+                    className="p-1 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
                     title="Previous Month"
                     aria-label="Previous Month"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </button>
                   <ModernSelect
                     size="xs"
@@ -729,8 +730,8 @@ export const CalendarManager: React.FC = () => {
                     searchable={false}
                     value={String(selectedMonth)}
                     onChange={(val) => setSelectedMonth(Number(val))}
-                    className="flex-1 min-w-[110px]"
-                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold"
+                    className="flex-1 min-w-0 sm:min-w-[116px]"
+                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold px-1 sm:px-2"
                     options={MONTH_NAMES.map((mName, idx) => ({
                       value: String(idx),
                       label: mName,
@@ -739,11 +740,11 @@ export const CalendarManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleNextMonth}
-                    className="p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
+                    className="p-1 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black transition cursor-pointer shrink-0"
                     title="Next Month"
                     aria-label="Next Month"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </button>
                 </div>
               </div>
@@ -1158,14 +1159,31 @@ export const CalendarManager: React.FC = () => {
                       </div>
                       <div className="p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/5 dark:border-white/10">
                         <span className="text-slate-500 dark:text-slate-400 block">
-                          {inspectedDay.submission.claim.claimType === 'OP' ? 'OP Worked / Amt' : 'Worked / Claimed OT'}
+                          {inspectedDay.submission.claim.claimType === 'OP' ? 'Worked / Claimed OP' : 'Worked / Claimed OT'}
                         </span>
                         <span className="font-bold text-slate-900 dark:text-white">
                           {formatMinutesToTime(inspectedDay.submission.row.totalWorkMinutes || 0, 'hhmm')}
                           {inspectedDay.submission.claim.claimType === 'OP'
-                            ? inspectedDay.submission.row.daysPaymentAmount
-                              ? ` • Rs. ${inspectedDay.submission.row.daysPaymentAmount}`
-                              : ''
+                            ? (() => {
+                                const opMins = inspectedDay.submission.row.totalMinutes || 0;
+                                const opAmt =
+                                  inspectedDay.submission.row.opAmount !== undefined
+                                    ? inspectedDay.submission.row.opAmount
+                                    : inspectedDay.submission.row.daysPaymentAmount || 0;
+                                const parts: string[] = [];
+                                if (opMins >= 15) {
+                                  parts.push(`${formatMinutesToTime(opMins, 'hhmm')} OP`);
+                                }
+                                if (opAmt > 0) {
+                                  parts.push(
+                                    `Rs. ${Number(opAmt).toLocaleString('en-US', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}`
+                                  );
+                                }
+                                return parts.length > 0 ? ` • ${parts.join(' • ')}` : ' • No OP Claim';
+                              })()
                             : (inspectedDay.submission.row.totalMinutes || 0) > 0
                             ? ` • ${formatMinutesToTime(inspectedDay.submission.row.totalMinutes, 'hhmm')} OT`
                             : inspectedDay.submission.row.isDaysPayment
@@ -1261,12 +1279,15 @@ export const CalendarManager: React.FC = () => {
             <form onSubmit={handleSaveHoliday} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1">Holiday Date</label>
-                <input
-                  type="date"
+                <ModernDatePicker
+                  size="sm"
                   required
                   value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black px-3 py-2 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black"
+                  onChange={setFormDate}
+                  modalTitle="Select Holiday Date"
+                  ariaLabel="Holiday Date"
+                  placeholder="Select holiday date"
+                  firstDayOfWeek={firstDayOfWeek}
                 />
               </div>
 

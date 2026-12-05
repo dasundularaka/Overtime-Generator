@@ -105,6 +105,7 @@ export interface RoleRate {
   hourlyRateWorkingDays: number; // Hourly Rate in Working Days (Rs.)
   daysPaymentNonWorkingDays: number; // Days Payment in Non-Working Days (Rs.)
   hourlyRateNonWorkingDays: number; // Hourly Rate in Non-Working Days (Rs.)
+  opRate?: number; // Out of Pocket hourly rate (Rs.) — 1x weekdays, 1.5x weekends & holidays
   specialHourlyRate?: number; // Special assignment hourly rate (Rs.)
   isRatesLocked?: boolean; // When true, OT rates are locked for users with this role in New Claim tab
   isLeaveOverrideEnabled?: boolean; // "Different than Usual" — allows Super Admins to override system leave counts for this role
@@ -215,8 +216,11 @@ export interface OvertimeRow {
   halfDaySession?: 'first' | 'second' | null; // Auto-detected Half Day (01st Session: 08:31-12:30 In or excess Late, 02nd Session: 12:30-15:15 Out or excess Early Dep.)
   halfDayLeaveType?: string; // Leave category selected by user for 0.5 day deduction
   halfDayReason?: 'time' | 'quota_exceeded'; // Whether Half Day was triggered by time window or exceeding monthly Late/Early Dep. limit
-  isDaysPayment?: boolean; // true for non-working weekdays, Saturdays, Sundays, Holidays
-  daysPaymentAmount?: number; // amount paid for this day
+  isDaysPayment?: boolean; // true for non-working weekdays, Saturdays, Sundays, Holidays (OT only)
+  daysPaymentAmount?: number; // amount paid for this day (OT Day's Pay / legacy OP rows)
+  opAmount?: number; // Auto-calculated Out of Pocket amount (Rs.): hours * opRate * (1 or 1.5)
+  opMultiplier?: 1 | 1.5; // 1 for working weekdays, 1.5 for weekends & holidays
+  opApprovedByManager?: boolean; // Required manager approval tickbox when OP exceeds 02:00 hours (> 120 mins)
   reason: string;
   specialAssignmentHours?: string;
   isSpecialAssignment?: boolean; // When ticked, special assigned OT has no limit
@@ -313,6 +317,7 @@ export interface ClaimRecord {
   otDaysCount: number;
   totalRemuneration?: number; // Total basic remuneration / salary (Rs.)
   hourlyRate?: number; // Hourly OT Rate (Rs.)
+  opRate?: number; // Out of Pocket Hourly Rate (Rs.)
   daysPay?: number; // Days Payment of OT / Day's Pay (Rs.)
   hourlyRateNonWorkingDays?: number; // Hourly OT Rate in Non-Working Days (Rs.)
   isRatesUnlocked?: boolean; // When true, user was authorized to manually set rates
@@ -321,7 +326,11 @@ export interface ClaimRecord {
   daysPayCount?: number; // Number of non-working/weekend/holiday days worked
   daysPayTotal?: number; // Total Days Payment (Rs.)
   otPaymentDueB?: number; // Special Assignment Payment 'B' (Rs.)
-  totalOtPayment?: number; // Total Payment Due (A + daysPayTotal + B) (Rs.)
+  opWeekdayMinutes?: number; // Total weekday OP minutes (1x rate)
+  opNonWorkingMinutes?: number; // Total weekend/holiday OP minutes (1.5x rate)
+  opWeekdayPayment?: number; // Weekday OP payment (Rs.)
+  opNonWorkingPayment?: number; // Weekend/holiday OP payment (Rs.)
+  totalOtPayment?: number; // Total Payment Due (A + daysPayTotal + B) or Total OP Allowance (Rs.)
   status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'completed';
   templateId?: string;
   createdAt: string;
