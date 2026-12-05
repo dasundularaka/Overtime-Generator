@@ -1039,8 +1039,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onSelectTab(item.id as NavigationTab);
                         }
                       }}
-                      className={`flex items-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-2xl border text-left transition cursor-pointer min-w-0 ${
-                        isUnpaired ? 'min-[340px]:col-span-2 min-[340px]:justify-center py-3 sm:py-3.5' : ''
+                      className={`flex flex-col items-center justify-center gap-1.5 p-2.5 sm:p-3 rounded-2xl border text-center transition cursor-pointer min-w-0 ${
+                        isUnpaired ? 'min-[340px]:col-span-2 py-3 sm:py-3.5' : ''
                       } ${
                         item.isLogout
                           ? 'bg-rose-950/40 hc-light:bg-rose-50 border-rose-800/50 hc-light:border-rose-700 text-rose-300 hc-light:text-rose-900 hover:bg-rose-900/50 hc-light:hover:bg-rose-100'
@@ -1049,11 +1049,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                             : 'bg-slate-800/80 hc-light:bg-zinc-50 hc-dark:bg-zinc-950 hc-amber:bg-black border-slate-700/80 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 text-slate-200 hc-light:text-black hc-amber:text-amber-200 hover:bg-slate-700 hc-light:hover:bg-zinc-100'
                       }`}
                     >
-                      <item.icon className={`w-4 h-4 ${isActive ? 'hc-light:text-white' : item.color} shrink-0`} />
-                      <div className="min-w-0 flex-1">
-                        <span className="block font-bold truncate">{item.label}</span>
+                      <item.icon className={`w-4 h-4 sm:w-[18px] sm:h-[18px] ${isActive ? 'hc-light:text-white' : item.color} shrink-0`} />
+                      <div className="min-w-0 w-full text-center">
+                        <span className="block font-bold truncate text-center">{item.label}</span>
                         <span
-                          className={`text-[10px] block truncate ${
+                          className={`text-[10px] block truncate text-center ${
                             item.isLogout ? 'text-rose-400/80 hc-light:text-rose-800' : isActive ? 'text-slate-300 hc-light:text-zinc-200' : 'text-slate-400 hc-light:text-slate-700'
                           }`}
                         >
