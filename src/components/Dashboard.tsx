@@ -17,7 +17,7 @@ import {
   ChevronDown,
   Calendar,
 } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { ClaimRecord, Branch, UserProfile } from '../types';
@@ -380,129 +380,200 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return () => unsub();
   }, [isSuperAdmin]);
 
-  // Fetch scoped users & claims strictly respecting RBAC role boundaries
+  // Real-time subscription to scoped users & claims strictly respecting RBAC role boundaries
+  const rawUserPf = (userProfile?.employeeNumber || userProfile?.pfNumber || '').trim();
   useEffect(() => {
-    let active = true;
-    const loadDashboardData = async () => {
-      if (!currentUser) return;
-      setLoading(true);
-      try {
-        if (isSuperAdmin) {
-          const [claimsSnap, usersSnap] = await Promise.all([
-            getDocs(collection(db, 'claims')),
-            getDocs(collection(db, 'users')),
-          ]);
-          if (!active) return;
+    if (!myUid && !myProfileId) {
+      setClaims([]);
+      setDirectoryUsers([]);
+      setLoading(false);
+      return;
+    }
 
-          const allClaims: ClaimRecord[] = [];
-          claimsSnap.forEach(d => allClaims.push({ ...(d.data() as ClaimRecord), id: d.id }));
+    setLoading(true);
+    const unsubs: Array<() => void> = [];
 
-          const allUsersList: UserProfile[] = [];
-          usersSnap.forEach(d => allUsersList.push({ ...(d.data() as UserProfile), id: d.id }));
-          allUsersList.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    if (isSuperAdmin) {
+      let claimsLoaded = false;
+      let usersLoaded = false;
+      const markReady = () => {
+        if (claimsLoaded && usersLoaded) setLoading(false);
+      };
 
-          setClaims(allClaims);
-          setDirectoryUsers(allUsersList);
-        } else if (isAdmin) {
-          const [claimsSnap, usersSnap] = await Promise.all([
-            getDocs(collection(db, 'claims')),
-            getDocs(collection(db, 'users')),
-          ]);
-          if (!active) return;
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'claims'),
+          (claimsSnap) => {
+            const allClaims: ClaimRecord[] = [];
+            claimsSnap.forEach((d) => allClaims.push({ ...(d.data() as ClaimRecord), id: d.id }));
+            setClaims(allClaims);
+            claimsLoaded = true;
+            markReady();
+          },
+          (err) => {
+            console.warn('Dashboard live claims listener error:', err);
+            claimsLoaded = true;
+            markReady();
+          }
+        )
+      );
 
-          // Admin strictly allowed ONLY same-branch users + own account
-          const branchUsers: UserProfile[] = [];
-          const allowedUserIds = new Set<string>();
-          const allowedUserPfs = new Set<string>();
-          if (myUid) allowedUserIds.add(myUid);
-          if (myProfileId) allowedUserIds.add(myProfileId);
-          if (myPf) allowedUserPfs.add(myPf);
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'users'),
+          (usersSnap) => {
+            const allUsersList: UserProfile[] = [];
+            usersSnap.forEach((d) => allUsersList.push({ ...(d.data() as UserProfile), id: d.id }));
+            allUsersList.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            setDirectoryUsers(allUsersList);
+            usersLoaded = true;
+            markReady();
+          },
+          (err) => {
+            console.warn('Dashboard live users listener error:', err);
+            usersLoaded = true;
+            markReady();
+          }
+        )
+      );
+    } else if (isAdmin) {
+      let latestClaims: ClaimRecord[] = [];
+      let latestUsers: UserProfile[] = [];
+      let claimsLoaded = false;
+      let usersLoaded = false;
 
-          usersSnap.forEach(d => {
-            const u = { ...(d.data() as UserProfile), id: d.id };
-            const isSelf = u.id === myUid || (myProfileId && u.id === myProfileId);
-            const sameBr = (adminBranchNorm || adminBranchCodeNorm)
+      const recomputeBranchView = () => {
+        const branchUsers: UserProfile[] = [];
+        const allowedUserIds = new Set<string>();
+        const allowedUserPfs = new Set<string>();
+        if (myUid) allowedUserIds.add(myUid);
+        if (myProfileId) allowedUserIds.add(myProfileId);
+        if (myPf) allowedUserPfs.add(myPf);
+
+        for (const u of latestUsers) {
+          const isSelf = u.id === myUid || (myProfileId && u.id === myProfileId);
+          const sameBr =
+            adminBranchNorm || adminBranchCodeNorm
               ? isUserInBranch(u, adminBranchNorm, adminBranchCodeNorm)
               : false;
-            if (isSelf || sameBr) {
-              branchUsers.push(u);
-              allowedUserIds.add(u.id);
-              const pf = normalizeStr(u.employeeNumber || u.pfNumber);
-              if (pf) allowedUserPfs.add(pf);
-            }
-          });
-          branchUsers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-
-          const branchClaims: ClaimRecord[] = [];
-          claimsSnap.forEach(d => {
-            const c = { ...(d.data() as ClaimRecord), id: d.id };
-            const cBranch = normalizeStr(c.branch);
-            const cCode = normalizeStr(c.branchCode);
-            const cPf = normalizeStr(c.employeeNumber);
-            const matchesBranchField =
-              (adminBranchNorm && cBranch && cBranch === adminBranchNorm) ||
-              (adminBranchCodeNorm && cCode && cCode === adminBranchCodeNorm);
-            const matchesBranchUser =
-              allowedUserIds.has(c.userId) || (cPf !== '' && allowedUserPfs.has(cPf));
-
-            if (isOwnClaim(c) || matchesBranchField || matchesBranchUser) {
-              branchClaims.push(c);
-            }
-          });
-
-          setDirectoryUsers(branchUsers);
-          setClaims(branchClaims);
-        } else {
-          // Standard non-admin user: fetch ONLY own claims
-          const claimMap = new Map<string, ClaimRecord>();
-          try {
-            const snapUid = await getDocs(query(collection(db, 'claims'), where('userId', '==', myUid)));
-            snapUid.forEach(d => claimMap.set(d.id, { ...(d.data() as ClaimRecord), id: d.id }));
-          } catch (e) {
-            console.warn('Dashboard user UID query notice:', e);
+          if (isSelf || sameBr) {
+            branchUsers.push(u);
+            allowedUserIds.add(u.id);
+            const pf = normalizeStr(u.employeeNumber || u.pfNumber);
+            if (pf) allowedUserPfs.add(pf);
           }
+        }
+        branchUsers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
-          if (myProfileId && myProfileId !== myUid) {
-            try {
-              const snapProf = await getDocs(query(collection(db, 'claims'), where('userId', '==', myProfileId)));
-              snapProf.forEach(d => claimMap.set(d.id, { ...(d.data() as ClaimRecord), id: d.id }));
-            } catch {}
+        const branchClaims: ClaimRecord[] = latestClaims.filter((c) => {
+          const cBranch = normalizeStr(c.branch);
+          const cCode = normalizeStr(c.branchCode);
+          const cPf = normalizeStr(c.employeeNumber);
+          const matchesBranchField =
+            (adminBranchNorm && cBranch && cBranch === adminBranchNorm) ||
+            (adminBranchCodeNorm && cCode && cCode === adminBranchCodeNorm);
+          const matchesBranchUser =
+            allowedUserIds.has(c.userId) || (cPf !== '' && allowedUserPfs.has(cPf));
+          return isOwnClaim(c) || matchesBranchField || matchesBranchUser;
+        });
+
+        setDirectoryUsers(branchUsers);
+        setClaims(branchClaims);
+        if (claimsLoaded && usersLoaded) setLoading(false);
+      };
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'claims'),
+          (claimsSnap) => {
+            latestClaims = claimsSnap.docs.map((d) => ({ ...(d.data() as ClaimRecord), id: d.id }));
+            claimsLoaded = true;
+            recomputeBranchView();
+          },
+          (err) => {
+            console.warn('Dashboard branch claims listener error:', err);
+            claimsLoaded = true;
+            if (usersLoaded) setLoading(false);
           }
+        )
+      );
 
-          if (myPf) {
-            try {
-              const upperPf = (userProfile?.employeeNumber || userProfile?.pfNumber || '').trim();
-              const snapPf = await getDocs(query(collection(db, 'claims'), where('employeeNumber', '==', upperPf)));
-              snapPf.forEach(d => {
-                const c = { ...(d.data() as ClaimRecord), id: d.id };
-                if (normalizeStr(c.employeeNumber) === myPf) {
-                  claimMap.set(d.id, c);
-                }
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'users'),
+          (usersSnap) => {
+            latestUsers = usersSnap.docs.map((d) => ({ ...(d.data() as UserProfile), id: d.id }));
+            usersLoaded = true;
+            recomputeBranchView();
+          },
+          (err) => {
+            console.warn('Dashboard branch users listener error:', err);
+            usersLoaded = true;
+            if (claimsLoaded) setLoading(false);
+          }
+        )
+      );
+    } else {
+      // Standard non-admin user: live-subscribe ONLY to own claims
+      const buckets = new Map<string, Map<string, ClaimRecord>>();
+      const publishOwnClaims = () => {
+        const merged = new Map<string, ClaimRecord>();
+        buckets.forEach((bucket) => {
+          bucket.forEach((claim, id) => merged.set(id, claim));
+        });
+        const strictOwnClaims = Array.from(merged.values()).filter((c) => isOwnClaim(c));
+        setDirectoryUsers([]);
+        setClaims(strictOwnClaims);
+        setLoading(false);
+      };
+
+      const attachBucket = (key: string, qRef: ReturnType<typeof query>) => {
+        buckets.set(key, new Map());
+        unsubs.push(
+          onSnapshot(
+            qRef,
+            (snap) => {
+              const nextMap = new Map<string, ClaimRecord>();
+              snap.forEach((d) => {
+                nextMap.set(d.id, { ...(d.data() as ClaimRecord), id: d.id });
               });
-            } catch {}
-          }
+              buckets.set(key, nextMap);
+              publishOwnClaims();
+            },
+            (err) => {
+              console.warn(`Dashboard user claims listener (${key}) notice:`, err);
+              setLoading(false);
+            }
+          )
+        );
+      };
 
-          if (!active) return;
-          const strictOwnClaims = Array.from(claimMap.values()).filter(c => isOwnClaim(c));
-          setDirectoryUsers([]);
-          setClaims(strictOwnClaims);
-        }
-      } catch (err) {
-        console.error('Dashboard data load failed:', err);
-        if (active) {
-          setClaims([]);
-          setDirectoryUsers([]);
-        }
-      } finally {
-        if (active) setLoading(false);
+      if (myUid) {
+        attachBucket('uid', query(collection(db, 'claims'), where('userId', '==', myUid)));
       }
-    };
+      if (myProfileId && myProfileId !== myUid) {
+        attachBucket('prof', query(collection(db, 'claims'), where('userId', '==', myProfileId)));
+      }
+      if (myPf && rawUserPf) {
+        attachBucket('pf', query(collection(db, 'claims'), where('employeeNumber', '==', rawUserPf)));
+      }
+      if (unsubs.length === 0) {
+        setDirectoryUsers([]);
+        setClaims([]);
+        setLoading(false);
+      }
+    }
 
-    loadDashboardData();
     return () => {
-      active = false;
+      unsubs.forEach((fn) => {
+        try {
+          fn();
+        } catch {
+          // ignore cleanup errors
+        }
+      });
     };
-  }, [currentUser, userProfile, isAdmin, isSuperAdmin, myUid, myProfileId, myPf, adminBranchNorm, adminBranchCodeNorm]);
+  }, [isAdmin, isSuperAdmin, myUid, myProfileId, myPf, rawUserPf, adminBranchNorm, adminBranchCodeNorm]);
 
   // Build unified Super Admin branch options ordered by branch code ascending
   const branchOptions = useMemo<SuperAdminBranchOption[]>(() => {

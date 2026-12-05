@@ -37,7 +37,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { AuditLogEntry, AuditActionType, AuditFieldDiff } from '../types';
-import { fetchAuditLogs, exportAuditLogsToCsv, extractDiffFromLog } from '../utils/auditLogger';
+import { fetchAuditLogs, subscribeToAuditLogs, exportAuditLogsToCsv, extractDiffFromLog } from '../utils/auditLogger';
 import { useAuth } from '../context/AuthContext';
 import { TableSkeleton } from './Skeleton';
 import { ModernSelect } from './ModernSelect';
@@ -71,7 +71,12 @@ export const AuditLogViewer: React.FC = () => {
   };
 
   useEffect(() => {
-    loadLogs();
+    setLoading(true);
+    const unsub = subscribeToAuditLogs(300, (data) => {
+      setLogs(data);
+      setLoading(false);
+    });
+    return () => unsub();
   }, []);
 
   // Close modal on Escape key

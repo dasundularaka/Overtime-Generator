@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { formatPfNumber } from '../utils/pfHelper';
 import { ClockLogo } from './ClockLogo';
 import { PageTransitionOverlay } from './PageTransitionOverlay';
+import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 
 type ResetModalStep = 'request' | 'otp' | 'new_password' | 'done';
 type OtpCheckState = 'idle' | 'checking' | 'verified' | 'error';
@@ -97,6 +98,22 @@ export const AuthScreen: React.FC = () => {
 
   const activeError = authError || localError;
   const joinedOtp = otpDigits.join('');
+
+  useEffect(() => {
+    if (localError) showIslandError(localError, 'Sign-In Error');
+  }, [localError]);
+
+  useEffect(() => {
+    if (localSuccess) showIslandSuccess(localSuccess);
+  }, [localSuccess]);
+
+  useEffect(() => {
+    if (resetErrorMessage) showIslandError(resetErrorMessage, 'Reset Error');
+  }, [resetErrorMessage]);
+
+  useEffect(() => {
+    if (resetSuccessMessage) showIslandSuccess(resetSuccessMessage, 'Password Reset');
+  }, [resetSuccessMessage]);
 
   // Clear pending timeout on unmount
   useEffect(() => {

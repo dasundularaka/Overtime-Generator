@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Loader2,
   Trash2,
+  ShieldCheck,
 } from 'lucide-react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -43,6 +44,7 @@ import {
   isNotificationForUser,
   isNotificationSender,
   isNotificationUnreadForUser,
+  isSystemNotification,
   markAllNotificationsAsRead,
   markNotificationAsRead,
   sendNotification,
@@ -52,6 +54,7 @@ import { NotificationDetailModal } from './NotificationDetailModal';
 import { ConfirmationModal } from './ConfirmationModal';
 import { Skeleton } from './Skeleton';
 import { getCallingName } from '../utils/userNameHelper';
+import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 
 interface SearchableTargetBranchDropdownProps {
   branches: Branch[];
@@ -607,6 +610,19 @@ export const NotificationCenter: React.FC = () => {
   const [isDeletingNotif, setIsDeletingNotif] = useState(false);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (formError) showIslandError(formError, 'Notification Error');
+  }, [formError]);
+
+  useEffect(() => {
+    if (!statusBanner) return;
+    if (statusBanner.type === 'error') {
+      showIslandError(statusBanner.text, 'Notification Error');
+    } else {
+      showIslandSuccess(statusBanner.text, 'Notifications');
+    }
+  }, [statusBanner]);
+
   // Keep Admin's branch strictly locked to their assigned branch
   useEffect(() => {
     if (!isSuperAdmin && userProfile?.branch) {
@@ -678,7 +694,7 @@ export const NotificationCenter: React.FC = () => {
     return (
       n.heading.toLowerCase().includes(q) ||
       n.body.toLowerCase().includes(q) ||
-      getNotificationSenderRoleLabel(n.senderRole).toLowerCase().includes(q)
+      getNotificationSenderRoleLabel(n.senderRole, n).toLowerCase().includes(q)
     );
   };
 
@@ -693,6 +709,8 @@ export const NotificationCenter: React.FC = () => {
     if (!isAdmin) return [];
     return notifications
       .filter((n) => {
+        // Automated per-user System notices belong in each user's Received inbox, not Sent broadcasts
+        if (isSystemNotification(n)) return false;
         if (isSuperAdmin) return true;
         return isNotificationSender(n, userProfile, currentUser?.uid);
       })
@@ -956,9 +974,16 @@ export const NotificationCenter: React.FC = () => {
           {/* Quiet Unboxed Metadata & Read Receipt Controls */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 hc-light:border-black/20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className="font-medium text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
-                {getNotificationSenderRoleLabel(notif.senderRole)}
-              </span>
+              {isSystemNotification(notif) ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white">
+                  <ShieldCheck className="w-2.5 h-2.5" />
+                  <span>System</span>
+                </span>
+              ) : (
+                <span className="font-medium text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
+                  {getNotificationSenderRoleLabel(notif.senderRole, notif)}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
@@ -1658,7 +1683,7 @@ export const NotificationCenter: React.FC = () => {
                 { label: 'Heading', value: notifPendingDelete.heading },
                 {
                   label: 'Sender Role',
-                  value: getNotificationSenderRoleLabel(notifPendingDelete.senderRole),
+                  value: getNotificationSenderRoleLabel(notifPendingDelete.senderRole, notifPendingDelete),
                 },
               ]
             : undefined

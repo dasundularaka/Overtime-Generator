@@ -2,7 +2,6 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, Plugin} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
 
 function otaVersionManifestPlugin(version: string, buildTime: string, commitSha: string): Plugin {
   const payload = JSON.stringify(
@@ -74,7 +73,7 @@ function safeDevPwaHmrPlugin(): Plugin {
   };
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(async ({ command, mode }) => {
   const isBuild = command === 'build';
   const commitSha = (
     process.env.VERCEL_GIT_COMMIT_SHA ||
@@ -86,20 +85,11 @@ export default defineConfig(({ command, mode }) => {
   const compactTimestamp = buildTime.replace(/[-:T.Z]/g, '').slice(0, 14);
   const appVersion = isBuild ? `${compactTimestamp}-${commitSha}` : `dev-${commitSha}`;
 
-  return {
-    define: {
-      __APP_VERSION__: JSON.stringify(appVersion),
-      __APP_BUILD_TIME__: JSON.stringify(buildTime),
-      __APP_COMMIT_SHA__: JSON.stringify(commitSha),
-    },
-    plugins: [
-      react(),
-      tailwindcss(),
-      safeDevPwaHmrPlugin(),
-      otaVersionManifestPlugin(appVersion, buildTime, commitSha),
-      ...(isBuild
-        ? [
-            VitePWA({
+  const buildOnlyPlugins: Plugin[] = [];
+  if (isBuild) {
+    const { VitePWA } = await import('vite-plugin-pwa');
+    buildOnlyPlugins.push(
+      ...(VitePWA({
               registerType: 'autoUpdate',
               includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
               manifest: {
@@ -150,12 +140,28 @@ export default defineConfig(({ command, mode }) => {
                 ],
               },
               injectRegister: mode === 'production' ? 'auto' : null,
-              devOptions: {
-                enabled: false,
-              },
-            }),
-          ]
-        : []),
+        devOptions: {
+          enabled: false,
+        },
+      }) as Plugin[])
+    );
+  }
+
+  return {
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+      __APP_BUILD_TIME__: JSON.stringify(buildTime),
+      __APP_COMMIT_SHA__: JSON.stringify(commitSha),
+    },
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
+    plugins: [
+      react(),
+      tailwindcss(),
+      safeDevPwaHmrPlugin(),
+      otaVersionManifestPlugin(appVersion, buildTime, commitSha),
+      ...buildOnlyPlugins,
     ],
     resolve: {
       alias: {
@@ -165,7 +171,7 @@ export default defineConfig(({ command, mode }) => {
     server: {
       host: '0.0.0.0',
       port: 3000,
-      allowedHosts: true,
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
@@ -175,7 +181,7 @@ export default defineConfig(({ command, mode }) => {
     preview: {
       host: '0.0.0.0',
       port: 3000,
-      allowedHosts: true,
+      allowedHosts: true as const,
     },
   };
 });

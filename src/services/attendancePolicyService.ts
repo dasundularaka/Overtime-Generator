@@ -202,7 +202,7 @@ export function evaluateRowLateAndEarlyDep(
 
   const hasRelevantActivity = Boolean(
     safeEnd ||
-      (options.isOpClaim && (safeStart || (row.daysPaymentAmount || 0) > 0)) ||
+      (options.isOpClaim && (safeStart || (row.opAmount || 0) > 0 || (row.daysPaymentAmount || 0) > 0)) ||
       (!options.isOpClaim && safeStart && safeStart !== defaultStart)
   );
   if (!hasRelevantActivity) {

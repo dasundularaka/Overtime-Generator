@@ -16,6 +16,7 @@ import {
 import {
   collection,
   getDocs,
+  onSnapshot,
   query,
   where,
   deleteDoc,
@@ -24,6 +25,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
+import { showIslandNotification } from '../utils/dynamicIslandBus';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { ClaimRecord, TemplateConfig, Branch } from '../types';
 import { getActiveTemplate, deleteClaim } from '../utils/storage';
@@ -108,6 +110,28 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [generatingPdfId, setGeneratingPdfId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const lower = toastMessage.toLowerCase();
+    const isErr =
+      lower.includes('failed') ||
+      lower.includes('error') ||
+      lower.includes('unable') ||
+      lower.includes('cannot') ||
+      lower.includes('denied') ||
+      lower.includes('invalid');
+    const isInfo =
+      lower.includes('processing') ||
+      lower.includes('generating') ||
+      lower.includes('preparing');
+    showIslandNotification({
+      title: toastMessage,
+      tone: isErr ? 'error' : isInfo ? 'info' : 'success',
+      label: isErr ? 'Error' : isInfo ? 'Working' : 'Done',
+    });
+    setToastMessage(null);
+  }, [toastMessage]);
 
   // Bulk Selection State
   const [selectedClaimIds, setSelectedClaimIds] = useState<string[]>([]);
@@ -236,9 +260,111 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
     }
   };
 
+  const myUidKey = currentUser?.uid || '';
+  const myProfileIdKey = userProfile?.id || '';
+  const myPfKey = (userProfile?.employeeNumber || userProfile?.pfNumber || '').toUpperCase().trim();
+  const myBranchKey = (userProfile?.branch || '').trim().toLowerCase();
+  const myBranchCodeKey = (userProfile?.branchCode || '').trim().toLowerCase();
+
   useEffect(() => {
-    fetchClaims();
-  }, [currentUser, userProfile, isAdmin, isSuperAdmin]);
+    if (!myUidKey && !myProfileIdKey) {
+      setClaims([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const unsubs: Array<() => void> = [];
+
+    if (isAdmin) {
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'claims'),
+          (snap) => {
+            const list: ClaimRecord[] = [];
+            snap.forEach((d) => {
+              const data = d.data() as ClaimRecord;
+              list.push({ ...data, id: data.id || d.id });
+            });
+            const branchFiltered = isSuperAdmin
+              ? list
+              : list.filter((c) => isOwnClaim(c) || isSameBranch(c));
+            branchFiltered.sort(compareClaimsByPeriodDesc);
+            setClaims(branchFiltered);
+            setLoading(false);
+          },
+          (err) => {
+            console.error('ClaimHistory live claims listener failed:', err);
+            setToastMessage('Unable to sync claims right now. Please check your connection and try again.');
+            setLoading(false);
+          }
+        )
+      );
+    } else {
+      const buckets = new Map<string, Map<string, ClaimRecord>>();
+      const publishOwnClaims = () => {
+        const merged = new Map<string, ClaimRecord>();
+        buckets.forEach((bucket) => {
+          bucket.forEach((claim, id) => merged.set(id, claim));
+        });
+        const list = Array.from(merged.values()).filter((c) => {
+          const matchUid =
+            c.userId === myUidKey || (Boolean(myProfileIdKey) && c.userId === myProfileIdKey);
+          const matchPf = Boolean(myPfKey) && c.employeeNumber?.toUpperCase().trim() === myPfKey;
+          return matchUid || matchPf;
+        });
+        list.sort(compareClaimsByPeriodDesc);
+        setClaims(list);
+        setLoading(false);
+      };
+
+      const attachBucket = (key: string, qRef: ReturnType<typeof query>) => {
+        buckets.set(key, new Map());
+        unsubs.push(
+          onSnapshot(
+            qRef,
+            (snap) => {
+              const nextMap = new Map<string, ClaimRecord>();
+              snap.forEach((d) => {
+                const data = d.data() as ClaimRecord;
+                nextMap.set(d.id, { ...data, id: data.id || d.id });
+              });
+              buckets.set(key, nextMap);
+              publishOwnClaims();
+            },
+            (err) => {
+              console.warn(`ClaimHistory user listener (${key}) notice:`, err);
+              setLoading(false);
+            }
+          )
+        );
+      };
+
+      if (myUidKey) {
+        attachBucket('uid', query(collection(db, 'claims'), where('userId', '==', myUidKey)));
+      }
+      if (myProfileIdKey && myProfileIdKey !== myUidKey) {
+        attachBucket('prof', query(collection(db, 'claims'), where('userId', '==', myProfileIdKey)));
+      }
+      if (myPfKey) {
+        attachBucket('pf', query(collection(db, 'claims'), where('employeeNumber', '==', myPfKey)));
+      }
+      if (unsubs.length === 0) {
+        setClaims([]);
+        setLoading(false);
+      }
+    }
+
+    return () => {
+      unsubs.forEach((fn) => {
+        try {
+          fn();
+        } catch {
+          // ignore cleanup errors
+        }
+      });
+    };
+  }, [myUidKey, myProfileIdKey, myPfKey, myBranchKey, myBranchCodeKey, isAdmin, isSuperAdmin]);
 
   const handlePreviewPdf = async (claim: ClaimRecord) => {
     if (generatingPdfId) return;
@@ -1876,13 +2002,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         ] : []}
       />
 
-      {/* Action Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-50 rounded-2xl bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-white hc-amber:text-amber-100 px-4 py-3 shadow-2xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400 flex items-center gap-2.5 text-xs animate-scale-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 hc-amber:text-amber-300 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Action toast feedback is displayed via the global Dynamic Island */}
     </div>
   );
 };

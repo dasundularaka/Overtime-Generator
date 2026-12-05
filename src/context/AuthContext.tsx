@@ -50,6 +50,8 @@ import {
   subscribeToEmailActivitySettings,
 } from '../services/emailActivityService';
 import { getCallingName } from '../utils/userNameHelper';
+import { sendSystemNotification } from '../services/notificationService';
+import { showIslandError } from '../utils/dynamicIslandBus';
 
 interface AuthContextType {
   currentUser: FirebaseUser | null;
@@ -102,6 +104,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authError, setAuthError] = useState<string | null>(null);
 
   const clearAuthError = () => setAuthError(null);
+
+  // Surface authentication errors in Dynamic Island
+  useEffect(() => {
+    if (authError) {
+      showIslandError(authError, 'Sign-In Error');
+    }
+  }, [authError]);
 
   // Sync profile from Firestore with strict registration verification and real name preservation
   const fetchProfile = async (user: FirebaseUser): Promise<UserProfile | null> => {
@@ -247,14 +256,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubActivityEmailSettings = subscribeToEmailActivitySettings(() => {});
 
     // 2. Listen to Firebase auth state
-    let profileUnsub: (() => void) | null = null;
-
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (profileUnsub) {
-        profileUnsub();
-        profileUnsub = null;
-      }
-
       if (user) {
         try {
           const profile = await fetchProfile(user);
@@ -271,25 +273,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUserProfile(profile);
           setActiveSession(profile);
           setAuthError(null);
-
-          // Subscribe in real-time to the user's Firestore document
-          const docIdToListen = profile.id || user.uid;
-          try {
-            profileUnsub = onSnapshot(doc(db, 'users', docIdToListen), (snap) => {
-              if (snap.exists()) {
-                const freshData = snap.data() as UserProfile;
-                setUserProfile(prev => {
-                  const merged = { ...(prev || profile), ...freshData };
-                  setActiveSession(merged);
-                  return merged;
-                });
-              }
-            }, (snapErr) => {
-              console.warn('Realtime profile listener error:', snapErr);
-            });
-          } catch (listenErr) {
-            console.warn('Could not establish profile snapshot listener:', listenErr);
-          }
         } catch (e: any) {
           console.warn('Authentication rejected:', e.message);
           clearActiveSession();
@@ -307,11 +290,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => {
-      if (profileUnsub) profileUnsub();
       unsubActivityEmailSettings();
       unsubscribe();
     };
   }, []);
+
+  // Dedicated real-time profile listener for ALL login modes (Google, Email, PF Number, restored session).
+  // Replaces state with fresh Firestore data so deleted fields (e.g. via deleteField) clear live.
+  const activeProfileUid = userProfile?.id || currentUser?.uid || '';
+  useEffect(() => {
+    if (!activeProfileUid) return;
+
+    let unsub: (() => void) | null = null;
+    try {
+      unsub = onSnapshot(
+        doc(db, 'users', activeProfileUid),
+        (snap) => {
+          if (!snap.exists()) return;
+          const freshData = snap.data() as UserProfile;
+          const normalized: UserProfile = {
+            ...freshData,
+            id: freshData.id || snap.id,
+          };
+          if (normalized.mustChangePassword === false) {
+            normalized.passwordMatchesPf = false;
+            normalized.isFirstLogin = false;
+          }
+          const isOwner =
+            (normalized.email || '').toLowerCase().trim() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+          if (isOwner) {
+            normalized.role = 'super_admin';
+          }
+          setUserProfile(normalized);
+          setActiveSession(normalized);
+        },
+        (snapErr) => {
+          console.warn('Realtime profile listener error:', snapErr);
+        }
+      );
+    } catch (listenErr) {
+      console.warn('Could not establish profile snapshot listener:', listenErr);
+    }
+
+    return () => {
+      if (unsub) unsub();
+    };
+  }, [activeProfileUid]);
 
   const refreshUserProfile = async () => {
     if (auth.currentUser) {
@@ -356,6 +380,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUserProfile(profile);
       setActiveSession(profile);
 
+      // Send in-app System notification for sign-in
+      const googleDeviceSummary = formatClientDeviceSummary();
+      const googleLoginTime = new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      void sendSystemNotification({
+        userId: profile.id || cred.user.uid,
+        userName: getCallingName(profile, 'Team Member'),
+        userBranch: profile.branch || '',
+        heading: 'New Sign-In Detected',
+        body: `You signed in via Google on ${googleLoginTime}.\nDevice: ${googleDeviceSummary}${
+          profile.branch ? `\nBranch: ${profile.branch}` : ''
+        }\n\nIf this wasn't you, change your password or notify your administrator immediately.`,
+        priority: 'low',
+        eventType: 'login',
+      });
+
       // Fire automatic login alert email asynchronously (non-blocking)
       if (profile.email) {
         const roleLabel =
@@ -373,7 +415,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branch: profile.branch || '',
             roleLabel,
             loginMethod: 'google',
-            deviceSummary: formatClientDeviceSummary(),
+            deviceSummary: googleDeviceSummary,
           });
         })().catch(() => {});
       }
@@ -784,6 +826,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       });
 
+      // Send in-app System notification for sign-in
+      const loginMethodLabel = identifier.includes('@') ? 'Email & Password' : 'PF Number';
+      const idDeviceSummary = formatClientDeviceSummary();
+      const idLoginTime = new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      void sendSystemNotification({
+        userId: finalProfile.id,
+        userName: getCallingName(finalProfile, 'Team Member'),
+        userBranch: finalProfile.branch || '',
+        heading: 'New Sign-In Detected',
+        body: `You signed in with ${loginMethodLabel} on ${idLoginTime}.\nDevice: ${idDeviceSummary}${
+          finalProfile.branch ? `\nBranch: ${finalProfile.branch}` : ''
+        }\n\nIf this wasn't you, please update your password or contact your administrator.`,
+        priority: 'low',
+        eventType: 'login',
+      });
+
       // Fire automatic login alert email asynchronously (non-blocking)
       if (finalProfile.email) {
         const roleLabel =
@@ -802,7 +863,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branch: finalProfile.branch || '',
             roleLabel,
             loginMethod: identifier.includes('@') ? 'email' : 'pf_number',
-            deviceSummary: formatClientDeviceSummary(),
+            deviceSummary: idDeviceSummary,
           });
         })().catch(() => {});
       }
@@ -1207,6 +1268,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
+    const resetDeviceSummary = formatClientDeviceSummary();
+    const resetTimeLabel = new Date(completedAtIso).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    void sendSystemNotification({
+      userId: verified.userId,
+      userName: verified.name,
+      userBranch: verified.branch || '',
+      heading: 'Password Reset Completed',
+      body: `Your account password was successfully reset via verification code on ${resetTimeLabel}.\nDevice: ${resetDeviceSummary}\n\nIf you did not perform this change, contact your administrator immediately.`,
+      priority: 'high',
+      eventType: 'password_change',
+    });
+
     if (verified.email) {
       void (async () => {
         await refreshEmailActivitySettingsFromFirestore();
@@ -1217,7 +1293,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           branch: verified.branch || '',
           changeMethod: 'otp_recovery',
           timestamp: completedAtIso,
-          deviceSummary: formatClientDeviceSummary(),
+          deviceSummary: resetDeviceSummary,
         });
       })().catch(() => {});
     }
@@ -1337,6 +1413,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setActiveSession(updatedProfile);
       setUserProfile(updatedProfile);
 
+      const pwDeviceSummary = formatClientDeviceSummary();
+      const pwTimeLabel = new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      void sendSystemNotification({
+        userId: updatedProfile.id,
+        userName: getCallingName(updatedProfile, 'Team Member'),
+        userBranch: updatedProfile.branch || '',
+        heading: wasFirstTimeSetup ? 'Password Setup Completed' : 'Password Changed',
+        body: `Your account password was updated on ${pwTimeLabel}.\nDevice: ${pwDeviceSummary}\n\nIf you did not make this change, notify your administrator immediately.`,
+        priority: 'high',
+        eventType: 'password_change',
+      });
+
       if (updatedProfile.email) {
         void (async () => {
           await refreshEmailActivitySettingsFromFirestore();
@@ -1346,7 +1437,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             pfNumber: updatedProfile.employeeNumber || updatedProfile.pfNumber || '',
             branch: updatedProfile.branch || '',
             changeMethod: wasFirstTimeSetup ? 'first_time_setup' : 'user_password_change',
-            deviceSummary: formatClientDeviceSummary(),
+            deviceSummary: pwDeviceSummary,
           });
         })().catch(() => {});
       }

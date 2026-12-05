@@ -8,9 +8,18 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-3 right-3 sm:left-4 sm:right-auto max-w-[calc(100vw-1.5rem)] sm:max-w-md z-50 flex items-center gap-2 rounded-lg bg-amber-600 hc-dark:bg-black hc-dark:border-2 hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-2 hc-amber:border-black hc-light:bg-black hc-light:text-white hc-light:border-2 hc-light:border-black px-3 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold text-white shadow-xl">
-      <WifiOff className="w-4 h-4 shrink-0 text-amber-200 hc-amber:text-black hc-light:text-white" />
-      <span className="leading-snug">Offline Mode — All claims &amp; PDFs generate locally in your browser.</span>
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[125] pointer-events-none flex justify-center w-full px-3"
+    >
+      <div className="pointer-events-auto inline-flex items-center gap-2 h-8 sm:h-9 max-w-[min(92vw,26rem)] px-3.5 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-amber-400/60 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.45)] backdrop-blur-md animate-fade-in">
+        <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+        <WifiOff className="w-3.5 h-3.5 text-amber-300 hc-light:text-black shrink-0" />
+        <span className="text-[11px] sm:text-xs font-semibold truncate">
+          Offline Mode &bull; Saving locally
+        </span>
+      </div>
     </div>
   );
 };

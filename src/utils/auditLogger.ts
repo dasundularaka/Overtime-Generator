@@ -1,4 +1,4 @@
-import { collection, doc, setDoc, getDocs, query, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDocs, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { AuditLogEntry, AuditActionType, AuditFieldDiff } from '../types';
 import { getActiveSession } from './localAuthManager';
@@ -333,6 +333,50 @@ export async function fetchAuditLogs(maxCount: number = 300): Promise<AuditLogEn
   const combined = Array.from(logMap.values());
   combined.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
   return combined.slice(0, maxCount);
+}
+
+/**
+ * Subscribes in real-time to Firestore audit logs, merged with local ledger cache.
+ */
+export function subscribeToAuditLogs(
+  maxCount: number = 300,
+  onUpdate: (logs: AuditLogEntry[]) => void
+): () => void {
+  const mergeWithLocal = (firestoreLogs: AuditLogEntry[]): AuditLogEntry[] => {
+    const logMap = new Map<string, AuditLogEntry>();
+    for (const log of getLocalAuditLogs()) {
+      logMap.set(log.id, log);
+    }
+    for (const log of firestoreLogs) {
+      logMap.set(log.id, log);
+    }
+    const combined = Array.from(logMap.values());
+    combined.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+    return combined.slice(0, maxCount);
+  };
+
+  try {
+    const q = query(collection(db, 'auditLogs'), orderBy('timestamp', 'desc'), limit(maxCount));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const firestoreLogs: AuditLogEntry[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as AuditLogEntry;
+          firestoreLogs.push({ ...data, id: data.id || d.id });
+        });
+        onUpdate(mergeWithLocal(firestoreLogs));
+      },
+      (err) => {
+        console.warn('Audit logs live listener fallback:', err);
+        onUpdate(mergeWithLocal([]));
+      }
+    );
+  } catch (err) {
+    console.warn('Could not subscribe to Firestore audit logs:', err);
+    onUpdate(mergeWithLocal([]));
+    return () => {};
+  }
 }
 
 /**

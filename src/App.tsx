@@ -282,6 +282,7 @@ function AppContent() {
     return (
       <>
         <AuthScreen />
+        <LiveNotificationToast />
         <ScreenAnimationsOverlay />
       </>
     );
@@ -299,6 +300,7 @@ function AppContent() {
             }}
           />
         </div>
+        <LiveNotificationToast />
         <ScreenAnimationsOverlay />
       </>
     );
@@ -421,8 +423,11 @@ function AppContent() {
         </div>
       </footer>
 
-      {/* Real-time App Pushed Notifications */}
-      <LiveNotificationToast />
+      {/* Real-time App Pushed Notifications & Dynamic Island */}
+      <LiveNotificationToast
+        activeTab={activeTab}
+        onOpenNotifications={() => transitionToTab('notifications')}
+      />
 
       {/* Offline Status Toast */}
       <OfflineIndicator />

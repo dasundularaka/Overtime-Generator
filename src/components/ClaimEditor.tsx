@@ -39,6 +39,7 @@ import {
   doc,
   setDoc,
   getDocs,
+  onSnapshot,
   query,
   where,
   deleteDoc,
@@ -48,6 +49,8 @@ import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { setOtaUnsavedWork } from '../services/otaUpdateService';
+import { sendSystemNotification } from '../services/notificationService';
+import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 import {
   ClaimRecord,
   OvertimeRow,
@@ -691,7 +694,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     const effectiveShiftEnd = userShiftEndTime || GENERAL_SHIFT_END;
     const hasRelevantActivity = Boolean(
       safeEnd ||
-      (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0)) ||
+      (isOpClaim && (safeStart || (r.daysPaymentAmount || 0) > 0 || (r.opAmount || 0) > 0)) ||
       (!isOpClaim && safeStart && safeStart !== defaultStart)
     );
     if (!hasRelevantActivity) return emptyRes;
@@ -1176,27 +1179,39 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
   }, [rows, highlightedErrorRowId, rowsWithIssuesCount]);
 
-  // Fetch users if admin (Admins only see users in their same branch; Super Admin sees all)
+  // Surface claim validation / PDF errors in Dynamic Island
   useEffect(() => {
-    if (isAdmin) {
-      getDocs(collection(db, 'users'))
-        .then(snap => {
-          const list: any[] = [];
-          snap.forEach(d => list.push(d.data()));
-          const filtered = isSuperAdmin
-            ? list
-            : list.filter(u => {
-                if (u.id === currentUser?.uid) return true;
-                const adminBranch = (userProfile?.branch || '').toLowerCase().trim();
-                const userBranch = (u.branch || '').toLowerCase().trim();
-                return adminBranch && userBranch && adminBranch === userBranch;
-              });
-          setAllUsers(filtered);
-        })
-        .catch(err => {
-          console.warn('Could not fetch all users', err);
-        });
+    if (validationError) {
+      showIslandError(validationError, 'Claim Notice');
     }
+  }, [validationError]);
+
+  // Live-subscribe to users if admin (Admins only see users in their same branch; Super Admin sees all)
+  useEffect(() => {
+    if (!isAdmin) return;
+    const unsub = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list: any[] = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          list.push({ ...data, id: data.id || d.id });
+        });
+        const filtered = isSuperAdmin
+          ? list
+          : list.filter((u) => {
+              if (u.id === currentUser?.uid) return true;
+              const adminBranch = (userProfile?.branch || '').toLowerCase().trim();
+              const userBranch = (u.branch || '').toLowerCase().trim();
+              return adminBranch && userBranch && adminBranch === userBranch;
+            });
+        setAllUsers(filtered);
+      },
+      (err) => {
+        console.warn('Could not subscribe to users list', err);
+      }
+    );
+    return () => unsub();
   }, [isAdmin, isSuperAdmin, userProfile?.branch, currentUser?.uid]);
 
   // Check if admin is attempting to view or prepare a claim from another branch
@@ -1790,8 +1805,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         setDaysPay('');
         setHourlyRateNonWorkingDays('');
         setOtPaymentDueB('');
-        setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime, GENERAL_SHIFT_START));
-        setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime, GENERAL_SHIFT_END));
+        setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime).trim() || GENERAL_SHIFT_START);
+        setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime).trim() || GENERAL_SHIFT_END);
         if (isNewContext) {
           setOpRate(resolvedRoleOpRate > 0 ? resolvedRoleOpRate : '');
         }
@@ -1801,8 +1816,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             ? targetProfile.maxOtHoursPerDay
             : 2.0
         );
-        setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime, GENERAL_SHIFT_START));
-        setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime, GENERAL_SHIFT_END));
+        setUserShiftStartTime(toSafeStr(targetProfile.shiftStartTime).trim() || GENERAL_SHIFT_START);
+        setUserShiftEndTime(toSafeStr(targetProfile.shiftEndTime).trim() || GENERAL_SHIFT_END);
 
         if (isNewContext) {
           if (isTargetUserRatesLocked && lockedFixedRates) {
@@ -2359,7 +2374,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               startTime: target.startTime,
               endTime: target.endTime,
               isOtherDay: isSat,
+              shiftStartTime: userShiftStartTime || GENERAL_SHIFT_START,
               shiftEndTime: opAssignedShiftEnd || undefined,
+              halfDayShiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
               opRate: effectiveOpRate,
               displayFormat: otDisplayFormat,
             });
@@ -2370,9 +2387,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             target.isOvernight = opCalc.isOvernight;
             target.isCapped = false;
             target.uncappedMinutes = 0;
-            target.lateDeductionMinutes = 0;
-            target.isLateDisqualified = false;
-            target.lateNote = '';
+            target.lateDeductionMinutes = opCalc.lateDeductionMinutes;
+            target.isLateDisqualified = opCalc.isLateDisqualified;
+            target.lateNote = opCalc.lateNote;
             target.isDaysPayment = false;
             target.daysPaymentAmount = 0;
             target.opAmount = opCalc.opAmount;
@@ -2547,6 +2564,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.opAmount = 0;
         target.opMultiplier = undefined;
         target.opApprovedByManager = false;
+        target.lateDeductionMinutes = 0;
+        target.isLateDisqualified = false;
+        target.lateNote = '';
         const holName = holidayMap.get(target.date)?.name || (isSun ? 'Sunday' : 'Holiday');
         target.reason = defaultHolidayReason.trim() ? defaultHolidayReason.trim() : holName;
       }
@@ -2557,7 +2577,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             startTime: target.startTime,
             endTime: target.endTime,
             isOtherDay: isOther,
+            shiftStartTime: userShiftStartTime || GENERAL_SHIFT_START,
             shiftEndTime: opAssignedShiftEnd || undefined,
+            halfDayShiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
             opRate: effectiveOpRate,
             displayFormat: otDisplayFormat,
           });
@@ -2566,6 +2588,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           target.totalMinutes = opCalc.opMinutes;
           target.totalFormatted = opCalc.opFormatted;
           target.isOvernight = opCalc.isOvernight;
+          target.lateDeductionMinutes = opCalc.lateDeductionMinutes;
+          target.isLateDisqualified = opCalc.isLateDisqualified;
+          target.lateNote = opCalc.lateNote;
           target.isDaysPayment = false;
           target.daysPaymentAmount = 0;
           target.opAmount = opCalc.opAmount;
@@ -2792,7 +2817,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const hasHalfDaySignal =
         !isOther &&
         (Boolean(toSafeStr(target.endTime).trim()) ||
-          (isOpClaim && (Boolean(toSafeStr(target.startTime).trim()) || (target.daysPaymentAmount || 0) > 0)) ||
+          (isOpClaim && (Boolean(toSafeStr(target.startTime).trim()) || (target.daysPaymentAmount || 0) > 0 || (target.opAmount || 0) > 0)) ||
           (!isOpClaim && Boolean(toSafeStr(target.startTime).trim()) && toSafeStr(target.startTime).trim() !== defaultStartRef));
       const hdDetection = hasHalfDaySignal
         ? detectHalfDaySession(target.startTime, target.endTime, effectiveShiftEndRef)
@@ -2835,12 +2860,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const forceQuotaFirstHalfDay = isFirstQuotaHd && !hdDetection?.isFirstSessionTriggered;
 
       if (isOpClaim) {
-        // OP (Form 10610) rules: +1h after assigned shift end on weekdays (1x), full hours on wknd/hol (1.5x), 15-min steps, no limit, no Day's Pay
+        // OP (Form 10610) rules: +1h after assigned shift end on weekdays (1x), full hours on wknd/hol (1.5x), 15-min steps, no limit, no Day's Pay, with OT-equivalent morning attendance deductions
         const opCalc = calculateOutOfPocketRow({
           startTime: target.startTime,
           endTime: target.endTime,
           isOtherDay: isOther,
+          shiftStartTime: defaultStartRef,
           shiftEndTime: opAssignedShiftEnd || undefined,
+          halfDayShiftEndTime: effectiveShiftEndRef,
+          forceHalfDayFirstSession: forceQuotaFirstHalfDay,
           opRate: effectiveOpRate,
           displayFormat: otDisplayFormat,
         });
@@ -2852,9 +2880,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.isOvernight = isLockedHoliday ? false : opCalc.isOvernight;
         target.isCapped = false;
         target.uncappedMinutes = 0;
-        target.lateDeductionMinutes = 0;
-        target.isLateDisqualified = false;
-        target.lateNote = '';
+        target.lateDeductionMinutes = isLockedHoliday ? 0 : opCalc.lateDeductionMinutes;
+        target.isLateDisqualified = isLockedHoliday ? false : opCalc.isLateDisqualified;
+        target.lateNote = isLockedHoliday ? '' : opCalc.lateNote;
         target.isDaysPayment = false;
         target.daysPaymentAmount = 0;
         target.opAmount = isLockedHoliday ? 0 : opCalc.opAmount;
@@ -3081,7 +3109,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             startTime: row.startTime,
             endTime: row.endTime,
             isOtherDay: isOther,
+            shiftStartTime: userShiftStartTime || GENERAL_SHIFT_START,
             shiftEndTime: opAssignedShiftEnd || undefined,
+            halfDayShiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
+            forceHalfDayFirstSession: forceQuotaFirst,
             opRate: effectiveOpRate,
             displayFormat: otDisplayFormat,
           });
@@ -3097,9 +3128,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             isOvernight: opCalc.isOvernight,
             isCapped: false,
             uncappedMinutes: 0,
-            lateDeductionMinutes: 0,
-            isLateDisqualified: false,
-            lateNote: '',
+            lateDeductionMinutes: opCalc.lateDeductionMinutes,
+            isLateDisqualified: opCalc.isLateDisqualified,
+            lateNote: opCalc.lateNote,
             isDaysPayment: false,
             daysPaymentAmount: 0,
             opAmount: opCalc.opAmount,
@@ -3174,7 +3205,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const safeEnd = toSafeStr(row.endTime).trim();
         const hasSignal = Boolean(
           safeEnd ||
-            (isOpClaim && (safeStart || (row.daysPaymentAmount || 0) > 0)) ||
+            (isOpClaim && (safeStart || (row.daysPaymentAmount || 0) > 0 || (row.opAmount || 0) > 0)) ||
             (!isOpClaim && safeStart && safeStart !== defaultStart)
         );
         const baseHd = hasSignal ? detectHalfDaySession(safeStart, safeEnd, effectiveShiftEnd) : null;
@@ -3204,6 +3235,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
         let otDiff = false;
         let nextCalc: ReturnType<typeof calculateShiftOvertime> | null = null;
+        let nextOpCalc: ReturnType<typeof calculateOutOfPocketRow> | null = null;
         if (!isOpClaim && safeStart && safeEnd) {
           const isSpecial = isSpecialAssignedOt || !!row.isSpecialAssignment;
           const forceQuotaFirst = isFirstByQuota && !baseHd?.isFirstSessionTriggered;
@@ -3232,6 +3264,36 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ) {
             otDiff = true;
             nextCalc = calc;
+          }
+        } else if (isOpClaim && safeStart && safeEnd) {
+          const forceQuotaFirst = isFirstByQuota && !baseHd?.isFirstSessionTriggered;
+          const opCalc = calculateOutOfPocketRow({
+            startTime: safeStart,
+            endTime: safeEnd,
+            isOtherDay: false,
+            shiftStartTime: defaultStart,
+            shiftEndTime: opAssignedShiftEnd || undefined,
+            halfDayShiftEndTime: effectiveShiftEnd,
+            forceHalfDayFirstSession: forceQuotaFirst,
+            opRate: effectiveOpRate,
+            displayFormat: otDisplayFormat,
+          });
+          const expectedOpApproved = opCalc.requiresManagerApproval
+            ? Boolean(row.opApprovedByManager)
+            : false;
+          if (
+            row.totalMinutes !== opCalc.opMinutes ||
+            row.rawOtMinutes !== opCalc.rawOpMinutes ||
+            row.lateDeductionMinutes !== opCalc.lateDeductionMinutes ||
+            Boolean(row.isLateDisqualified) !== opCalc.isLateDisqualified ||
+            (row.lateNote || '') !== opCalc.lateNote ||
+            row.totalFormatted !== opCalc.opFormatted ||
+            (row.opAmount || 0) !== opCalc.opAmount ||
+            row.opMultiplier !== opCalc.multiplier ||
+            Boolean(row.opApprovedByManager) !== expectedOpApproved
+          ) {
+            otDiff = true;
+            nextOpCalc = opCalc;
           }
         }
 
@@ -3263,6 +3325,23 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   lateNote: nextCalc.lateNote,
                 }
               : {}),
+            ...(nextOpCalc
+              ? {
+                  totalWorkMinutes: nextOpCalc.totalWorkMinutes,
+                  rawOtMinutes: nextOpCalc.rawOpMinutes,
+                  totalMinutes: nextOpCalc.opMinutes,
+                  totalFormatted: nextOpCalc.opFormatted,
+                  isOvernight: nextOpCalc.isOvernight,
+                  opAmount: nextOpCalc.opAmount,
+                  opMultiplier: nextOpCalc.multiplier,
+                  opApprovedByManager: nextOpCalc.requiresManagerApproval
+                    ? Boolean(row.opApprovedByManager)
+                    : false,
+                  lateDeductionMinutes: nextOpCalc.lateDeductionMinutes,
+                  isLateDisqualified: nextOpCalc.isLateDisqualified,
+                  lateNote: nextOpCalc.lateNote,
+                }
+              : {}),
           };
         }
         return row;
@@ -3278,6 +3357,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     userShiftEndTime,
     isSpecialAssignedOt,
     isDaysPayOnlyNonWorking,
+    effectiveOpRate,
+    opAssignedShiftEnd,
     holidayMap,
   ]);
 
@@ -4208,29 +4289,51 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         .trim()
         .toLowerCase();
 
-      if (claimantEmail && claimantEmail.includes('@')) {
-        const activeClaimRows = Array.isArray(claim.rows) ? claim.rows : [];
-        const claimedDaysCount = activeClaimRows.filter(
-          (r) =>
-            !r.isLeave &&
-            ((r.totalMinutes || 0) > 0 ||
-              (r.daysPaymentAmount || 0) > 0 ||
-              Boolean(r.isDaysPayment) ||
-              (r.totalWorkMinutes || 0) > 0)
-        ).length;
-        const daysPayCount = activeClaimRows.filter((r) => (r.daysPaymentAmount || 0) > 0).length;
-        const totalAmountFormatted = `Rs. ${Number(claim.totalOtPayment || 0).toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`;
-        const submittedByRole: 'Self-Submitted' | 'Branch Admin' | 'Super Admin' =
-          claim.userId === currentUser?.uid
-            ? 'Self-Submitted'
-            : isSuperAdmin
-            ? 'Super Admin'
-            : 'Branch Admin';
-        const formMeta = getClaimTypeFormMeta(claim.claimType);
+      const activeClaimRows = Array.isArray(claim.rows) ? claim.rows : [];
+      const claimedDaysCount = activeClaimRows.filter(
+        (r) =>
+          !r.isLeave &&
+          ((r.totalMinutes || 0) > 0 ||
+            (r.daysPaymentAmount || 0) > 0 ||
+            (r.opAmount || 0) > 0 ||
+            Boolean(r.isDaysPayment) ||
+            (r.totalWorkMinutes || 0) > 0)
+      ).length;
+      const daysPayCount = activeClaimRows.filter((r) => (r.daysPaymentAmount || 0) > 0).length;
+      const totalAmountFormatted = `Rs. ${Number(claim.totalOtPayment || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+      const submittedByRole: 'Self-Submitted' | 'Branch Admin' | 'Super Admin' =
+        claim.userId === currentUser?.uid
+          ? 'Self-Submitted'
+          : isSuperAdmin
+          ? 'Super Admin'
+          : 'Branch Admin';
+      const formMeta = getClaimTypeFormMeta(claim.claimType);
+      const isClaimUpdate = Boolean(initialClaim && initialClaim.status !== 'draft');
+      const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
 
+      // Always send in-app System notification to the claimant (even if no email is registered)
+      if (claim.userId) {
+        void sendSystemNotification({
+          userId: claim.userId,
+          userName: getCallingName(claimantProfile, claim.employeeName || 'Team Member'),
+          userBranch: claim.branch || claimantProfile?.branch || '',
+          heading: isClaimUpdate
+            ? `${claimTypeLabel} Claim Updated (${claim.month} ${claim.year})`
+            : `${claimTypeLabel} Claim Submitted (${claim.month} ${claim.year})`,
+          body: `Claim #${claim.claimNumber} (${formMeta.formCode}) for ${claim.month} ${claim.year} has been ${
+            isClaimUpdate ? 'updated' : 'submitted'
+          }.\nClaimed Days: ${claimedDaysCount}\nTotal Hours: ${claim.totalHoursFormatted || '00:00'}\nTotal Amount: ${totalAmountFormatted}${
+            claim.branch ? `\nBranch: ${claim.branch}` : ''
+          }\nSubmitted By: ${submittedByRole}`,
+          priority: 'medium',
+          eventType: 'claim_submission',
+        });
+      }
+
+      if (claimantEmail && claimantEmail.includes('@')) {
         void (async () => {
           await refreshEmailActivitySettingsFromFirestore();
           await sendClaimSubmittedEmailViaMake({
@@ -4247,7 +4350,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             branch: claim.branch,
             department: claim.department,
             designation: claim.designation,
-            isUpdate: Boolean(initialClaim && initialClaim.status !== 'draft'),
+            isUpdate: isClaimUpdate,
             claimedDaysCount,
             totalHoursFormatted: claim.totalHoursFormatted,
             daysPayCount,
@@ -4255,6 +4358,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             submittedByRole,
           });
         })().catch(() => {});
+      }
+
+      if (claim.userId !== (userProfile?.id || currentUser?.uid)) {
+        showIslandSuccess(
+          `${claimTypeLabel} claim #${claim.claimNumber} ${isClaimUpdate ? 'updated' : 'submitted'} for ${claim.employeeName}.`,
+          'Claim Saved'
+        );
       }
 
       setClaimSavedSuccess(true);
@@ -4699,7 +4809,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   ) : (
                     <>No shift assigned &bull; Weekday OP calculates on full worked duration</>
                   )}
-                  {' '}&bull; 15-min steps &bull; No limit (&gt;2h requires Manager approval).
+                  {' '}&bull; 15-min steps &bull; No limit (&gt;2h requires Manager approval) &bull; Same morning late deductions, Late/Early Dep. quota &amp; leave rules as OT.
                 </p>
               </div>
             </div>
@@ -5788,9 +5898,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               />
                               <span className="text-[11px] font-bold">
                                 {row.isHolidayOverride
-                                  ? isDaysPayOnlyNonWorking
+                                  ? isOpClaim
+                                    ? 'Claiming Holiday OP (Active)'
+                                    : isDaysPayOnlyNonWorking
                                     ? "Claiming Day's Pay (Active)"
                                     : 'Claiming Holiday OT (Active)'
+                                  : isOpClaim
+                                  ? 'I worked on this holiday — Claim OP'
                                   : isDaysPayOnlyNonWorking
                                   ? "I worked on this holiday — Claim Day's Pay"
                                   : 'I worked on this holiday — Claim OT'}
@@ -6242,7 +6356,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               (row.totalWorkMinutes || 0) > 0 &&
                               (row.totalMinutes || 0) < OP_INCREMENT_STEP && (
                                 <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                                  {!isOther && opShiftCutoffTime
+                                  {(row.isLateDisqualified || (row.lateDeductionMinutes || 0) > 0) && row.lateNote
+                                    ? `${row.lateNote} — will not print on sheet`
+                                    : !isOther && opShiftCutoffTime
                                     ? `OP starts after ${opShiftCutoffTime} / <15m OP (00:00 OP) — will not print on sheet`
                                     : '<15m OP (00:00 OP) — will not print on sheet'}
                                 </div>
@@ -6258,6 +6374,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                     </span>
                                   ) : (
                                     <span className="text-[11px] text-slate-400 dark:text-slate-500">No hours logged</span>
+                                  )}
+
+                                  {!isOther && (row.lateDeductionMinutes || 0) > 0 && (
+                                    <span
+                                      title={row.lateNote || 'Morning late arrival deduction applied to OP'}
+                                      className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800/70"
+                                    >
+                                      -{row.lateDeductionMinutes}m late
+                                    </span>
+                                  )}
+
+                                  {!isOther && row.isLateDisqualified && (
+                                    <span
+                                      title={row.lateNote || 'Late arrival disqualified OP for this day'}
+                                      className="text-[10px] font-bold px-2 py-0.5 rounded-md border text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800/70"
+                                    >
+                                      Late &bull; 0 OP
+                                    </span>
                                   )}
 
                                   {(row.totalMinutes || 0) >= OP_INCREMENT_STEP && (
@@ -6699,7 +6833,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         variant="warning"
         details={noOtRowsDetected.map((r, i) => ({
           label: `${r.date || `Day ${i + 1}`} (${r.dayOfWeek || '-'})`,
-          value: `In: ${r.startTime || '-'} | Out: ${r.endTime || '-'} (OT: ${r.totalFormatted || '00:00'}${r.lateNote ? ` • ${r.lateNote}` : ''})`,
+          value: `In: ${r.startTime || '-'} | Out: ${r.endTime || '-'} (${isOpClaim ? 'OP' : 'OT'}: ${r.totalFormatted || '00:00'}${r.lateNote ? ` • ${r.lateNote}` : ''})`,
         }))}
       />
 

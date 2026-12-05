@@ -11,6 +11,7 @@ import {
   Search,
   ChevronDown,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -23,9 +24,11 @@ import {
   getUserReadTimestamp,
   hasUserReadNotification,
   isNotificationForUser,
+  isSystemNotification,
   markNotificationAsRead,
   ReaderProfileSummary,
 } from '../services/notificationService';
+import { showIslandError } from '../utils/dynamicIslandBus';
 
 interface NotificationDetailModalProps {
   notification: AppNotification | null;
@@ -150,7 +153,9 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
       onClose();
     } catch (err: any) {
       console.error('Failed to delete notification:', err);
-      setDeleteError(err?.message || 'Could not delete this notification. Please try again.');
+      const msg = err?.message || 'Could not delete this notification. Please try again.';
+      setDeleteError(msg);
+      showIslandError(msg, 'Delete Failed');
     } finally {
       setIsDeleting(false);
     }
@@ -181,12 +186,19 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
               {notification.heading}
             </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 hc-light:text-slate-800">
-              <span className="inline-flex items-center gap-1">
-                <User className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 hc-light:text-black" />
-                <span className="font-medium text-slate-700 dark:text-slate-200 hc-light:text-black hc-amber:text-amber-200">
-                  {getNotificationSenderRoleLabel(notification.senderRole)}
+              {isSystemNotification(notification) ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>System</span>
                 </span>
-              </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <User className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 hc-light:text-black" />
+                  <span className="font-medium text-slate-700 dark:text-slate-200 hc-light:text-black hc-amber:text-amber-200">
+                    {getNotificationSenderRoleLabel(notification.senderRole, notification)}
+                  </span>
+                </span>
+              )}
               <span aria-hidden="true">&middot;</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 hc-light:text-black" />

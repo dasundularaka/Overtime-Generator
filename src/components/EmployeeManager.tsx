@@ -19,8 +19,9 @@ import {
   AlertCircle,
   Lock,
 } from 'lucide-react';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { showIslandError } from '../utils/dynamicIslandBus';
 import { Employee, UserProfile, Branch, RoleRate, Department, ClaimType } from '../types';
 import { getAssignedTemplateIdsForClaimType, getClaimTypeFormMeta } from '../utils/defaultTemplate';
 import { useAuth } from '../context/AuthContext';
@@ -90,51 +91,67 @@ export const EmployeeManager: React.FC = () => {
   const [isSavingEmployee, setIsSavingEmployee] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const mapUserDocToEmployee = (u: UserProfile, docId: string): Employee => ({
+    id: u.id || docId,
+    name: u.name,
+    employeeNumber: u.employeeNumber || u.pfNumber || 'PF000000',
+    pfNumber: u.pfNumber,
+    designation: u.designation || 'Staff Member',
+    branch: u.branch || 'Head Office - Colombo',
+    branchCode: u.branchCode,
+    roleId: u.roleId,
+    department: u.department || 'Operations',
+    claimType: u.claimType,
+    shiftStartTime: u.shiftStartTime || '08:00',
+    shiftEndTime: u.shiftEndTime || '16:45',
+    maxOtHoursPerDay: u.maxOtHoursPerDay,
+    isRatesLocked: u.isRatesLocked,
+    hourlyRate: u.hourlyRate,
+    daysPay: u.daysPay,
+    assignedTemplateIds: u.assignedTemplateIds,
+    email: u.email,
+    photoURL: u.photoURL,
+    role: u.role || 'user',
+    createdAt: u.createdAt || new Date().toISOString(),
+  });
+
   // Fetch employees and users - strictly real Firestore database data
   const loadEmployeesAndUsers = async () => {
-    setLoading(true);
     try {
       const snap = await getDocs(collection(db, 'users'));
       const list: Employee[] = [];
       snap.forEach(d => {
-        const u = d.data() as UserProfile;
-        list.push({
-          id: u.id || d.id,
-          name: u.name,
-          employeeNumber: u.employeeNumber || u.pfNumber || 'PF000000',
-          pfNumber: u.pfNumber,
-          designation: u.designation || 'Staff Member',
-          branch: u.branch || 'Head Office - Colombo',
-          branchCode: u.branchCode,
-          roleId: u.roleId,
-          department: u.department || 'Operations',
-          claimType: u.claimType,
-          shiftStartTime: u.shiftStartTime || '08:00',
-          shiftEndTime: u.shiftEndTime || '16:45',
-          maxOtHoursPerDay: u.maxOtHoursPerDay,
-          isRatesLocked: u.isRatesLocked,
-          hourlyRate: u.hourlyRate,
-          daysPay: u.daysPay,
-          assignedTemplateIds: u.assignedTemplateIds,
-          email: u.email,
-          photoURL: u.photoURL,
-          role: u.role || 'user',
-          createdAt: u.createdAt || new Date().toISOString(),
-        });
+        list.push(mapUserDocToEmployee(d.data() as UserProfile, d.id));
       });
-
-      // Pure real database data only - no local resurrecting
       setEmployees(list);
     } catch (e) {
       console.warn('Could not load from Firestore', e);
-      setEmployees([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadEmployeesAndUsers();
+    if (formError) showIslandError(formError);
+  }, [formError]);
+
+  useEffect(() => {
+    setLoading(true);
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list: Employee[] = [];
+        snap.forEach(d => {
+          list.push(mapUserDocToEmployee(d.data() as UserProfile, d.id));
+        });
+        setEmployees(list);
+        setLoading(false);
+      },
+      (e) => {
+        console.warn('Could not subscribe to Firestore users', e);
+        setLoading(false);
+      }
+    );
 
     fetchBranchesFromFirestore().then(b => setBranches(b));
     const unsubBranches = subscribeToBranches(b => setBranches(b));
@@ -146,6 +163,7 @@ export const EmployeeManager: React.FC = () => {
     const unsubDepts = subscribeToDepartments(d => setDepartments(d));
 
     return () => {
+      unsubUsers();
       unsubBranches();
       unsubRoles();
       unsubDepts();

@@ -279,6 +279,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const profileModalRef = useRef<HTMLDivElement>(null);
 
   const notifUid = userProfile?.id || currentUser?.uid || '';
+  const notifProfileRef = useRef(userProfile);
+  notifProfileRef.current = userProfile;
+  const notifBranchKey = `${userProfile?.branch || ''}|${userProfile?.branchCode || ''}`;
 
   useEffect(() => {
     if (!notifUid) {
@@ -286,13 +289,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       return;
     }
     const unsub = subscribeToNotifications((list) => {
+      const profileSnap = notifProfileRef.current;
       const count = list.filter(
-        (n) => isNotificationForUser(n, userProfile, notifUid) && isNotificationUnreadForUser(n, notifUid)
+        (n) =>
+          n.sendViaApp &&
+          isNotificationForUser(n, profileSnap, notifUid) &&
+          isNotificationUnreadForUser(n, notifUid)
       ).length;
       setUnreadNotifCount(count);
     });
     return () => unsub();
-  }, [notifUid, userProfile]);
+  }, [notifUid, notifBranchKey]);
 
   // Close dropdowns on outside click or escape
   useEffect(() => {

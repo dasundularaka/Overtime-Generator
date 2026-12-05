@@ -464,7 +464,8 @@ export function buildAuthoritativeDateMap(
           (cr.totalMinutes || 0) > 0 ||
           Boolean(cr.isHolidayOverride && (cr.totalWorkMinutes || 0) > 0) ||
           Boolean(cr.isDaysPayment && (cr.totalWorkMinutes || 0) > 0) ||
-          (claim.claimType === 'OP' && ((cr.totalWorkMinutes || 0) > 0 || (cr.daysPaymentAmount || 0) > 0));
+          (claim.claimType === 'OP' &&
+            ((cr.totalWorkMinutes || 0) > 0 || (cr.opAmount || 0) > 0 || (cr.daysPaymentAmount || 0) > 0));
         if (hasClaimedValue) claimedDateSet.add(ds);
       });
     }

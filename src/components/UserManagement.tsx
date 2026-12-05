@@ -25,9 +25,11 @@ import {
   Banknote,
   ChevronRight,
 } from 'lucide-react';
-import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, doc, setDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
+import { sendSystemNotification } from '../services/notificationService';
+import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 import { UserProfile, UserRole, ClaimType } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getAssignedTemplateIdsForClaimType, getClaimTypeFormMeta } from '../utils/defaultTemplate';
@@ -190,9 +192,8 @@ export const UserManagement: React.FC = () => {
     };
   }, []);
 
-  // Fetch all users from Firestore
+  // Safe manual refresh fallback (does NOT overwrite pfDirectory or passwordHash)
   const fetchUsers = async () => {
-    setLoading(true);
     try {
       const snap = await getDocs(collection(db, 'users'));
       const list: UserProfile[] = [];
@@ -201,19 +202,6 @@ export const UserManagement: React.FC = () => {
         list.push({ ...u, id: u.id || d.id });
       });
       setUsers(list);
-
-      // Background sync: ensure all users with a PF Number are indexed in pfDirectory
-      for (const u of list) {
-        const pf = (u.employeeNumber || u.pfNumber || '').trim().toUpperCase();
-        if (pf && u.email) {
-          setDoc(doc(db, 'pfDirectory', pf), {
-            pfNumber: pf,
-            email: u.email.toLowerCase().trim(),
-            name: u.name,
-            updatedAt: new Date().toISOString(),
-          }).catch(() => {});
-        }
-      }
     } catch (err) {
       console.error('UserManagement users fetch failed:', err);
     } finally {
@@ -221,9 +209,35 @@ export const UserManagement: React.FC = () => {
     }
   };
 
+  // Real-time subscription to users collection so edits reflect live across sessions
   useEffect(() => {
-    fetchUsers();
+    setLoading(true);
+    const unsub = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list: UserProfile[] = [];
+        snap.forEach(d => {
+          const u = d.data() as UserProfile;
+          list.push({ ...u, id: u.id || d.id });
+        });
+        setUsers(list);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('UserManagement live users listener failed:', err);
+        setLoading(false);
+      }
+    );
+    return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (passwordError) showIslandError(passwordError, 'Password Error');
+  }, [passwordError]);
+
+  useEffect(() => {
+    if (passwordSuccess) showIslandSuccess(passwordSuccess, 'Password Updated');
+  }, [passwordSuccess]);
 
   const findMatchedRole = (rId?: string, desig?: string): RoleRate | undefined => {
     if (rId) {
@@ -1161,6 +1175,24 @@ export const UserManagement: React.FC = () => {
             ? `Password for ${passwordModalUser.name} has been set to PF Number (${passToSet}). User will be prompted to set a new password upon login.${makeEmailNote}`
             : `Custom password applied for ${passwordModalUser.name}. User will be prompted to update it upon login.${makeEmailNote}`
         );
+
+        // Send in-app System notification to the affected user
+        const adminResetTime = new Date().toLocaleString('en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+        void sendSystemNotification({
+          userId: passwordModalUser.id,
+          userName: getCallingName(passwordModalUser, 'Team Member'),
+          userBranch: passwordModalUser.branch || '',
+          heading: 'Password Reset by Administrator',
+          body:
+            pendingPasswordTarget.type === 'employeeNumber'
+              ? `An administrator reset your password to your default PF Number on ${adminResetTime}. You will be asked to choose a new password on your next sign-in.`
+              : `An administrator updated your password on ${adminResetTime}. You will be asked to choose a new private password on your next sign-in.`,
+          priority: 'high',
+          eventType: 'password_change',
+        });
 
         // Record administrative audit log
         await recordAuditLog({

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   KeyRound,
@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { formatPfNumber } from '../utils/pfHelper';
 import { getCallingName } from '../utils/userNameHelper';
+import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 
 interface PasswordResetModalProps {
   isOpen: boolean;
@@ -34,6 +35,14 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (error) showIslandError(error, 'Password Error');
+  }, [error]);
+
+  useEffect(() => {
+    if (success) showIslandSuccess('Password updated successfully.', 'Password Changed');
+  }, [success]);
 
   if (!isOpen) return null;
 

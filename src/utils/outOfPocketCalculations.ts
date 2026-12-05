@@ -1,5 +1,13 @@
 import { OvertimeRow } from '../types';
-import { formatMinutesToTime, getDayOfWeek, timeStringToMinutes } from './timeCalculations';
+import {
+  GENERAL_SHIFT_END,
+  GENERAL_SHIFT_START,
+  HALF_DAY_FIRST_END_MINUTES,
+  HALF_DAY_FIRST_START_MINUTES,
+  formatMinutesToTime,
+  getDayOfWeek,
+  timeStringToMinutes,
+} from './timeCalculations';
 
 /** OP starts 1 hour (60 mins) after an assigned shift end time on working weekdays. */
 export const OP_SHIFT_GRACE_MINUTES = 60;
@@ -21,8 +29,14 @@ export interface OutOfPocketRowCalculationInput {
   endTime: string;
   /** True for Saturdays, Sundays, and Holidays (when worked via override). */
   isOtherDay: boolean;
-  /** Assigned shift end time ("HH:MM"). When omitted/blank on weekdays, full worked duration counts. */
+  /** Shift start time ("HH:MM") used for weekday morning attendance deductions (defaults to 08:00). */
+  shiftStartTime?: string;
+  /** Assigned shift end time ("HH:MM"). When omitted/blank on weekdays, full worked duration counts before deductions. */
   shiftEndTime?: string;
+  /** Shift end time ("HH:MM") used for Half Day (01st Session) minimum out-time check (defaults to shiftEndTime or 16:45). */
+  halfDayShiftEndTime?: string;
+  /** True when Late Arrival exceeds the monthly combined Late/Early Dep. limit and auto-applies 01st-session Half Day. */
+  forceHalfDayFirstSession?: boolean;
   /** Role OP hourly rate in Rs. */
   opRate?: number;
   displayFormat?: 'hhmm' | 'decimal';
@@ -39,6 +53,9 @@ export interface OutOfPocketRowCalculationResult {
   multiplier: 1 | 1.5;
   opAmount: number;
   requiresManagerApproval: boolean;
+  lateDeductionMinutes: number;
+  isLateDisqualified: boolean;
+  lateNote: string;
 }
 
 function roundCurrency(value: number): number {
@@ -114,8 +131,13 @@ export function calculateOutOfPocketDuration(
  * Full Out of Pocket (Form 10610) row calculator:
  * - Weekday with assigned shift: OP begins +1 hour after shift end (e.g. 16:45 -> 17:45).
  * - Weekday without assigned shift: Full worked duration counts toward OP.
- * - Weekend / Holiday: Full worked duration counts toward OP at 1.5x OP rate.
- * - Always stepped in completed 15-minute blocks (`Math.floor(raw / 15) * 15`).
+ * - Weekday morning attendance deductions (matching OT):
+ *   - 01–15 mins after shift start: -15 min OP
+ *   - 16–30 mins after shift start (Late window): -30 min OP (unless converted to 01st-session Half Day by monthly quota)
+ *   - 08:31–12:30 (Half Day 01st Session) or quota-exceeded Half Day: no extra late penalty; requires Out >= shift end
+ *   - > 30 mins after shift start outside Half Day 01st Session window: disqualified (0 OP)
+ * - Weekend / Holiday: Full worked duration counts toward OP at 1.5x OP rate (no morning deduction).
+ * - Always stepped in completed 15-minute blocks (`Math.floor(raw / 15) * 15`) after deductions.
  * - No daily maximum hour cap.
  * - Strictly > 02:00 hours (> 120 mins) requires Manager Approval.
  * - Day's Pay is NEVER allocated for OP claims.
@@ -124,7 +146,10 @@ export function calculateOutOfPocketRow({
   startTime,
   endTime,
   isOtherDay,
+  shiftStartTime,
   shiftEndTime,
+  halfDayShiftEndTime,
+  forceHalfDayFirstSession = false,
   opRate = 0,
   displayFormat = 'hhmm',
 }: OutOfPocketRowCalculationInput): OutOfPocketRowCalculationResult {
@@ -145,6 +170,9 @@ export function calculateOutOfPocketRow({
       multiplier,
       opAmount: 0,
       requiresManagerApproval: false,
+      lateDeductionMinutes: 0,
+      isLateDisqualified: false,
+      lateNote: '',
     };
   }
 
@@ -172,6 +200,55 @@ export function calculateOutOfPocketRow({
     rawOpMinutes = totalWorkMinutes;
   }
 
+  // Morning attendance deduction policy on regular working weekdays (matching OT Form 10756 rules)
+  let lateDeductionMinutes = 0;
+  let isLateDisqualified = false;
+  let lateNote = '';
+
+  if (!isOtherDay) {
+    const cleanShiftStart = (shiftStartTime || '').trim();
+    const morningShiftStartMin = timeStringToMinutes(
+      cleanShiftStart && /^\d{1,2}:\d{2}$/.test(cleanShiftStart)
+        ? cleanShiftStart
+        : GENERAL_SHIFT_START
+    );
+    const cleanHalfDayShiftEnd = (halfDayShiftEndTime || '').trim();
+    const halfDayShiftEndMin = timeStringToMinutes(
+      hasAssignedShift
+        ? cleanShiftEnd
+        : cleanHalfDayShiftEnd && /^\d{1,2}:\d{2}$/.test(cleanHalfDayShiftEnd)
+        ? cleanHalfDayShiftEnd
+        : GENERAL_SHIFT_END
+    );
+    const isTimeTriggeredFirstHalfDay =
+      startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+    const isHalfDayFirstSession = isTimeTriggeredFirstHalfDay || forceHalfDayFirstSession;
+
+    if (isHalfDayFirstSession) {
+      // 01st Session Half Day (08:31 AM - 12:30 PM, or Late Arrival exceeding monthly quota):
+      // requires Out >= shift end time; post-shift OP remains eligible without extra late minute penalty
+      if (!isOvernight && endMin < halfDayShiftEndMin) {
+        rawOpMinutes = 0;
+      }
+      lateNote =
+        forceHalfDayFirstSession && !isTimeTriggeredFirstHalfDay
+          ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded'
+          : 'Half Day (01ˢᵗ Session)';
+    } else if (startMin > morningShiftStartMin + 30) {
+      isLateDisqualified = true;
+      rawOpMinutes = 0;
+      lateNote = `Late arrival after ${formatMinutesToTime(morningShiftStartMin + 30, 'hhmm')} (No OP allocated)`;
+    } else if (startMin > morningShiftStartMin + 15) {
+      lateDeductionMinutes = 30;
+      rawOpMinutes = Math.max(0, rawOpMinutes - 30);
+      lateNote = 'Late arrival: -30 min OP';
+    } else if (startMin > morningShiftStartMin) {
+      lateDeductionMinutes = 15;
+      rawOpMinutes = Math.max(0, rawOpMinutes - 15);
+      lateNote = 'Late arrival: -15 min OP';
+    }
+  }
+
   const opMinutes = Math.floor(rawOpMinutes / OP_INCREMENT_STEP) * OP_INCREMENT_STEP;
   const safeRate = Math.max(0, Number(opRate) || 0);
   const opAmount = opMinutes > 0 && safeRate > 0
@@ -189,6 +266,9 @@ export function calculateOutOfPocketRow({
     multiplier,
     opAmount,
     requiresManagerApproval: opMinutes > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES,
+    lateDeductionMinutes,
+    isLateDisqualified,
+    lateNote,
   };
 }
 
