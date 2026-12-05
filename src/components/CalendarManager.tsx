@@ -29,6 +29,7 @@ import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
 import { MONTH_NAMES, DAYS_SHORT, formatMinutesToTime } from '../utils/timeCalculations';
 import { subscribeToUserClaims, buildAuthoritativeDateMap } from '../services/leaveService';
+import { ModernSelect } from './ModernSelect';
 
 export const CalendarManager: React.FC = () => {
   const { currentUser, userProfile, isSuperAdmin } = useAuth();
@@ -491,30 +492,26 @@ export const CalendarManager: React.FC = () => {
 
         {/* Search Bar with Dropdown & Year Changer directly under Marquee */}
         <div ref={searchContainerRef} className="relative w-full">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
+          <div className="flex items-center gap-2 w-full">
             {/* Year Changer inside Search Row */}
-            <div className="flex items-center shrink-0 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white px-2.5 py-2 sm:py-0 sm:h-10">
-              <label
-                htmlFor="calendar-search-year"
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black mr-2 shrink-0"
-              >
-                Year
-              </label>
-              <select
+            <div className="shrink-0 w-[96px] sm:w-[112px]">
+              <ModernSelect
                 id="calendar-search-year"
-                value={selectedYear}
-                onChange={(e) => {
-                  setSelectedYear(Number(e.target.value));
+                ariaLabel="Year"
+                modalTitle="Select Calendar Year"
+                searchable={false}
+                icon={<CalendarIcon className="w-3.5 h-3.5" />}
+                value={String(selectedYear)}
+                onChange={(val) => {
+                  setSelectedYear(Number(val));
                   setIsSearchDropdownOpen(true);
                 }}
-                className="bg-transparent text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden cursor-pointer tabular-nums pr-1"
-              >
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
+                triggerClassName="bg-slate-50 dark:bg-slate-950 font-bold tabular-nums"
+                options={yearOptions.map((y) => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
+              />
             </div>
 
             {/* Search Input + Dropdown Trigger */}
@@ -689,18 +686,20 @@ export const CalendarManager: React.FC = () => {
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <select
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(Number(e.target.value))}
-                    aria-label="Select Year"
-                    className="bg-transparent px-2 py-1 text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black text-center focus:outline-hidden cursor-pointer tabular-nums flex-1 min-w-0"
-                  >
-                    {yearOptions.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
+                  <ModernSelect
+                    size="xs"
+                    ariaLabel="Select Year"
+                    modalTitle="Select Year"
+                    searchable={false}
+                    value={String(selectedYear)}
+                    onChange={(val) => setSelectedYear(Number(val))}
+                    className="flex-1 min-w-[78px]"
+                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold tabular-nums"
+                    options={yearOptions.map((y) => ({
+                      value: String(y),
+                      label: String(y),
+                    }))}
+                  />
                   <button
                     type="button"
                     onClick={() => setSelectedYear((y) => y + 1)}
@@ -723,18 +722,20 @@ export const CalendarManager: React.FC = () => {
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                    aria-label="Select Month"
-                    className="bg-transparent px-2 py-1 text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black text-center focus:outline-hidden cursor-pointer flex-1 min-w-0"
-                  >
-                    {MONTH_NAMES.map((mName, idx) => (
-                      <option key={mName} value={idx}>
-                        {mName}
-                      </option>
-                    ))}
-                  </select>
+                  <ModernSelect
+                    size="xs"
+                    ariaLabel="Select Month"
+                    modalTitle="Select Month"
+                    searchable={false}
+                    value={String(selectedMonth)}
+                    onChange={(val) => setSelectedMonth(Number(val))}
+                    className="flex-1 min-w-[110px]"
+                    triggerClassName="border-transparent bg-transparent hover:border-slate-200 dark:hover:border-slate-700 font-bold"
+                    options={MONTH_NAMES.map((mName, idx) => ({
+                      value: String(idx),
+                      label: mName,
+                    }))}
+                  />
                   <button
                     type="button"
                     onClick={handleNextMonth}
@@ -1283,17 +1284,19 @@ export const CalendarManager: React.FC = () => {
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black mb-1">Holiday Category</label>
-                <select
+                <ModernSelect
+                  size="sm"
+                  modalTitle="Select Holiday Category"
+                  ariaLabel="Holiday Category"
+                  icon={<CalendarIcon className="w-4 h-4" />}
+                  searchable={false}
                   value={formType}
-                  onChange={(e) => setFormType(e.target.value as HolidayType)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black px-3 py-2 text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black"
-                >
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setFormType(val as HolidayType)}
+                  options={categories.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  }))}
+                />
               </div>
 
               <div>

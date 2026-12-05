@@ -23,6 +23,7 @@ import {
   Mail,
   Tag,
   Banknote,
+  ChevronRight,
 } from 'lucide-react';
 import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -31,8 +32,10 @@ import { UserProfile, UserRole, ClaimType } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getAssignedTemplateIdsForClaimType, getClaimTypeFormMeta } from '../utils/defaultTemplate';
 import { ConfirmationModal } from './ConfirmationModal';
-import { TableSkeleton, MobileCardListSkeleton } from './Skeleton';
+import { CardGridSkeleton } from './Skeleton';
 import { SearchableBranchSelect } from './SearchableBranchSelect';
+import { ModernSelect } from './ModernSelect';
+import { FilterPopoverButton } from './FilterPopoverButton';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { adminChangeUserPassword, adminCreateUserInAuth } from '../utils/adminAuthHelper';
 import { sendUserWelcomeEmail, EmailDispatchResult } from '../utils/emailNotifier';
@@ -81,6 +84,21 @@ export const UserManagement: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [selectedUserDetailId, setSelectedUserDetailId] = useState<string | null>(null);
+  const selectedDetailUser = selectedUserDetailId
+    ? users.find(u => u.id === selectedUserDetailId) || null
+    : null;
+
+  useEffect(() => {
+    if (!selectedUserDetailId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isModalOpen) {
+        setSelectedUserDetailId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedUserDetailId, isModalOpen]);
 
   // Form Fields
   const [name, setName] = useState('');
@@ -1233,473 +1251,537 @@ export const UserManagement: React.FC = () => {
           </div>
         )}
 
-        {/* Filters: Search, System Role, Branch Network, Designation */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        {/* One-line Filter Button + Search Bar */}
+        <div className="mt-5 flex items-center gap-2">
+          <FilterPopoverButton
+            title="User Filters"
+            subtitle="Filter accounts by system role, branch, or designation"
+            activeCount={
+              (roleFilter !== 'ALL' ? 1 : 0) +
+              (branchFilter !== 'ALL' ? 1 : 0) +
+              (designationFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setRoleFilter('ALL');
+              setBranchFilter('ALL');
+              setDesignationFilter('ALL');
+            }}
+          >
+            <ModernSelect
+              label="System Role"
+              modalTitle="Filter by System Role"
+              icon={<Shield className="w-4 h-4" />}
+              searchable={false}
+              value={roleFilter}
+              onChange={val => setRoleFilter(val as 'ALL' | 'super_admin' | 'admin' | 'user')}
+              options={[
+                { value: 'ALL', label: 'All System Roles' },
+                { value: 'super_admin', label: 'Super Admins Only' },
+                { value: 'admin', label: 'Administrators Only' },
+                { value: 'user', label: 'Standard Users Only' },
+              ]}
+            />
+
+            <ModernSelect
+              label="Branch"
+              modalTitle="Filter by Branch"
+              icon={<Building2 className="w-4 h-4" />}
+              searchable
+              searchPlaceholder="Search branch name or code..."
+              value={branchFilter}
+              onChange={setBranchFilter}
+              options={[
+                { value: 'ALL', label: 'All Branches' },
+                ...branches.map(b => ({
+                  value: b.name,
+                  label: b.name,
+                  code: b.branchCode,
+                  searchText: `${b.name} ${b.branchCode}`,
+                })),
+              ]}
+            />
+
+            <ModernSelect
+              label="Designation"
+              modalTitle="Filter by Designation"
+              icon={<Briefcase className="w-4 h-4" />}
+              searchable
+              searchPlaceholder="Search designation..."
+              value={designationFilter}
+              onChange={setDesignationFilter}
+              options={[
+                { value: 'ALL', label: 'All Designations' },
+                ...roleRates.map(r => ({
+                  value: r.name,
+                  label: r.name,
+                })),
+              ]}
+            />
+          </FilterPopoverButton>
+
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search by name, email, PF..."
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 pl-9 pr-3 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/60 hc-light:border-slate-400 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black pl-9 pr-8 text-xs sm:text-sm text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-
-          <select
-            value={roleFilter}
-            onChange={e => setRoleFilter(e.target.value as any)}
-            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="ALL">All System Roles</option>
-            <option value="super_admin">Super Admins Only</option>
-            <option value="admin">Administrators Only</option>
-            <option value="user">Standard Users Only</option>
-          </select>
-
-          <select
-            value={branchFilter}
-            onChange={e => setBranchFilter(e.target.value)}
-            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="ALL">All Branches</option>
-            {branches.map(b => (
-              <option key={b.id} value={b.name}>
-                {b.name} (Code: {b.branchCode})
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={designationFilter}
-            onChange={e => setDesignationFilter(e.target.value)}
-            className="w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="ALL">All Designations</option>
-            {roleRates.map(r => (
-              <option key={r.id} value={r.name}>
-                {r.name}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden">
-        {loading ? (
-          <div className="p-4 space-y-4">
-            <div className="hidden md:block">
-              <TableSkeleton
-                rows={6}
-                cols={6}
-                colWidths={['w-36', 'w-24', 'w-32', 'w-28', 'w-24', 'w-28']}
-              />
-            </div>
-            <div className="md:hidden">
-              <MobileCardListSkeleton count={4} />
-            </div>
-          </div>
-        ) : filteredUsers.length === 0 ? (
-          <div className="p-12 text-center">
-            <Users className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">No users found</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 mt-1">
-              Add your company&apos;s first user profile to assign roles and overtime limits.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Mobile Cards View (Phones & Small Screens) */}
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-neutral-800 hc-amber:divide-amber-400/20">
-              {filteredUsers.map(u => {
-                const isCurrent = u.id === currentUser?.uid;
-                const isSuperAdminOwner = u.email?.toLowerCase() === 'dasundularaka@gmail.com' || u.role === 'super_admin';
-                const pfNum = (u.employeeNumber || u.pfNumber || '').toUpperCase();
-                return (
-                  <div key={u.id} className="p-4 space-y-3 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black">
-                    {/* Top Row: User Avatar, Name, PF, Role, Actions */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {u.photoURL ? (
-                          <img
-                            src={u.photoURL}
-                            alt={u.name}
-                            referrerPolicy="no-referrer"
-                            className="h-10 w-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/50 font-bold text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 text-xs border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
-                            {u.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm flex items-center gap-1.5 flex-wrap">
-                            <span className="truncate">{u.name}</span>
-                            {u.callingName && u.callingName.trim() !== u.name && (
-                              <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.2 rounded font-semibold">
-                                Calls: {u.callingName}
-                              </span>
-                            )}
-                            {isCurrent && (
-                              <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.2 rounded font-semibold">
-                                You
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
-                              {pfNum || 'No PF'}
-                            </span>
-                            {isSuperAdminOwner ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                <Shield className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 fill-amber-500" />
-                                <span>Super Admin</span>
-                              </span>
-                            ) : u.role === 'admin' ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                                <Shield className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
-                                <span>Admin</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                <span>User</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+      {/* Separated User Cards Grid */}
+      {loading ? (
+        <CardGridSkeleton count={6} />
+      ) : filteredUsers.length === 0 ? (
+        <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-12 text-center">
+          <Users className="w-11 h-11 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">
+            No users found
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 mt-1">
+            {searchQuery || roleFilter !== 'ALL' || branchFilter !== 'ALL' || designationFilter !== 'ALL'
+              ? 'No user profiles match your current search or filter criteria.'
+              : "Add your company's first user profile to assign roles and overtime limits."}
+          </p>
+          {(searchQuery || roleFilter !== 'ALL' || branchFilter !== 'ALL' || designationFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setRoleFilter('ALL');
+                setBranchFilter('ALL');
+                setDesignationFilter('ALL');
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+          {filteredUsers.map(u => {
+            const isCurrent = u.id === currentUser?.uid;
+            const isSuperAdminOwner =
+              u.email?.toLowerCase() === 'dasundularaka@gmail.com' || u.role === 'super_admin';
+            const pfNum = (u.employeeNumber || u.pfNumber || '').toUpperCase();
+            const roleLabel = isSuperAdminOwner
+              ? 'Super Admin'
+              : u.role === 'admin'
+              ? 'Admin'
+              : 'User';
+            const roleTextClass = isSuperAdminOwner
+              ? 'text-amber-700 dark:text-amber-300 font-bold'
+              : u.role === 'admin'
+              ? 'text-purple-700 dark:text-purple-300 font-semibold'
+              : 'text-slate-500 dark:text-slate-400 font-medium';
+            const isOp = u.claimType === 'OP';
 
-                      {/* Action buttons */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => openPasswordModal(u)}
-                          disabled={!isSuperAdmin && isSuperAdminOwner}
-                          className={`p-1.5 rounded-lg transition ${
-                            !isSuperAdmin && isSuperAdminOwner
-                              ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-30'
-                              : 'text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer'
-                          }`}
-                          title={!isSuperAdmin && isSuperAdminOwner ? 'Only Super Admin can reset Super Admin passwords' : 'Change User Password'}
-                        >
-                          <KeyRound className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(u)}
-                          disabled={!isSuperAdmin && isSuperAdminOwner}
-                          className={`p-1.5 rounded-lg transition ${
-                            !isSuperAdmin && isSuperAdminOwner
-                              ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-30'
-                              : 'text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
-                          }`}
-                          title={!isSuperAdmin && isSuperAdminOwner ? 'Only Super Admin can edit Super Admin accounts' : 'Edit User & Overtime Limit'}
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setUserToDelete(u)}
-                          disabled={isCurrent || (!isSuperAdmin && isSuperAdminOwner)}
-                          className={`p-1.5 rounded-lg transition ${
-                            isCurrent || (!isSuperAdmin && isSuperAdminOwner)
-                              ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-40'
-                              : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
-                          }`}
-                          title={
-                            isCurrent
-                              ? 'Cannot delete your own account'
-                              : !isSuperAdmin && isSuperAdminOwner
-                              ? 'Only Super Admin can delete Super Admin accounts'
-                              : 'Delete user'
-                          }
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+            return (
+              <div
+                key={u.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedUserDetailId(u.id)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedUserDetailId(u.id);
+                  }
+                }}
+                aria-label={`View details for ${u.name}`}
+                className="group rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-amber:border-amber-400/70 hc-light:border-black hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 transition cursor-pointer flex flex-col justify-between gap-3.5 min-w-0"
+              >
+                {/* Primary Identity Row */}
+                <div className="flex items-center gap-3 min-w-0">
+                  {u.photoURL ? (
+                    <img
+                      src={u.photoURL}
+                      alt={u.name}
+                      referrerPolicy="no-referrer"
+                      className="h-11 w-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-bold text-xs border ${
+                        isSuperAdminOwner
+                          ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : u.role === 'admin'
+                          ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                          : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                      }`}
+                    >
+                      {u.name.slice(0, 2).toUpperCase()}
                     </div>
+                  )}
 
-                    {/* Meta: Branch, Department, Claim Type, Limit */}
-                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <div className="min-w-0">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Department & Branch:</span>
-                        <span className="font-medium text-slate-800 dark:text-slate-200 text-[11px] truncate block">{u.department || 'N/A'}</span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">{u.branch || 'Head Office'}</span>
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Claim Policy &amp; Form:</span>
-                        {u.claimType === 'OP' ? (
-                          <>
-                            <span className="font-bold text-amber-700 dark:text-amber-300 text-[11px] block">
-                              Out of Pocket (OP)
-                            </span>
-                            <span className="text-[10px] font-mono text-amber-800 dark:text-amber-400 block">
-                              Form 10610 • Separate Rules
-                            </span>
-                          </>
-                        ) : (() => {
-                          const mRole = findMatchedRole(u.roleId, u.designation);
-                          const uLocked = Boolean(u.isRatesLocked || mRole?.isRatesLocked);
-                          const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
-                          return (
-                            <>
-                              <span className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px] block">
-                                {u.maxOtHoursPerDay !== undefined ? `${u.maxOtHoursPerDay}h / day` : '2h / day'}
-                              </span>
-                              <span className="text-[10px] font-mono text-blue-700 dark:text-blue-300 block">
-                                Overtime (OT) • Form 10756
-                              </span>
-                              {resolved && (
-                                <span className="inline-flex flex-wrap max-w-full items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300">
-                                  <Lock className="w-2.5 h-2.5 shrink-0" />
-                                  <span>HR: Rs.{resolved.hourlyRate.toFixed(0)} | DP: Rs.{resolved.daysPay.toFixed(0)}</span>
-                                </span>
-                              )}
-                            </>
-                          );
-                        })()}
-                      </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
+                        {u.name}
+                      </h3>
+                      {isCurrent && (
+                        <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                          (You)
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
+                      <span className="font-mono font-bold tabular-nums text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 shrink-0">
+                        {pfNum || 'No PF'}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600">&middot;</span>
+                      <span className={`inline-flex items-center gap-1 truncate ${roleTextClass}`}>
+                        {(isSuperAdminOwner || u.role === 'admin') && (
+                          <Shield className="w-3 h-3 shrink-0" />
+                        )}
+                        <span className="truncate">{roleLabel}</span>
+                      </span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
 
-            {/* Desktop Full Table View (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[850px]">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/40 hc-amber:border-amber-400/50">
-                  <th className="py-3 px-4">User &amp; PF Number (Username)</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Claim Type</th>
-                  <th className="py-3 px-4">Department &amp; Branch</th>
-                  <th className="py-3 px-4">Claim Policy</th>
-                  <th className="py-3 px-4 text-center">Limit &amp; Shift</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-neutral-800 hc-amber:divide-amber-400/20 text-xs">
-                {filteredUsers.map(u => {
-                  const isCurrent = u.id === currentUser?.uid;
-                  const isSuperAdminOwner = u.email?.toLowerCase() === 'dasundularaka@gmail.com' || u.role === 'super_admin';
-                  const pfNum = (u.employeeNumber || u.pfNumber || '').toUpperCase();
-                  return (
-                    <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20 transition-colors">
-                      {/* User */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
-                          {u.photoURL ? (
-                            <img
-                              src={u.photoURL}
-                              alt={u.name}
-                              referrerPolicy="no-referrer"
-                              className="h-9 w-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-2xs"
-                            />
-                          ) : (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200 text-xs border border-slate-200 dark:border-slate-700">
-                              {u.name.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 flex items-center gap-1.5 flex-wrap">
-                              <span>{u.name}</span>
-                              {u.callingName && u.callingName.trim() !== u.name && (
-                                <span
-                                  className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.2 rounded font-semibold"
-                                  title="System Calling Name (used in greetings, notifications & emails — never printed on OT/OP sheets)"
-                                >
-                                  Calls: {u.callingName}
-                                </span>
-                              )}
-                              {isCurrent && (
-                                <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.2 rounded font-semibold">
-                                  You
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
-                              <span>{u.email}</span>
-                              <span>&bull;</span>
-                              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
-                                {pfNum || 'No PF'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
+                  <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition shrink-0" />
+                </div>
 
-                      {/* Role */}
-                      <td className="py-3.5 px-4">
-                        {isSuperAdminOwner ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-2xs">
-                            <Shield className="w-3 h-3 text-amber-600 dark:text-amber-400 fill-amber-500" />
-                            <span>Super Admin</span>
-                          </span>
-                        ) : u.role === 'admin' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                            <Shield className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                            <span>Admin</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                            <span>User</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Claim Type (OT = Overtime -> Form 10756, OP = Out of Pocket -> Form 10610) */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-[11px] ${
-                              u.claimType === 'OP'
-                                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
-                                : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                            }`}
-                          >
-                            {u.claimType === 'OP' ? 'OP (Out of Pocket)' : 'OT (Overtime)'}
-                          </span>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                            {u.claimType === 'OP' ? 'Auto: Form 10610' : 'Auto: Form 10756'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Department & Branch */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 hc-amber:text-amber-100">{u.department}</div>
-                        <div className="text-[11px] text-slate-400 dark:text-slate-500">{u.branch}</div>
-                      </td>
-
-                      {/* Claim Policy & Locked Fixed Rates (Strictly isolated between OT and OP) */}
-                      <td className="py-3.5 px-4">
-                        {u.claimType === 'OP' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold">
-                            Separate OP Rules (Form 10610)
-                          </span>
-                        ) : (() => {
-                          const mRole = findMatchedRole(u.roleId, u.designation);
-                          const uLocked = Boolean(u.isRatesLocked || mRole?.isRatesLocked);
-                          const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
-                          return (
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 block">
-                                  {uLocked ? "Locked Fixed Rates • Day's Pay Only" : 'User-Entered Rates (Unlocked)'}
-                                </span>
-                                {resolved && (
-                                  <span className="inline-flex flex-wrap max-w-full items-center gap-1 mt-0.5 text-[10px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded">
-                                    HR: Rs.{resolved.hourlyRate.toFixed(0)} &bull; DP: Rs.{resolved.daysPay.toFixed(0)}
-                                  </span>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => handleToggleUserLock(u)}
-                                disabled={isTogglingUserLock === u.id}
-                                title={
-                                  u.isRatesLocked
-                                    ? 'User rates locked: Click to UNLOCK'
-                                    : 'Click to LOCK user rates and non-working day policy'
-                                }
-                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer shrink-0 shadow-2xs ${
-                                  u.isRatesLocked
-                                    ? 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-                                    : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                                }`}
-                              >
-                                {u.isRatesLocked ? (
-                                  <>
-                                    <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                    <span>Locked</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Unlock className="w-3 h-3 text-slate-400" />
-                                    <span>Unlocked</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })()}
-                      </td>
-
-                      {/* OT Limit & Custom Shift (OT Only) */}
-                      <td className="py-3.5 px-4 text-center">
-                        {u.claimType === 'OP' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
-                            N/A (OP Policy)
-                          </span>
-                        ) : (
-                          <div className="flex flex-col items-center gap-1">
-                            <div className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-lg font-bold font-mono text-xs">
-                              <Clock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                              <span>{u.maxOtHoursPerDay !== undefined ? `${u.maxOtHoursPerDay} hrs` : '2.0 hrs'}</span>
-                            </div>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-1.5 py-0.5 rounded">
-                              {u.shiftStartTime || '08:00'} - {u.shiftEndTime || '16:45'}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => openPasswordModal(u)}
-                            disabled={!isSuperAdmin && isSuperAdminOwner}
-                            className={`p-1.5 rounded-lg transition ${
-                              !isSuperAdmin && isSuperAdminOwner
-                                ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-40'
-                                : 'text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer'
-                            }`}
-                            title={!isSuperAdmin && isSuperAdminOwner ? 'Only Super Admin can reset Super Admin passwords' : 'Change User Password'}
-                          >
-                            <KeyRound className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => openEditModal(u)}
-                            disabled={!isSuperAdmin && isSuperAdminOwner}
-                            className={`p-1.5 rounded-lg transition ${
-                              !isSuperAdmin && isSuperAdminOwner
-                                ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-40'
-                                : 'text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
-                            }`}
-                            title={!isSuperAdmin && isSuperAdminOwner ? 'Only Super Admin can edit Super Admin accounts' : 'Edit User & Overtime Limit'}
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setUserToDelete(u)}
-                            disabled={isCurrent || (!isSuperAdmin && isSuperAdminOwner)}
-                            className={`p-1.5 rounded-lg transition ${
-                              isCurrent || (!isSuperAdmin && isSuperAdminOwner)
-                                ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed opacity-40'
-                                : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
-                            }`}
-                            title={
-                              !isSuperAdmin && isSuperAdminOwner
-                                ? 'Only Super Admin can delete Super Admin accounts'
-                                : isCurrent
-                                ? 'Cannot delete your own account'
-                                : 'Delete user'
-                            }
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+                {/* Essential Metadata Footer */}
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/20 hc-amber:border-amber-400/20 flex items-center justify-between gap-2 text-[11px] min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100 truncate">
+                      {u.branch || 'Head Office'}
+                    </p>
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                      {u.designation || u.department || 'No designation'}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <span
+                      className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-lg border ${
+                        isOp
+                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+                      }`}
+                    >
+                      {isOp ? 'OP' : `OT · ${u.maxOtHoursPerDay !== undefined ? u.maxOtHoursPerDay : 2}h`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
-    </div>
+
+      {/* User Detail Popup Modal */}
+      {selectedDetailUser && (() => {
+        const u = selectedDetailUser;
+        const isCurrent = u.id === currentUser?.uid;
+        const isSuperAdminOwner =
+          u.email?.toLowerCase() === 'dasundularaka@gmail.com' || u.role === 'super_admin';
+        const pfNum = (u.employeeNumber || u.pfNumber || '').toUpperCase();
+        const roleLabel = isSuperAdminOwner
+          ? 'Super Admin'
+          : u.role === 'admin'
+          ? 'Admin'
+          : 'User';
+        const isOp = u.claimType === 'OP';
+        const mRole = !isOp ? findMatchedRole(u.roleId, u.designation) : undefined;
+        const uLocked = !isOp && Boolean(u.isRatesLocked || mRole?.isRatesLocked);
+        const resolved = uLocked ? resolveLockedRatesForUser(u, mRole) : null;
+        const canModify = isSuperAdmin || !isSuperAdminOwner;
+
+        return (
+          <div
+            className="fixed inset-0 z-[55] modal-backdrop-safe flex items-center justify-center bg-slate-950/55 dark:bg-black/75 p-3 sm:p-4 backdrop-blur-xs animate-fade-in"
+            onMouseDown={e => {
+              if (e.target === e.currentTarget) setSelectedUserDetailId(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`User details for ${u.name}`}
+              className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-2xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden animate-scale-in max-h-[90dvh] flex flex-col"
+              onMouseDown={e => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="p-5 pb-4 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/30 flex items-start justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/50 shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {u.photoURL ? (
+                    <img
+                      src={u.photoURL}
+                      alt={u.name}
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-xs"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl font-bold text-base border ${
+                        isSuperAdminOwner
+                          ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : u.role === 'admin'
+                          ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                          : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
+                      }`}
+                    >
+                      {u.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
+                        {u.name}
+                      </h3>
+                      {isCurrent && (
+                        <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                          (You)
+                        </span>
+                      )}
+                    </div>
+                    {u.callingName && u.callingName.trim() !== u.name && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        Calling name: <strong className="text-slate-700 dark:text-slate-200">{u.callingName}</strong>
+                      </p>
+                    )}
+                    <div className="mt-1 flex items-center gap-2 text-xs flex-wrap">
+                      <span className="font-mono font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
+                        {pfNum || 'No PF'}
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-600">&middot;</span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${
+                          isSuperAdminOwner
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : u.role === 'admin'
+                            ? 'text-purple-700 dark:text-purple-300'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {(isSuperAdminOwner || u.role === 'admin') && <Shield className="w-3.5 h-3.5" />}
+                        {roleLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserDetailId(null)}
+                  aria-label="Close user details"
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-5 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0 sm:col-span-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                      <Mail className="w-3 h-3" /> Email Address
+                    </span>
+                    <p className="mt-1 font-semibold text-slate-800 dark:text-slate-100 break-all">
+                      {u.email || '—'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                      <Building2 className="w-3 h-3" /> Branch
+                    </span>
+                    <p className="mt-1 font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {u.branch || 'Head Office'}
+                    </p>
+                    {u.branchCode && (
+                      <p className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                        Code: {u.branchCode}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                      <Briefcase className="w-3 h-3" /> Designation
+                    </span>
+                    <p className="mt-1 font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {u.designation || '—'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                      <Tag className="w-3 h-3" /> Department
+                    </span>
+                    <p className="mt-1 font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {u.department || '—'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                      <FileText className="w-3 h-3" /> Claim Type &amp; Form
+                    </span>
+                    <p className={`mt-1 font-bold ${isOp ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'}`}>
+                      {isOp ? 'OP — Out of Pocket' : 'OT — Overtime'}
+                    </p>
+                    <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                      {isOp ? 'Form 10610' : 'Form 10756'}
+                    </p>
+                  </div>
+
+                  {!isOp && (
+                    <>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                          <Clock className="w-3 h-3" /> Daily OT Limit
+                        </span>
+                        <p className="mt-1 font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {u.maxOtHoursPerDay !== undefined ? `${u.maxOtHoursPerDay} hrs / day` : '2.0 hrs / day'}
+                        </p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 min-w-0">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                          <Clock className="w-3 h-3" /> Shift Schedule
+                        </span>
+                        <p className="mt-1 font-bold font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                          {u.shiftStartTime || '08:00'} &ndash; {u.shiftEndTime || '16:45'}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Claim Rate Policy Section */}
+                {isOp ? (
+                  <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200">
+                    <p className="font-bold text-xs">Separate OP Policy (Form 10610)</p>
+                    <p className="text-[11px] opacity-85 mt-0.5">
+                      Daily OT caps, shift schedules, and Form 10756 fixed rate locks do not apply to Out of Pocket accounts.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                        <Banknote className="w-3 h-3" /> Rate Policy
+                      </span>
+                      <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">
+                        {uLocked ? "Locked Fixed Rates · Day's Pay Only" : 'User-Entered Rates (Unlocked)'}
+                      </p>
+                      {resolved && (
+                        <p className="mt-1 font-mono tabular-nums text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                          Hourly: Rs. {resolved.hourlyRate.toFixed(2)} &middot; Days Pay: Rs. {resolved.daysPay.toFixed(2)}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleUserLock(u)}
+                      disabled={isTogglingUserLock === u.id}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer shrink-0 ${
+                        u.isRatesLocked
+                          ? 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+                          : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {u.isRatesLocked ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Locked</span>
+                        </>
+                      ) : (
+                        <>
+                          <Unlock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Unlocked</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/30 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedUserDetailId(null);
+                    setUserToDelete(u);
+                  }}
+                  disabled={isCurrent || !canModify}
+                  title={
+                    !canModify
+                      ? 'Only Super Admin can delete Super Admin accounts'
+                      : isCurrent
+                      ? 'Cannot delete your own account'
+                      : 'Delete user'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                    isCurrent || !canModify
+                      ? 'border-slate-200 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                      : 'border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer'
+                  }`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedUserDetailId(null);
+                      openPasswordModal(u);
+                    }}
+                    disabled={!canModify}
+                    title={!canModify ? 'Only Super Admin can reset Super Admin passwords' : 'Change Password'}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                      !canModify
+                        ? 'border-slate-200 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                        : 'border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 cursor-pointer'
+                    }`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Password</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedUserDetailId(null);
+                      openEditModal(u);
+                    }}
+                    disabled={!canModify}
+                    title={!canModify ? 'Only Super Admin can edit Super Admin accounts' : 'Edit User'}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                      !canModify
+                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-xs cursor-pointer'
+                    }`}
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit User</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Add / Edit User Modal */}
       {isModalOpen && (
@@ -1778,18 +1860,23 @@ export const UserManagement: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">System Role</label>
-                  <select
+                  <ModernSelect
+                    size="sm"
+                    modalTitle="Select System Role"
+                    ariaLabel="System Role"
+                    icon={<Shield className="w-4 h-4" />}
+                    searchable={false}
                     value={role}
-                    onChange={e => setRole(e.target.value as UserRole)}
+                    onChange={val => setRole(val as UserRole)}
                     disabled={!isSuperAdmin && (editingUser?.role === 'super_admin' || editingUser?.email?.toLowerCase() === 'dasundularaka@gmail.com')}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2 px-2.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-semibold disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-500"
-                  >
-                    <option value="user">User (Enters own claims)</option>
-                    <option value="admin">Admin (Branch administration)</option>
-                    {isSuperAdmin && (
-                      <option value="super_admin">Super Admin</option>
-                    )}
-                  </select>
+                    options={[
+                      { value: 'user', label: 'User', sublabel: 'Enters own claims' },
+                      { value: 'admin', label: 'Admin', sublabel: 'Branch administration' },
+                      ...(isSuperAdmin
+                        ? [{ value: 'super_admin', label: 'Super Admin', sublabel: 'Full system access' }]
+                        : []),
+                    ]}
+                  />
                   {editingUser?.email?.toLowerCase() === 'dasundularaka@gmail.com' && (
                     <p className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
                       * Super Admin role is protected and cannot be changed.
@@ -1798,14 +1885,19 @@ export const UserManagement: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">Claim Type</label>
-                  <select
+                  <ModernSelect
+                    size="sm"
+                    modalTitle="Select Claim Type"
+                    ariaLabel="Claim Type"
+                    icon={<FileText className="w-4 h-4" />}
+                    searchable={false}
                     value={claimType}
-                    onChange={e => setClaimType(e.target.value as ClaimType)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 py-2 px-2.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-semibold"
-                  >
-                    <option value="OT">OT - Overtime</option>
-                    <option value="OP">OP - Out of Pocket</option>
-                  </select>
+                    onChange={val => setClaimType(val as ClaimType)}
+                    options={[
+                      { value: 'OT', label: 'OT - Overtime', code: 'Form 10756' },
+                      { value: 'OP', label: 'OP - Out of Pocket', code: 'Form 10610' },
+                    ]}
+                  />
                   <p className="text-[10px] text-indigo-700 dark:text-indigo-300 font-semibold mt-1">
                     Auto-assigns: {getClaimTypeFormMeta(claimType).templateName}
                   </p>
@@ -1979,21 +2071,23 @@ export const UserManagement: React.FC = () => {
                     </label>
                     <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">Sorted A to Z</span>
                   </div>
-                  <select
+                  <ModernSelect
+                    size="sm"
+                    modalTitle="Select Designation"
+                    ariaLabel="Designation"
+                    placeholder="Select designation..."
+                    icon={<Briefcase className="w-4 h-4" />}
+                    searchable
+                    searchPlaceholder="Search designation..."
                     value={designation}
-                    onChange={e => handleDesignationSelect(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-800 dark:text-white bg-white dark:bg-slate-800 font-medium focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                  >
-                    <option value="">-- Select Designation --</option>
-                    {roleRates.map(r => (
-                      <option key={r.id} value={r.name}>
-                        {r.name}
-                      </option>
-                    ))}
-                    {!roleRates.some(r => r.name === designation) && designation && (
-                      <option value={designation}>{designation}</option>
-                    )}
-                  </select>
+                    onChange={val => handleDesignationSelect(val)}
+                    options={[
+                      ...roleRates.map(r => ({ value: r.name, label: r.name })),
+                      ...(!roleRates.some(r => r.name === designation) && designation
+                        ? [{ value: designation, label: designation }]
+                        : []),
+                    ]}
+                  />
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
                     Designation from database. Department and claim type load automatically.
                   </span>
@@ -2028,29 +2122,31 @@ export const UserManagement: React.FC = () => {
                       className="w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/20 dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-white font-semibold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs"
                     />
                   ) : (
-                    <select
+                    <ModernSelect
+                      size="sm"
+                      modalTitle="Select Department"
+                      ariaLabel="Department"
+                      placeholder="Select department..."
+                      icon={<Tag className="w-4 h-4" />}
+                      searchable
+                      searchPlaceholder="Search department..."
                       value={department}
-                      onChange={e => {
-                        if (e.target.value === '__add_custom__') {
+                      onChange={val => {
+                        if (val === '__add_custom__') {
                           setIsCustomDept(true);
                           setDepartment('');
                         } else {
-                          setDepartment(e.target.value);
+                          setDepartment(val);
                         }
                       }}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-800 dark:text-white bg-white dark:bg-slate-800 font-medium focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs"
-                    >
-                      <option value="">-- Select Department --</option>
-                      {departments.map(d => (
-                        <option key={d.id} value={d.name}>
-                          {d.name}
-                        </option>
-                      ))}
-                      {!departments.some(d => d.name === department) && department && (
-                        <option value={department}>{department}</option>
-                      )}
-                      <option value="__add_custom__">+ Add Custom Department...</option>
-                    </select>
+                      options={[
+                        ...departments.map(d => ({ value: d.name, label: d.name })),
+                        ...(!departments.some(d => d.name === department) && department
+                          ? [{ value: department, label: department }]
+                          : []),
+                        { value: '__add_custom__', label: '+ Add Custom Department...', sublabel: 'Enter a new department name' },
+                      ]}
+                    />
                   )}
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
                     Assigned department for this staff member. Saved per user.

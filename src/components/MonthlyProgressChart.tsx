@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { TrendingUp, Calendar, Banknote, Clock, FileText, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { MONTH_NAMES } from '../utils/timeCalculations';
 import { useTheme } from '../context/ThemeContext';
+import { ModernSelect } from './ModernSelect';
 
 export interface MonthlyProgressDatum {
   monthIndex: number; // 0..11
@@ -358,26 +359,25 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
 
           {/* Year Switcher (Hidden when controlled externally, e.g. Super Admin Filter) */}
           {showYearSelector && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black px-2.5 py-1.5 shadow-2xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 hc-light:text-black hc-amber:text-amber-300 shrink-0" />
-              <label htmlFor="progress-chart-year" className="sr-only">
-                Select chart year
-              </label>
-              <select
+            <div className="w-[100px] shrink-0">
+              <ModernSelect
                 id="progress-chart-year"
-                value={selectedYear}
-                onChange={(e) => {
+                size="xs"
+                ariaLabel="Select chart year"
+                modalTitle="Select Chart Year"
+                searchable={false}
+                icon={<Calendar className="w-3.5 h-3.5" />}
+                value={String(selectedYear)}
+                onChange={(val) => {
                   setHoveredMonthIdx(null);
-                  onYearChange(Number(e.target.value));
+                  onYearChange(Number(val));
                 }}
-                className="bg-transparent text-xs font-bold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black focus:outline-hidden cursor-pointer tabular-nums"
-              >
-                {availableYears.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
+                triggerClassName="rounded-xl border-slate-300 dark:border-slate-700 hc-light:border-black font-bold tabular-nums shadow-2xs"
+                options={availableYears.map((y) => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
+              />
             </div>
           )}
         </div>

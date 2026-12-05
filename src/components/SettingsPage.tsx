@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { ModernSelect } from './ModernSelect';
 import {
   Settings as SettingsIcon,
   Save,
@@ -2939,22 +2940,27 @@ export const SettingsPage: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="leaveBalanceYearSelect"
-                      className="text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black"
+                      className="text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black shrink-0"
                     >
                       Year
                     </label>
-                    <select
-                      id="leaveBalanceYearSelect"
-                      value={leaveBalanceYear}
-                      onChange={(e) => setLeaveBalanceYear(Number(e.target.value))}
-                      className="max-w-full min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white text-xs font-semibold text-slate-800 dark:text-slate-100 hc-light:text-black outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer tabular-nums"
-                    >
-                      {Array.from({ length: 5 }, (_, idx) => new Date().getFullYear() - 2 + idx).map((yr) => (
-                        <option key={yr} value={yr}>
-                          {yr}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-[100px] shrink-0">
+                      <ModernSelect
+                        id="leaveBalanceYearSelect"
+                        size="xs"
+                        ariaLabel="Leave Balance Year"
+                        modalTitle="Select Leave Balance Year"
+                        icon={<CalendarIcon className="w-3.5 h-3.5" />}
+                        searchable={false}
+                        value={String(leaveBalanceYear)}
+                        onChange={(val) => setLeaveBalanceYear(Number(val))}
+                        triggerClassName="rounded-xl font-semibold tabular-nums"
+                        options={Array.from({ length: 5 }, (_, idx) => new Date().getFullYear() - 2 + idx).map((yr) => ({
+                          value: String(yr),
+                          label: String(yr),
+                        }))}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -3007,18 +3013,21 @@ export const SettingsPage: React.FC = () => {
                         Combined monthly cap across Late Arrival (08:16–08:30 AM) and Early Departure (03:16–04:44 PM)
                       </p>
                     </div>
-                    <select
-                      aria-label="Late & Early Departure Month"
-                      value={lateEarlyMonthIdx}
-                      onChange={(e) => setLateEarlyMonthIdx(Number(e.target.value))}
-                      className="max-w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-                    >
-                      {MONTH_NAMES.map((mName, idx) => (
-                        <option key={mName} value={idx}>
-                          {mName} {leaveBalanceYear}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-full sm:w-[172px] shrink-0">
+                      <ModernSelect
+                        size="xs"
+                        ariaLabel="Late & Early Departure Month"
+                        modalTitle="Select Month"
+                        icon={<CalendarDays className="w-3.5 h-3.5" />}
+                        searchable={false}
+                        value={String(lateEarlyMonthIdx)}
+                        onChange={(val) => setLateEarlyMonthIdx(Number(val))}
+                        options={MONTH_NAMES.map((mName, idx) => ({
+                          value: String(idx),
+                          label: `${mName} ${leaveBalanceYear}`,
+                        }))}
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
@@ -3524,21 +3533,27 @@ export const SettingsPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="md:col-span-7">
-                    <select
+                    <ModernSelect
                       id="defaultEmployeeId"
+                      modalTitle="Default Claimant Employee"
+                      ariaLabel="Default Claimant Employee"
+                      placeholder="None (Choose per claim)"
+                      searchable
+                      searchPlaceholder="Search employee name or PF..."
                       value={settings.defaultEmployeeId || ''}
-                      onChange={(e) =>
-                        setSettings({ ...settings, defaultEmployeeId: e.target.value || undefined })
+                      onChange={(val) =>
+                        setSettings({ ...settings, defaultEmployeeId: val || undefined })
                       }
-                      className="w-full max-w-full min-w-0 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-                    >
-                      <option value="">-- None (Choose per claim) --</option>
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.name} ({emp.employeeNumber})
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: '', label: 'None (Choose per claim)' },
+                        ...employees.map((emp) => ({
+                          value: emp.id,
+                          label: emp.name,
+                          code: emp.employeeNumber || undefined,
+                          searchText: `${emp.name} ${emp.employeeNumber || ''}`,
+                        })),
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -4481,17 +4496,18 @@ export const SettingsPage: React.FC = () => {
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 hc-light:text-black mb-1">
                         Category
                       </label>
-                      <select
+                      <ModernSelect
+                        modalTitle="Holiday Category"
+                        ariaLabel="Holiday Category"
+                        icon={<Tag className="w-4 h-4" />}
+                        searchable={false}
                         value={quickHolidayCategory}
-                        onChange={(e) => setQuickHolidayCategory(e.target.value)}
-                        className="w-full max-w-full min-w-0 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-white"
-                      >
-                        {holidayCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setQuickHolidayCategory}
+                        options={holidayCategories.map((c) => ({
+                          value: c.id,
+                          label: c.name,
+                        }))}
+                      />
                     </div>
                     <div className="md:col-span-2">
                       <button

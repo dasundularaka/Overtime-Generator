@@ -46,6 +46,8 @@ import { ConfirmationModal } from './ConfirmationModal';
 import { CardGridSkeleton } from './Skeleton';
 import { SearchableBranchSelect } from './SearchableBranchSelect';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
+import { ModernSelect } from './ModernSelect';
+import { FilterPopoverButton } from './FilterPopoverButton';
 
 export const EmployeeManager: React.FC = () => {
   const { userProfile, isAdmin } = useAuth();
@@ -492,84 +494,134 @@ export const EmployeeManager: React.FC = () => {
         </div>
 
         {/* User vs Admin Profile Separation Tabs */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/40 hc-light:border-black/20">
-          <div className="flex flex-wrap w-full sm:w-auto rounded-xl bg-slate-100 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-neutral-950 hc-dark:border hc-dark:border-white/40 hc-amber:border hc-amber:border-amber-400/50 p-1 text-xs font-bold gap-1">
-            <button
-              onClick={() => setActiveTabFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTabFilter === 'ALL'
-                  ? 'bg-white dark:bg-slate-950 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-300 hc-dark:text-neutral-300 hc-amber:text-amber-200 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              All Profiles ({branchScopedEmployees.length})
-            </button>
-            <button
-              onClick={() => setActiveTabFilter('users')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                activeTabFilter === 'users'
-                  ? 'bg-white dark:bg-slate-950 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-300 hc-dark:text-neutral-300 hc-amber:text-amber-200 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 hc-dark:text-current hc-amber:text-current" />
-              <span>Standard Users ({standardUserCount})</span>
-            </button>
-            <button
-              onClick={() => setActiveTabFilter('admins')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                activeTabFilter === 'admins'
-                  ? 'bg-white dark:bg-slate-950 text-purple-700 dark:text-purple-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-300 hc-dark:text-neutral-300 hc-amber:text-amber-200 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Shield className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 hc-dark:text-current hc-amber:text-current" />
-              <span>Administrators ({adminCount})</span>
-            </button>
-          </div>
+        {/* One-line Filter Button + Search Bar */}
+        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/40 hc-light:border-black/20 flex items-center gap-2">
+          <FilterPopoverButton
+            title="Employee Filters"
+            subtitle="Filter by account type, branch, or designation"
+            activeCount={
+              (activeTabFilter !== 'ALL' ? 1 : 0) +
+              (isAdmin && branchFilter !== 'ALL' ? 1 : 0) +
+              (roleFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setActiveTabFilter('ALL');
+              setBranchFilter('ALL');
+              setRoleFilter('ALL');
+            }}
+          >
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                Account Type
+              </label>
+              <div className="grid grid-cols-1 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTabFilter('ALL')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    activeTabFilter === 'ALL'
+                      ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-400 dark:border-indigo-500 text-indigo-800 dark:text-indigo-200'
+                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Users className="w-3.5 h-3.5" />
+                    All Profiles
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px]">{branchScopedEmployees.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTabFilter('users')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    activeTabFilter === 'users'
+                      ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-400 dark:border-indigo-500 text-indigo-800 dark:text-indigo-200'
+                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    Standard Users
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px]">{standardUserCount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTabFilter('admins')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    activeTabFilter === 'admins'
+                      ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-400 dark:border-indigo-500 text-indigo-800 dark:text-indigo-200'
+                      : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Shield className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                    Administrators
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px]">{adminCount}</span>
+                </button>
+              </div>
+            </div>
 
-          {/* Filters: Branch & Role */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {isAdmin && (
-              <select
+              <ModernSelect
+                label="Branch"
+                modalTitle="Filter by Branch"
+                icon={<Building2 className="w-4 h-4" />}
                 value={branchFilter}
-                onChange={e => setBranchFilter(e.target.value)}
-                className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="ALL">All Branches</option>
-                {branches.map(b => (
-                  <option key={b.id} value={b.name}>
-                    {b.name} (Code: {b.branchCode})
-                  </option>
-                ))}
-              </select>
+                onChange={setBranchFilter}
+                searchable
+                searchPlaceholder="Search branch name or code..."
+                options={[
+                  { value: 'ALL', label: 'All Branches' },
+                  ...branches.map(b => ({
+                    value: b.name,
+                    label: b.name,
+                    code: b.branchCode,
+                    searchText: `${b.name} ${b.branchCode}`,
+                  })),
+                ]}
+              />
             )}
 
-            <select
+            <ModernSelect
+              label="Role / Designation"
+              modalTitle="Filter by Role"
+              icon={<Briefcase className="w-4 h-4" />}
               value={roleFilter}
-              onChange={e => setRoleFilter(e.target.value)}
-              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-1.5 px-3 text-xs text-slate-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-            >
-              <option value="ALL">All Roles</option>
-              {roleRates.map(r => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+              onChange={setRoleFilter}
+              searchable
+              searchPlaceholder="Search designation..."
+              options={[
+                { value: 'ALL', label: 'All Roles' },
+                ...roleRates.map(r => ({
+                  value: r.id,
+                  label: r.name,
+                })),
+              ]}
+            />
+          </FilterPopoverButton>
 
-        {/* Search Bar */}
-        <div className="mt-4 relative">
-          <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search by name, employee number, designation, department..."
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 pl-10 pr-4 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-          />
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search name, PF number, designation, dept..."
+              className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 pl-9 pr-8 text-xs sm:text-sm text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -832,21 +884,23 @@ export const EmployeeManager: React.FC = () => {
                   </label>
                   <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">Sorted A to Z</span>
                 </div>
-                <select
+                <ModernSelect
+                  size="sm"
+                  modalTitle="Select Designation"
+                  ariaLabel="Designation"
+                  placeholder="Select designation..."
+                  icon={<Briefcase className="w-4 h-4" />}
+                  searchable
+                  searchPlaceholder="Search designation..."
                   value={designation}
-                  onChange={e => handleDesignationSelect(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-800 dark:text-white bg-white dark:bg-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-medium"
-                >
-                  <option value="">-- Select Designation --</option>
-                  {roleRates.map(r => (
-                    <option key={r.id} value={r.name}>
-                      {r.name}
-                    </option>
-                  ))}
-                  {!roleRates.some(r => r.name === designation) && designation && (
-                    <option value={designation}>{designation}</option>
-                  )}
-                </select>
+                  onChange={val => handleDesignationSelect(val)}
+                  options={[
+                    ...roleRates.map(r => ({ value: r.name, label: r.name })),
+                    ...(!roleRates.some(r => r.name === designation) && designation
+                      ? [{ value: designation, label: designation }]
+                      : []),
+                  ]}
+                />
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
                   Designation from database. Department and claim policy load automatically.
                 </span>
@@ -860,21 +914,23 @@ export const EmployeeManager: React.FC = () => {
                   </label>
                   <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">Auto-loaded with designation</span>
                 </div>
-                <select
+                <ModernSelect
+                  size="sm"
+                  modalTitle="Select Department"
+                  ariaLabel="Department"
+                  placeholder="Select department..."
+                  icon={<Building2 className="w-4 h-4" />}
+                  searchable
+                  searchPlaceholder="Search department..."
                   value={department}
-                  onChange={e => setDepartment(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-800 dark:text-white bg-white dark:bg-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-medium"
-                >
-                  <option value="">-- Select Department --</option>
-                  {departments.map(d => (
-                    <option key={d.id} value={d.name}>
-                      {d.name}
-                    </option>
-                  ))}
-                  {!departments.some(d => d.name === department) && department && (
-                    <option value={department}>{department}</option>
-                  )}
-                </select>
+                  onChange={setDepartment}
+                  options={[
+                    ...departments.map(d => ({ value: d.name, label: d.name })),
+                    ...(!departments.some(d => d.name === department) && department
+                      ? [{ value: department, label: department }]
+                      : []),
+                  ]}
+                />
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">
                   Assigned department. Loads automatically when designation is selected.
                 </span>
@@ -890,14 +946,19 @@ export const EmployeeManager: React.FC = () => {
                     {getClaimTypeFormMeta(claimType).templateName}
                   </span>
                 </div>
-                <select
+                <ModernSelect
+                  size="sm"
+                  modalTitle="Assigned Claim Type"
+                  ariaLabel="Assigned Claim Type"
+                  icon={<Banknote className="w-4 h-4" />}
+                  searchable={false}
                   value={claimType}
-                  onChange={e => setClaimType(e.target.value as ClaimType)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-white font-semibold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                >
-                  <option value="OT">OT — Overtime Claim (Form 10756)</option>
-                  <option value="OP">OP — Monthly Out of Pocket Allowance (Form 10610)</option>
-                </select>
+                  onChange={val => setClaimType(val as ClaimType)}
+                  options={[
+                    { value: 'OT', label: 'OT — Overtime Claim', code: 'Form 10756' },
+                    { value: 'OP', label: 'OP — Out of Pocket Allowance', code: 'Form 10610' },
+                  ]}
+                />
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300">
                   Selecting {claimType} automatically binds {getClaimTypeFormMeta(claimType).templateName} with isolated rules.
                 </p>

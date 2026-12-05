@@ -30,7 +30,9 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Users,
 } from 'lucide-react';
+import { ModernSelect } from './ModernSelect';
 import {
   collection,
   doc,
@@ -4065,30 +4067,37 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
         >
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-            <div className="relative shrink-0">
-              <select
-                aria-label="Claim Year"
-                value={Number.isFinite(claimYear) ? claimYear : new Date().getFullYear()}
-                onChange={e => handleYearChange(parseInt(e.target.value, 10) || new Date().getFullYear())}
-                className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 px-2 sm:px-2.5 text-xs font-bold font-mono tabular-nums text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
-              >
-                {yearOptions.map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
+            <div className="shrink-0 w-[88px] sm:w-[96px]">
+              <ModernSelect
+                size="xs"
+                ariaLabel="Claim Year"
+                modalTitle="Select Claim Year"
+                searchable={false}
+                value={String(Number.isFinite(claimYear) ? claimYear : new Date().getFullYear())}
+                onChange={val => handleYearChange(parseInt(val, 10) || new Date().getFullYear())}
+                triggerClassName="bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 font-mono tabular-nums font-bold"
+                options={yearOptions.map(y => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
+              />
             </div>
 
-            <div className="relative min-w-0 flex-1 sm:flex-initial">
-              <select
-                aria-label="Claim Month"
+            <div className="min-w-0 flex-1 sm:flex-initial sm:w-[148px]">
+              <ModernSelect
+                size="xs"
+                ariaLabel="Claim Month"
+                modalTitle="Select Claim Month"
+                searchable={false}
+                icon={<Calendar className="w-3.5 h-3.5" />}
                 value={claimMonth}
-                onChange={e => handleMonthChange(e.target.value)}
-                className="h-8 w-full sm:w-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 px-2 sm:px-3 text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer min-w-0 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
-              >
-                {MONTH_NAMES.map(m => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
+                onChange={val => handleMonthChange(val)}
+                triggerClassName="bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 font-bold"
+                options={MONTH_NAMES.map(m => ({
+                  value: m,
+                  label: m,
+                }))}
+              />
             </div>
           </div>
 
@@ -4214,19 +4223,29 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <label className="block font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1.5">
               Admin: Prepare Claim for Employee
             </label>
-            <select
+            <ModernSelect
+              size="sm"
+              modalTitle="Prepare Claim for Employee"
+              searchPlaceholder="Search employee name, PF number, or branch..."
+              emptyText="No employees match your search."
+              searchable
+              icon={<Users className="w-4 h-4" />}
               value={selectedUserId}
-              onChange={e => setSelectedUserId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-2 px-3 text-xs text-slate-800 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
-            >
-              {allUsers.map(u => (
-                <option key={u.id} value={u.id}>
-                  {u.claimType === 'OP'
-                    ? `${u.name} (${u.employeeNumber || u.pfNumber}) • OP (Form 10610)`
-                    : `${u.name} (${u.employeeNumber || u.pfNumber}) • OT (Form 10756) • Shift: ${u.shiftStartTime || '08:00'}-${u.shiftEndTime || '16:45'} • Cap: ${u.maxOtHoursPerDay || 2.0}h`}
-                </option>
-              ))}
-            </select>
+              onChange={val => setSelectedUserId(val)}
+              options={allUsers.map(u => {
+                const pf = u.employeeNumber || u.pfNumber || '';
+                return {
+                  value: u.id,
+                  label: u.name,
+                  code: pf || undefined,
+                  sublabel:
+                    u.claimType === 'OP'
+                      ? 'OP • Form 10610'
+                      : `OT • Form 10756 • Shift ${u.shiftStartTime || '08:00'}-${u.shiftEndTime || '16:45'} • Cap ${u.maxOtHoursPerDay || 2.0}h`,
+                  searchText: `${u.name} ${pf} ${u.branch || ''} ${u.claimType || 'OT'} ${u.designation || ''}`,
+                };
+              })}
+            />
           </div>
         )}
       </div>
@@ -4399,22 +4418,22 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
-                  <div className="flex items-center justify-between gap-1">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
+                <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-2.5 sm:px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between gap-1 min-w-0">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Hourly Rate {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
                     {!canEditRates ? (
                       <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                     ) : isTargetUserRatesLocked ? (
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
-                        Admin Override
+                      <span className="hidden sm:inline text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                        Override
                       </span>
                     ) : null}
                   </div>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
+                    <span className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-mono text-[11px] sm:text-xs pointer-events-none">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
@@ -4429,27 +4448,27 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         setHourlyRateNonWorkingDays(isDaysPayOnlyNonWorking ? 0 : nextHr);
                         markUserModified();
                       }}
-                      placeholder="Enter hourly rate"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      placeholder="0.00"
+                      className="w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1.5 pl-7 sm:pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-3 py-2 space-y-1">
-                  <div className="flex items-center justify-between gap-1">
+                <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-2.5 sm:px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between gap-1 min-w-0">
                     <label className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                       Days Pay {!canEditRates ? '' : <span className="text-rose-500">*</span>}
                     </label>
                     {!canEditRates ? (
                       <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                     ) : isTargetUserRatesLocked ? (
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
-                        Admin Override
+                      <span className="hidden sm:inline text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
+                        Override
                       </span>
                     ) : null}
                   </div>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1.5 text-slate-400 dark:text-slate-500 font-mono text-xs">Rs.</span>
+                    <span className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-mono text-[11px] sm:text-xs pointer-events-none">Rs.</span>
                     <input
                       type="number"
                       step="0.01"
@@ -4462,8 +4481,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         setDaysPay(toSafeRate(e.target.value));
                         markUserModified();
                       }}
-                      placeholder="Enter days pay"
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1 pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      placeholder="0.00"
+                      className="w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black disabled:bg-amber-50/70 dark:disabled:bg-slate-800/70 disabled:text-slate-700 dark:disabled:text-slate-200 disabled:cursor-not-allowed text-slate-900 dark:text-white hc-amber:text-amber-100 py-1.5 pl-7 sm:pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -5108,57 +5127,48 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                     <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                                       Leave Type:
                                     </label>
-                                    <select
+                                    <ModernSelect
+                                      size="xs"
+                                      modalTitle="Select Leave Type"
+                                      ariaLabel="Leave Type"
+                                      placeholder="Select leave..."
+                                      icon={<CalendarOff className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />}
                                       value={selectedLeaveType}
-                                      onChange={e => updateRowLeaveType(index, e.target.value)}
-                                      className={`w-full rounded-lg border px-2.5 py-1.5 sm:py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer ${
+                                      onChange={val => updateRowLeaveType(index, val)}
+                                      error={Boolean(hasVisualIssue && val.isMissingLeaveType)}
+                                      triggerClassName={
                                         hasVisualIssue && val.isMissingLeaveType
-                                          ? 'border-rose-500 ring-1 ring-rose-400'
+                                          ? 'border-rose-500'
                                           : 'border-sky-300 dark:border-sky-700'
-                                      }`}
-                                    >
-                                      {!selectedLeaveType && (
-                                        <option value="">Select leave...</option>
-                                      )}
-                                      {leaveCategories.map((cat) => {
-                                        const isHalfCat =
-                                          cat.id === 'half_day' ||
-                                          cat.name.toLowerCase().includes('half');
-                                        const avail = getLeaveCategoryAvailability(
-                                          cat.name,
-                                          row,
-                                          isHalfCat ? 0.5 : 1
-                                        );
-                                        const isSelected =
-                                          selectedLeaveType.toLowerCase() === cat.name.toLowerCase();
-                                        const isDisabled = !avail.canSelect && !isSelected;
-                                        return (
-                                          <option
-                                            key={cat.id}
-                                            value={cat.name}
-                                            disabled={isDisabled}
-                                            style={
-                                              isDisabled
-                                                ? { color: '#9ca3af', backgroundColor: '#f3f4f6' }
-                                                : undefined
-                                            }
-                                            className={
-                                              isDisabled
-                                                ? 'text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800'
-                                                : ''
-                                            }
-                                          >
-                                            {cat.name}{isDisabled ? ' (0 balance)' : ''}
-                                          </option>
-                                        );
-                                      })}
-                                      {selectedLeaveType &&
+                                      }
+                                      options={[
+                                        ...leaveCategories.map((cat) => {
+                                          const isHalfCat =
+                                            cat.id === 'half_day' ||
+                                            cat.name.toLowerCase().includes('half');
+                                          const avail = getLeaveCategoryAvailability(
+                                            cat.name,
+                                            row,
+                                            isHalfCat ? 0.5 : 1
+                                          );
+                                          const isSelected =
+                                            selectedLeaveType.toLowerCase() === cat.name.toLowerCase();
+                                          const isDisabled = !avail.canSelect && !isSelected;
+                                          return {
+                                            value: cat.name,
+                                            label: cat.name,
+                                            disabled: isDisabled,
+                                            disabledReason: isDisabled ? '0 balance' : undefined,
+                                          };
+                                        }),
+                                        ...(selectedLeaveType &&
                                         !leaveCategories.some(
                                           (cat) => cat.name.toLowerCase() === selectedLeaveType.toLowerCase()
-                                        ) && (
-                                          <option value={selectedLeaveType}>{selectedLeaveType}</option>
-                                        )}
-                                    </select>
+                                        )
+                                          ? [{ value: selectedLeaveType, label: selectedLeaveType }]
+                                          : []),
+                                      ]}
+                                    />
                                   </div>
 
                                   {matchedBal && (
@@ -5383,46 +5393,42 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                       <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 shrink-0">
                                         Deduct 0.5 from:
                                       </label>
-                                      <select
+                                      <ModernSelect
+                                        size="xs"
+                                        modalTitle="Deduct Half-Day (0.5) From"
+                                        ariaLabel="Half-Day Leave Type"
+                                        placeholder="Select leave..."
+                                        icon={<CalendarOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
                                         value={selectedVal}
-                                        onChange={e => updateRowHalfDayLeaveType(index, e.target.value)}
-                                        className={`w-full sm:w-auto sm:flex-1 sm:max-w-[185px] rounded-lg border px-2 py-1.5 sm:py-1 text-xs font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer ${
+                                        onChange={val => updateRowHalfDayLeaveType(index, val)}
+                                        error={Boolean(hasVisualIssue && val.isMissingHalfDayLeaveType)}
+                                        className="w-full sm:w-auto sm:flex-1 sm:max-w-[200px]"
+                                        triggerClassName={
                                           hasVisualIssue && val.isMissingHalfDayLeaveType
-                                            ? 'border-rose-500 ring-1 ring-rose-400'
+                                            ? 'border-rose-500'
                                             : 'border-amber-300 dark:border-amber-700'
-                                        }`}
-                                      >
-                                        <option value="">Select leave...</option>
-                                        {leaveCategories.map((cat) => {
-                                          const avail = getLeaveCategoryAvailability(cat.name, row, 0.5);
-                                          const isSelected =
-                                            selectedVal.toLowerCase() === cat.name.toLowerCase();
-                                          const isDisabled = !avail.canSelect && !isSelected;
-                                          return (
-                                            <option
-                                              key={cat.id}
-                                              value={cat.name}
-                                              disabled={isDisabled}
-                                              style={
-                                                isDisabled
-                                                  ? { color: '#9ca3af', backgroundColor: '#f3f4f6' }
-                                                  : undefined
-                                              }
-                                              className={
-                                                isDisabled
-                                                  ? 'text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800'
-                                                  : ''
-                                              }
-                                            >
-                                              {cat.name}{isDisabled ? ' (0 balance)' : ''}
-                                            </option>
-                                          );
-                                        })}
-                                        {selectedVal &&
+                                        }
+                                        options={[
+                                          ...leaveCategories.map((cat) => {
+                                            const avail = getLeaveCategoryAvailability(cat.name, row, 0.5);
+                                            const isSelected =
+                                              selectedVal.toLowerCase() === cat.name.toLowerCase();
+                                            const isDisabled = !avail.canSelect && !isSelected;
+                                            return {
+                                              value: cat.name,
+                                              label: cat.name,
+                                              disabled: isDisabled,
+                                              disabledReason: isDisabled ? '0 balance' : undefined,
+                                            };
+                                          }),
+                                          ...(selectedVal &&
                                           !leaveCategories.some(
                                             cat => cat.name.toLowerCase() === selectedVal.toLowerCase()
-                                          ) && <option value={selectedVal}>{selectedVal}</option>}
-                                      </select>
+                                          )
+                                            ? [{ value: selectedVal, label: selectedVal }]
+                                            : []),
+                                        ]}
+                                      />
                                     </div>
 
                                     {matchedHdBal && (

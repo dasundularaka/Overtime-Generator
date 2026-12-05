@@ -40,6 +40,8 @@ import { AuditLogEntry, AuditActionType, AuditFieldDiff } from '../types';
 import { fetchAuditLogs, exportAuditLogsToCsv, extractDiffFromLog } from '../utils/auditLogger';
 import { useAuth } from '../context/AuthContext';
 import { TableSkeleton } from './Skeleton';
+import { ModernSelect } from './ModernSelect';
+import { FilterPopoverButton } from './FilterPopoverButton';
 
 export const AuditLogViewer: React.FC = () => {
   const { userProfile, isSuperAdmin } = useAuth();
@@ -377,101 +379,111 @@ export const AuditLogViewer: React.FC = () => {
       </div>
 
       {/* Filter and Control Bar - Perfectly auto-adjusting for desktop & mobile */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3.5 sm:p-4 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 text-xs">
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-0 w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search by User Name, PF No (e.g. PF123456), Branch, Action, or Modified Values..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 py-2 pl-9 pr-8 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Filter Controls Row */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Quick Real Changes Toggle Button */}
-          <button
-            onClick={() => setOnlyRealChanges(!onlyRealChanges)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-              onlyRealChanges
-                ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 hc-light:bg-black hc-light:text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
-            }`}
-            title="Toggle to view only audit records where real changes occurred"
+      <div className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-3 sm:p-3.5 shadow-xs border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black text-xs">
+        <div className="flex items-center gap-2 w-full">
+          <FilterPopoverButton
+            title="Audit Log Filters"
+            subtitle="Filter by real changes, category, or branch"
+            activeCount={
+              (onlyRealChanges ? 1 : 0) +
+              (selectedActionCategory !== 'ALL' ? 1 : 0) +
+              (selectedBranch !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setSelectedActionCategory('ALL');
+              setSelectedBranch('ALL');
+              setOnlyRealChanges(false);
+            }}
           >
-            <GitCompare className="w-3.5 h-3.5" />
-            <span>Real Changes Only</span>
-            <span
-              className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
-                onlyRealChanges ? 'bg-white text-indigo-700 hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
-              }`}
-            >
-              {stats.realChanges}
-            </span>
-          </button>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                Modification Scope
+              </label>
+              <button
+                type="button"
+                onClick={() => setOnlyRealChanges(!onlyRealChanges)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+                  onlyRealChanges
+                    ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 hc-light:bg-black hc-light:text-white shadow-xs'
+                    : 'bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <GitCompare className="w-4 h-4 shrink-0" />
+                  <span>Real Changes Only</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                    onlyRealChanges
+                      ? 'bg-white/20 text-white hc-dark:bg-black hc-dark:text-white hc-amber:bg-black hc-amber:text-amber-300'
+                      : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {stats.realChanges}
+                </span>
+              </button>
+            </div>
 
-          {/* Category Dropdown */}
-          <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
-            <Filter className="w-3.5 h-3.5 text-slate-400 hidden sm:block shrink-0" />
-            <select
+            <ModernSelect
+              label="Action Category"
+              modalTitle="Select Action Category"
+              icon={<Filter className="w-4 h-4" />}
               value={selectedActionCategory}
-              onChange={e => setSelectedActionCategory(e.target.value)}
-              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
-            >
-              <option value="ALL">All Categories</option>
-              <option value="CLAIMS">Claims (Create, Edit, Delete, Export)</option>
-              <option value="USERS">Users (Create, Update, Delete, Login)</option>
-              <option value="PASSWORDS">Passwords (Reset, Change, Auth)</option>
-              <option value="ROLES">Staff Roles &amp; OT Rates</option>
-              <option value="BRANCHES">Branch Network</option>
-              <option value="DEPARTMENTS">Departments</option>
-              <option value="TEMPLATES">A4 Form Templates</option>
-              <option value="CALENDAR">Calendar &amp; Holidays</option>
-              <option value="SYSTEM">System Settings &amp; Backups</option>
-            </select>
+              onChange={setSelectedActionCategory}
+              searchable
+              searchPlaceholder="Search categories..."
+              options={[
+                { value: 'ALL', label: 'All Categories' },
+                { value: 'CLAIMS', label: 'Claims', sublabel: 'Create, Edit, Delete, Export' },
+                { value: 'USERS', label: 'Users', sublabel: 'Create, Update, Delete, Login' },
+                { value: 'PASSWORDS', label: 'Passwords', sublabel: 'Reset, Change, Auth' },
+                { value: 'ROLES', label: 'Staff Roles & OT Rates' },
+                { value: 'BRANCHES', label: 'Branch Network' },
+                { value: 'DEPARTMENTS', label: 'Departments' },
+                { value: 'TEMPLATES', label: 'A4 Form Templates' },
+                { value: 'CALENDAR', label: 'Calendar & Holidays' },
+                { value: 'SYSTEM', label: 'System Settings & Backups' },
+              ]}
+            />
+
+            {availableBranches.length > 0 && (
+              <ModernSelect
+                label="Branch"
+                modalTitle="Select Branch"
+                icon={<Building2 className="w-4 h-4" />}
+                value={selectedBranch}
+                onChange={setSelectedBranch}
+                searchable
+                searchPlaceholder="Search branch..."
+                options={[
+                  { value: 'ALL', label: 'All Branches' },
+                  ...availableBranches.map(b => ({ value: b, label: b })),
+                ]}
+              />
+            )}
+          </FilterPopoverButton>
+
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search user, PF no, branch, action, or values..."
+              className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/60 hc-light:border-slate-400 bg-slate-50/60 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black pl-9 pr-8 text-xs sm:text-sm text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-
-          {/* Branch Dropdown */}
-          {availableBranches.length > 0 && (
-            <select
-              value={selectedBranch}
-              onChange={e => setSelectedBranch(e.target.value)}
-              className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white font-semibold focus:ring-1 focus:ring-indigo-500"
-            >
-              <option value="ALL">All Branches</option>
-              {availableBranches.map(b => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {/* Clear all active filters if applied */}
-          {(searchQuery || selectedActionCategory !== 'ALL' || selectedBranch !== 'ALL' || onlyRealChanges) && (
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedActionCategory('ALL');
-                setSelectedBranch('ALL');
-                setOnlyRealChanges(false);
-              }}
-              className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white text-[11px] font-semibold px-2 py-1 underline cursor-pointer"
-            >
-              Reset
-            </button>
-          )}
         </div>
       </div>
 

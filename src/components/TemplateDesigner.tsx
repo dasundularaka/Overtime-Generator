@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { ModernSelect } from './ModernSelect';
 import {
   Upload,
   Save,
@@ -1172,17 +1173,23 @@ service cloud.firestore {
 
             {/* Template Dropdown Selector & Direct Name Editor */}
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto ml-0 sm:ml-4">
-              <select
-                value={currentTemplateId}
-                onChange={e => handleSwitchTemplate(e.target.value)}
-                className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-100"
-              >
-                {templateList.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} {t.isDefault ? '★ (Default)' : ''}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56 min-w-0">
+                <ModernSelect
+                  size="xs"
+                  ariaLabel="Select Template"
+                  modalTitle="Switch Form Template"
+                  icon={<FileText className="w-3.5 h-3.5" />}
+                  searchable={templateList.length > 5}
+                  value={currentTemplateId}
+                  onChange={handleSwitchTemplate}
+                  triggerClassName="rounded-xl bg-slate-50 dark:bg-slate-800"
+                  options={templateList.map(t => ({
+                    value: t.id,
+                    label: t.name,
+                    code: t.isDefault ? 'Default' : undefined,
+                  }))}
+                />
+              </div>
 
               {/* Direct Template Name Edit */}
               <div className="flex items-center gap-1.5 w-full sm:w-auto bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400">
@@ -1502,18 +1509,23 @@ service cloud.firestore {
               </label>
 
               {/* Grid Snap Selector */}
-              <div className="flex items-center gap-1">
-                <Grid className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={gridSnap}
-                  onChange={e => setGridSnap(parseFloat(e.target.value))}
-                  className="rounded border border-slate-200 dark:border-slate-700 px-1 py-0.5 text-[11px] bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                >
-                  <option value={0}>Snap: Off</option>
-                  <option value={0.5}>Snap: 0.5 mm</option>
-                  <option value={1}>Snap: 1.0 mm</option>
-                  <option value={2}>Snap: 2.0 mm</option>
-                </select>
+              <div className="w-[126px] shrink-0">
+                <ModernSelect
+                  size="xs"
+                  ariaLabel="Grid Snap"
+                  modalTitle="Grid Snap Increment"
+                  searchable={false}
+                  icon={<Grid className="w-3.5 h-3.5" />}
+                  value={String(gridSnap)}
+                  onChange={val => setGridSnap(parseFloat(val))}
+                  triggerClassName="bg-slate-50 dark:bg-slate-800 h-7 text-[11px]"
+                  options={[
+                    { value: '0', label: 'Snap: Off' },
+                    { value: '0.5', label: 'Snap: 0.5 mm' },
+                    { value: '1', label: 'Snap: 1.0 mm' },
+                    { value: '2', label: 'Snap: 2.0 mm' },
+                  ]}
+                />
               </div>
 
               {/* A4 Sheet Dimensions Chip */}
@@ -2207,15 +2219,20 @@ service cloud.firestore {
                         <label className="block text-slate-600 dark:text-slate-400 text-[11px] font-semibold mb-1">
                           Font Family
                         </label>
-                        <select
+                        <ModernSelect
+                          size="xs"
+                          ariaLabel="Font Family"
+                          modalTitle="Select Font Family"
+                          icon={<Type className="w-3.5 h-3.5" />}
+                          searchable={false}
                           value={selectedField.fontFamily}
-                          onChange={e => updateFieldProperty('fontFamily', e.target.value as FontFamily)}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
-                        >
-                          <option value="Helvetica">Helvetica / Arial</option>
-                          <option value="TimesRoman">Times New Roman</option>
-                          <option value="Courier">Courier Monospace</option>
-                        </select>
+                          onChange={val => updateFieldProperty('fontFamily', val as FontFamily)}
+                          options={[
+                            { value: 'Helvetica', label: 'Helvetica / Arial' },
+                            { value: 'TimesRoman', label: 'Times New Roman' },
+                            { value: 'Courier', label: 'Courier Monospace' },
+                          ]}
+                        />
                       </div>
                     </div>
 
@@ -2791,23 +2808,28 @@ service cloud.firestore {
                     <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1 text-[11px]">
                       Table Font Family
                     </label>
-                    <select
+                    <ModernSelect
+                      size="xs"
+                      ariaLabel="Table Font Family"
+                      modalTitle="Select Table Font Family"
+                      icon={<Type className="w-3.5 h-3.5" />}
+                      searchable={false}
                       value={template.tableConfig.fontFamily}
-                      onChange={e =>
+                      onChange={val =>
                         setTemplate(prev => ({
                           ...prev,
                           tableConfig: {
                             ...prev.tableConfig,
-                            fontFamily: e.target.value as FontFamily,
+                            fontFamily: val as FontFamily,
                           },
                         }))
                       }
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1.5 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                    >
-                      <option value="Helvetica">Helvetica / Arial</option>
-                      <option value="TimesRoman">Times New Roman</option>
-                      <option value="Courier">Courier Monospace</option>
-                    </select>
+                      options={[
+                        { value: 'Helvetica', label: 'Helvetica / Arial' },
+                        { value: 'TimesRoman', label: 'Times New Roman' },
+                        { value: 'Courier', label: 'Courier Monospace' },
+                      ]}
+                    />
                   </div>
                 </div>
 

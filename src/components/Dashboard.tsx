@@ -15,6 +15,7 @@ import {
   Check,
   X,
   ChevronDown,
+  Calendar,
 } from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -27,6 +28,7 @@ import { subscribeToBranches } from '../utils/branchRoleManager';
 import { KpiGridSkeleton } from './Skeleton';
 import { MonthlyProgressChart, MonthlyProgressDatum } from './MonthlyProgressChart';
 import { getCallingName } from '../utils/userNameHelper';
+import { ModernSelect } from './ModernSelect';
 
 interface DashboardProps {
   onNavigate: (tab: NavigationTab) => void;
@@ -1001,8 +1003,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Row 1: Searchable Branch (ordered by branch code) & Searchable User (based on branch, ordered by PF number) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+          {/* Row 1: Searchable Branch & Searchable User always in one line */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <SearchableSingleSelectDropdown<SuperAdminBranchOption>
               label="Branch"
               selectedValue={selectedBranchKey}
@@ -1060,7 +1062,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {/* Row 2: Year and Month dropdowns in one line */}
-          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <div className="min-w-0">
               <label
                 htmlFor="super-admin-year-select"
@@ -1068,18 +1070,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
               >
                 Year
               </label>
-              <select
+              <ModernSelect
                 id="super-admin-year-select"
-                value={chartYear}
-                onChange={(e) => setChartYear(Number(e.target.value))}
-                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer tabular-nums"
-              >
-                {availableChartYears.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
+                modalTitle="Select Year"
+                ariaLabel="Year"
+                value={String(chartYear)}
+                onChange={(val) => setChartYear(Number(val))}
+                icon={<Calendar className="w-4 h-4" />}
+                searchable={false}
+                triggerClassName="border-slate-300 dark:border-slate-700 hc-light:border-black tabular-nums"
+                options={availableChartYears.map((y) => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
+              />
             </div>
 
             <div className="min-w-0">
@@ -1089,19 +1093,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
               >
                 Month
               </label>
-              <select
+              <ModernSelect
                 id="super-admin-month-select"
+                modalTitle="Select Month"
+                ariaLabel="Month"
                 value={selectedMonthKey}
-                onChange={(e) => setSelectedMonthKey(e.target.value)}
-                className="w-full h-10 px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="ALL">All</option>
-                {MONTH_NAMES.map((mName, idx) => (
-                  <option key={mName} value={String(idx)}>
-                    {mName}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedMonthKey(val)}
+                icon={<Calendar className="w-4 h-4" />}
+                searchable={false}
+                triggerClassName="border-slate-300 dark:border-slate-700 hc-light:border-black"
+                options={[
+                  { value: 'ALL', label: 'All' },
+                  ...MONTH_NAMES.map((mName, idx) => ({
+                    value: String(idx),
+                    label: mName,
+                  })),
+                ]}
+              />
             </div>
           </div>
         </div>
@@ -1172,17 +1180,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
               >
                 User Scope
               </label>
-              <select
+              <ModernSelect
                 id="dashboard-user-mode"
+                modalTitle="User Scope"
+                ariaLabel="User Scope"
                 value={userFilterMode}
-                onChange={(e) => setUserFilterMode(e.target.value as 'all' | 'selected')}
-                className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/60 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black focus:outline-hidden focus:border-indigo-500 cursor-pointer"
-              >
-                <option value="all">
-                  All Users ({selectableUsers.length} in {userProfile?.branch || 'Branch'})
-                </option>
-                <option value="selected">Selected Users ({selectedUserIds.length} chosen)</option>
-              </select>
+                onChange={(val) => setUserFilterMode(val as 'all' | 'selected')}
+                icon={<Users className="w-4 h-4" />}
+                searchable={false}
+                triggerClassName="border-slate-300 dark:border-slate-700 hc-light:border-black"
+                options={[
+                  {
+                    value: 'all',
+                    label: `All Users (${selectableUsers.length} in ${userProfile?.branch || 'Branch'})`,
+                  },
+                  {
+                    value: 'selected',
+                    label: `Selected Users (${selectedUserIds.length} chosen)`,
+                  },
+                ]}
+              />
             </div>
 
             <div className="md:col-span-6 flex items-end justify-between md:justify-end gap-2 md:pt-5">

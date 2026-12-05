@@ -28,6 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
 import { CardGridSkeleton } from './Skeleton';
+import { ModernSelect } from './ModernSelect';
 
 export const RoleManagement: React.FC = () => {
   const { isSuperAdmin } = useAuth();
@@ -652,14 +653,19 @@ export const RoleManagement: React.FC = () => {
                     {getClaimTypeFormMeta(claimType).templateName}
                   </span>
                 </div>
-                <select
+                <ModernSelect
+                  size="sm"
+                  modalTitle="Assigned Claim Type"
+                  ariaLabel="Assigned Claim Type"
+                  icon={<FileText className="w-4 h-4" />}
+                  searchable={false}
                   value={claimType}
-                  onChange={e => setClaimType(e.target.value as ClaimType)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-white font-semibold focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                >
-                  <option value="OT">OT (Overtime Claim Sheet - Form 10756)</option>
-                  <option value="OP">OP (Monthly Out of Pocket Allowance - Form 10610)</option>
-                </select>
+                  onChange={val => setClaimType(val as ClaimType)}
+                  options={[
+                    { value: 'OT', label: 'OT — Overtime Claim Sheet', code: 'Form 10756' },
+                    { value: 'OP', label: 'OP — Out of Pocket Allowance', code: 'Form 10610' },
+                  ]}
+                />
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/70">
                   Each claim type uses strictly separate template rules and calculation logic.
                 </p>

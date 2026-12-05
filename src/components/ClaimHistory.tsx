@@ -36,9 +36,10 @@ import { MONTH_NAMES } from '../utils/timeCalculations';
 import { useAuth } from '../context/AuthContext';
 import { subscribeToTemplates } from '../services/templateService';
 import { subscribeToBranches } from '../utils/branchRoleManager';
-import { SearchableBranchSelect } from './SearchableBranchSelect';
 import { Banknote, CheckCircle2, ChevronRight, ChevronDown, X, ExternalLink, User, Building2, Hash, Layers, Loader2 } from 'lucide-react';
 import { TableSkeleton, MobileCardListSkeleton } from './Skeleton';
+import { ModernSelect } from './ModernSelect';
+import { FilterPopoverButton } from './FilterPopoverButton';
 
 interface ClaimHistoryProps {
   onEditClaim: (claim: ClaimRecord) => void;
@@ -91,8 +92,6 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
   const [selectedMonth, setSelectedMonth] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'SUBMITTED' | 'DRAFTS'>('ALL');
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [mobileFilterCategory, setMobileFilterCategory] = useState<'month' | 'year' | null>('month');
 
   // Preview Modal
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -713,342 +712,169 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
           </button>
         </div>
 
-        {/* Mobile Filter & Search Bar */}
-        <div className="mt-4 md:hidden">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsMobileFilterOpen(!isMobileFilterOpen)}
-              className={`relative h-10 w-10 flex items-center justify-center rounded-xl border transition shrink-0 ${
-                selectedMonth !== 'ALL' || selectedYear !== 'ALL'
-                  ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-2xs'
-                  : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-200'
-              }`}
-              aria-label="Filter"
-            >
-              <Filter className="w-4 h-4" />
-              {(selectedMonth !== 'ALL' || selectedYear !== 'ALL') && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-indigo-600 rounded-full ring-2 ring-white dark:ring-slate-900" />
-              )}
-            </button>
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={isAdmin ? `Search ${userProfile?.branch ? userProfile.branch : 'own & branch'} staff...` : "Search claimant, emp #, dept..."}
-                className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 pl-9 pr-8 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+        {/* Unified One-Line Filter Button + Search Bar */}
+        <div className="mt-4 flex items-center gap-2">
+          <FilterPopoverButton
+            title="Claim History Filters"
+            subtitle="Filter claims by month, year, or branch scope"
+            activeCount={
+              (selectedMonth !== 'ALL' ? 1 : 0) +
+              (selectedYear !== 'ALL' ? 1 : 0) +
+              (isAdmin && historyScope === 'BRANCH_CLAIMS' ? 1 : 0) +
+              (isSuperAdmin && selectedBranchName !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setSelectedMonth('ALL');
+              setSelectedYear('ALL');
+              if (isAdmin) {
+                setHistoryScope('MY_CLAIMS');
+                setSelectedBranchName('ALL');
+                setSelectedBranchCode('');
+              }
+            }}
+          >
+            <ModernSelect
+              label="Month Period"
+              modalTitle="Select Month"
+              icon={<Calendar className="w-4 h-4" />}
+              searchable={false}
+              value={selectedMonth}
+              onChange={setSelectedMonth}
+              options={[
+                { value: 'ALL', label: 'All Months' },
+                ...MONTH_NAMES.map(m => ({ value: m, label: m })),
+              ]}
+            />
 
-          {isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-2 px-1">
-              <div className="flex items-center gap-1 min-w-0">
-                <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
-                <span className="truncate">
-                  {historyScope === 'MY_CLAIMS'
-                    ? 'My Claims'
-                    : isSuperAdmin
-                    ? (selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName)
-                    : (userProfile?.branch || 'Branch')}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 max-w-full">
+            <ModernSelect
+              label="Year"
+              modalTitle="Select Year"
+              icon={<Clock className="w-4 h-4" />}
+              searchable={false}
+              value={selectedYear}
+              onChange={setSelectedYear}
+              triggerClassName="tabular-nums"
+              options={[
+                { value: 'ALL', label: 'All Years' },
+                ...availableYears.map(y => ({ value: String(y), label: String(y) })),
+              ]}
+            />
+
+            {isAdmin && (
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                    Claim Scope
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryScope('MY_CLAIMS')}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        historyScope === 'MY_CLAIMS'
+                          ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      My Claims
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryScope('BRANCH_CLAIMS')}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        historyScope === 'BRANCH_CLAIMS'
+                          ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
+                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      Branch Claims
+                    </button>
+                  </div>
+                </div>
+
                 {isSuperAdmin && (
-                  <div className="w-[min(42vw,10rem)] min-w-0">
-                    <SearchableBranchSelect
-                      compact
-                      dropdownAlign="right"
-                      value={selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName}
-                      branchCode={selectedBranchCode}
-                      branches={branchOptions}
-                      onChange={(name, code) => {
-                        setSelectedBranchName(name === 'All Branches' ? 'ALL' : name);
-                        setSelectedBranchCode(code === 'ALL' ? '' : code);
-                        setHistoryScope('BRANCH_CLAIMS');
-                      }}
-                      placeholder="Branch..."
-                    />
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setHistoryScope(historyScope === 'MY_CLAIMS' ? 'BRANCH_CLAIMS' : 'MY_CLAIMS')}
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition shrink-0 cursor-pointer ${
-                    historyScope === 'BRANCH_CLAIMS'
-                      ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
-                  }`}
-                >
-                  {historyScope === 'BRANCH_CLAIMS' ? 'Showing Branch' : 'Browse Branch'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Mobile Filter Categories Popover */}
-          {isMobileFilterOpen && (
-            <div className="mt-2.5 p-3.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black rounded-2xl shadow-lg space-y-3 animate-fadeIn">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
-                  <span className="text-xs font-bold text-slate-800 dark:text-white hc-amber:text-amber-100">Filter Categories</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {(selectedMonth !== 'ALL' || selectedYear !== 'ALL') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedMonth('ALL');
-                        setSelectedYear('ALL');
-                      }}
-                      className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700"
-                    >
-                      Reset
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileFilterOpen(false)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Main Category: Month Period */}
-              <div className="border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 rounded-xl overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileFilterCategory(mobileFilterCategory === 'month' ? null : 'month')}
-                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 hover:bg-slate-100 dark:hover:bg-slate-700 text-left transition"
-                >
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">Month Period</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
-                      {selectedMonth === 'ALL' ? 'All Months' : selectedMonth}
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                        mobileFilterCategory === 'month' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                {mobileFilterCategory === 'month' && (
-                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 min-[380px]:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMonth('ALL')}
-                      className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center transition ${
-                        selectedMonth === 'ALL'
-                          ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                          : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      All Months
-                    </button>
-                    {MONTH_NAMES.map(m => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setSelectedMonth(m)}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center truncate transition ${
-                          selectedMonth === m
-                            ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
+                  <ModernSelect
+                    label="Branch"
+                    modalTitle="Select Branch"
+                    icon={<Building2 className="w-4 h-4" />}
+                    searchable
+                    searchPlaceholder="Search branch code or name..."
+                    value={selectedBranchName}
+                    onChange={(val) => {
+                      if (val === 'ALL') {
+                        setSelectedBranchName('ALL');
+                        setSelectedBranchCode('');
+                      } else {
+                        const matched = branchOptions.find(b => b.name === val) || branches.find(b => b.name === val);
+                        setSelectedBranchName(val);
+                        setSelectedBranchCode(matched?.branchCode && matched.branchCode !== 'ALL' ? matched.branchCode : '');
+                      }
+                      setHistoryScope('BRANCH_CLAIMS');
+                    }}
+                    options={[
+                      { value: 'ALL', label: 'All Branches' },
+                      ...branchOptions
+                        .filter(b => b.name !== 'All Branches')
+                        .map(b => ({
+                          value: b.name,
+                          label: b.name,
+                          code: b.branchCode && b.branchCode !== 'ALL' ? b.branchCode : undefined,
+                          searchText: `${b.name} ${b.branchCode || ''}`,
+                        })),
+                    ]}
+                  />
                 )}
               </div>
+            )}
+          </FilterPopoverButton>
 
-              {/* Main Category: Year */}
-              <div className="border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 rounded-xl overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileFilterCategory(mobileFilterCategory === 'year' ? null : 'year')}
-                  className="w-full flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 hover:bg-slate-100 dark:hover:bg-slate-700 text-left transition"
-                >
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">Year</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
-                      {selectedYear === 'ALL' ? 'All Years' : selectedYear}
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                        mobileFilterCategory === 'year' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                {mobileFilterCategory === 'year' && (
-                  <div className="p-2.5 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedYear('ALL')}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                        selectedYear === 'ALL'
-                          ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                          : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      All Years
-                    </button>
-                    {availableYears.map(y => (
-                      <button
-                        key={y}
-                        type="button"
-                        onClick={() => setSelectedYear(String(y))}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                          selectedYear === String(y)
-                            ? 'bg-indigo-600 text-white shadow-2xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black'
-                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {y}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Close Button */}
-              <div className="pt-1 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setIsMobileFilterOpen(false)}
-                  className="px-4 py-1.5 bg-slate-900 dark:bg-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Desktop Filters (3 Columns) */}
-        <div className="hidden md:grid md:grid-cols-3 md:gap-3 mt-5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
+          <div className="relative flex-1 min-w-0">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder={isAdmin ? `Search ${userProfile?.branch ? userProfile.branch + ' staff' : 'staff'} or own claims...` : "Search claimant, emp #, dept..."}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 pl-9 pr-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              placeholder={
+                isAdmin
+                  ? `Search ${userProfile?.branch ? userProfile.branch + ' staff' : 'staff'} or own claims...`
+                  : 'Search claimant, emp #, dept...'
+              }
+              className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white/50 hc-amber:border-amber-400/60 hc-light:border-black bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black pl-9 pr-8 text-xs sm:text-sm text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-
-          <select
-            value={selectedMonth}
-            onChange={e => setSelectedMonth(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 px-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100"
-          >
-            <option value="ALL">All Months</option>
-            {MONTH_NAMES.map(m => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={selectedYear}
-            onChange={e => setSelectedYear(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 px-3 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100"
-          >
-            <option value="ALL">All Years</option>
-            {availableYears.map(y => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
         </div>
 
         {isAdmin && (
-          <div className="hidden md:flex items-center justify-between mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/30 hc-amber:border-amber-400/30 text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
-            <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
-              <span>
-                {historyScope === 'MY_CLAIMS' ? (
-                  <>
-                    Scope: <strong className="text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 font-semibold">My Claims &amp; Drafts</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Own records only)</span>
-                  </>
-                ) : isSuperAdmin ? (
-                  <>
-                    Scope: <strong className="text-indigo-900 dark:text-indigo-300 hc-amber:text-amber-100 font-semibold">{selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName}</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Branch timesheets)</span>
-                  </>
-                ) : (
-                  <>
-                    Scope: <strong className="text-indigo-900 dark:text-indigo-300 hc-amber:text-amber-100 font-semibold">{userProfile?.branch || 'General'}</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-1.5">(Branch timesheets)</span>
-                  </>
-                )}
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 px-0.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300 shrink-0" />
+              <span className="truncate">
+                Scope:{' '}
+                <strong className="text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 font-semibold">
+                  {historyScope === 'MY_CLAIMS'
+                    ? 'My Claims & Drafts'
+                    : isSuperAdmin
+                    ? selectedBranchName === 'ALL'
+                      ? 'All Branches'
+                      : selectedBranchName
+                    : userProfile?.branch || 'General'}
+                </strong>
               </span>
               {isSearching && (
-                <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
-                  Search Active
+                <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 shrink-0">
+                  &middot; Search active
                 </span>
               )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 relative z-30">
-              {isSuperAdmin && (
-                <div className="w-full md:w-56 lg:w-64 min-w-0">
-                  <SearchableBranchSelect
-                    compact
-                    dropdownAlign="right"
-                    value={selectedBranchName === 'ALL' ? 'All Branches' : selectedBranchName}
-                    branchCode={selectedBranchCode}
-                    branches={branchOptions}
-                    onChange={(name, code) => {
-                      setSelectedBranchName(name === 'All Branches' ? 'ALL' : name);
-                      setSelectedBranchCode(code === 'ALL' ? '' : code);
-                      setHistoryScope('BRANCH_CLAIMS');
-                    }}
-                    placeholder="Select Branch..."
-                  />
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setHistoryScope(historyScope === 'MY_CLAIMS' ? 'BRANCH_CLAIMS' : 'MY_CLAIMS')}
-                className={`text-xs font-semibold px-3 py-1.5 rounded-xl border transition cursor-pointer shrink-0 ${
-                  historyScope === 'BRANCH_CLAIMS'
-                    ? 'bg-indigo-600 text-white border-indigo-600 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400'
-                }`}
-              >
-                {historyScope === 'BRANCH_CLAIMS' ? 'Showing Branch' : 'Browse Branch'}
-              </button>
             </div>
           </div>
         )}
