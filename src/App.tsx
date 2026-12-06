@@ -361,14 +361,8 @@ function AppContent() {
             {activeTab === 'new-claim' && (
               <ClaimEditor
                 initialClaim={editingClaim}
-                onClaimSaved={() => {
-                  transitionToTab(
-                    'history',
-                    undefined,
-                    'Saving Claim Record...',
-                    'Synchronizing claim to history...'
-                  );
-                }}
+                onClaimSaved={() => {}}
+                onNavigateToHistory={() => transitionToTab('history')}
                 onNavigateToDesigner={isSuperAdmin ? () => transitionToTab('designer') : undefined}
               />
             )}

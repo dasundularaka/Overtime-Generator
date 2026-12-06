@@ -1380,16 +1380,6 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                         >
                           <Download className="w-4 h-4" />
                         </button>
-                        {!isDraft && (
-                          <button
-                            onClick={() => onEditClaim(claim)}
-                            disabled={isDuplicating || isDeleting}
-                            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
-                            title="Edit Claim"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                        )}
                         <button
                           onClick={() => handleDuplicate(claim)}
                           disabled={isDuplicating || isDeleting}
@@ -1613,7 +1603,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   Actions
                 </span>
 
-                {selectedMobileClaim.status === 'draft' ? (
+                {selectedMobileClaim.status === 'draft' && (
                   <button
                     onClick={() => {
                       const c = selectedMobileClaim;
@@ -1624,18 +1614,6 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   >
                     <Edit className="w-4 h-4" />
                     <span>Resume Editing Draft Sheet</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      const c = selectedMobileClaim;
-                      setSelectedMobileClaim(null);
-                      onEditClaim(c);
-                    }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white font-bold text-xs shadow-xs transition cursor-pointer"
-                  >
-                    <Edit className="w-4 h-4" />
-                    <span>Edit Claim</span>
                   </button>
                 )}
 
@@ -1849,74 +1827,148 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     <th className="py-2 px-2 text-center">Left</th>
                     <th className="py-2 px-2 text-center">Break</th>
                     <th className="py-2 px-2 text-center">Total Worked</th>
-                    <th className="py-2 px-2 text-center">Overtime (A)</th>
-                    <th className="py-2 px-2 text-center">Special (B)</th>
+                    <th className="py-2 px-2 text-center">
+                      {viewingClaim.claimType === 'OP' ? 'Out of Pocket' : 'Overtime (A)'}
+                    </th>
+                    <th className="py-2 px-2 text-center">
+                      {viewingClaim.claimType === 'OP' ? 'Amount (Rs.)' : 'Special (B)'}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/25 hc-amber:divide-amber-400/25">
-                  {viewingClaim.rows.map((row, i) => {
-                    const isLockedClaim =
-                      viewingClaim.claimType !== 'OP' &&
-                      Boolean(viewingClaim.isRatesLocked || viewingClaim.isRatesUnlocked === false);
-                    const isOtherDay =
-                      row.dayOfWeek === 'Sat' ||
-                      row.dayOfWeek === 'Sun' ||
-                      !!row.isHoliday ||
-                      !!row.isDaysPayment;
-                    const isQualifiedSatDayPay =
-                      row.dayOfWeek === 'Sat' &&
-                      (row.totalWorkMinutes || 0) >= 360 &&
-                      (!!row.isDaysPayment || isLockedClaim);
-                    const isQualifiedHolDayPay =
-                      (row.dayOfWeek === 'Sun' || !!row.isHoliday) &&
-                      !!row.isHolidayOverride &&
-                      (row.totalWorkMinutes || 0) > 0;
-                    const showDaysPayBadge =
-                      viewingClaim.claimType !== 'OP' &&
-                      ((isLockedClaim && isOtherDay && (isQualifiedSatDayPay || isQualifiedHolDayPay)) ||
-                        ((row.totalMinutes || 0) === 0 && (!!row.isDaysPayment || isQualifiedSatDayPay || isQualifiedHolDayPay)));
+                  {[...(Array.isArray(viewingClaim.rows) ? viewingClaim.rows : [])]
+                    .sort((a, b) => {
+                      const parseMs = (d?: string) => {
+                        const raw = (d || '').trim();
+                        if (!raw) return Number.POSITIVE_INFINITY;
+                        const t = Date.parse(raw);
+                        return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+                      };
+                      const diff = parseMs(a.date) - parseMs(b.date);
+                      if (diff !== 0) return diff;
+                      return (a.startTime || '').localeCompare(b.startTime || '');
+                    })
+                    .map((row, i) => {
+                      const isOp = viewingClaim.claimType === 'OP';
+                      const isLockedClaim =
+                        !isOp &&
+                        Boolean(viewingClaim.isRatesLocked || viewingClaim.isRatesUnlocked === false);
+                      const isOtherDay =
+                        row.dayOfWeek === 'Sat' ||
+                        row.dayOfWeek === 'Sun' ||
+                        !!row.isHoliday ||
+                        !!row.isDaysPayment;
+                      const isQualifiedSatDayPay =
+                        row.dayOfWeek === 'Sat' &&
+                        (row.totalWorkMinutes || 0) >= 360 &&
+                        (!!row.isDaysPayment || isLockedClaim);
+                      const isQualifiedHolDayPay =
+                        (row.dayOfWeek === 'Sun' || !!row.isHoliday) &&
+                        !!row.isHolidayOverride &&
+                        (row.totalWorkMinutes || 0) > 0;
+                      const showDaysPayBadge =
+                        !isOp &&
+                        ((isLockedClaim && isOtherDay && (isQualifiedSatDayPay || isQualifiedHolDayPay)) ||
+                          ((row.totalMinutes || 0) === 0 && (!!row.isDaysPayment || isQualifiedSatDayPay || isQualifiedHolDayPay)));
+                      const hasSpecialHours =
+                        !isOp &&
+                        Boolean(
+                          row.specialAssignmentHours &&
+                            String(row.specialAssignmentHours).trim() !== '' &&
+                            String(row.specialAssignmentHours).trim() !== '0' &&
+                            String(row.specialAssignmentHours).trim() !== '00:00'
+                        );
+                      const isUnoverriddenHolOrSun =
+                        (row.dayOfWeek === 'Sun' || !!row.isHoliday) && !row.isHolidayOverride;
+                      const isClaimable = isOp
+                        ? !row.isLeave &&
+                          !isUnoverriddenHolOrSun &&
+                          ((row.totalMinutes || 0) >= 15 || (row.opAmount || 0) > 0)
+                        : !row.isLeave &&
+                          !isUnoverriddenHolOrSun &&
+                          ((row.totalMinutes || 0) > 0 ||
+                            showDaysPayBadge ||
+                            hasSpecialHours ||
+                            (row.daysPaymentAmount || 0) > 0);
+                      const isAttendedNoPdf =
+                        !row.isLeave &&
+                        !isClaimable &&
+                        ((row.totalWorkMinutes || 0) > 0 ||
+                          (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim())));
 
-                    return (
-                      <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20">
-                        <td className="py-2 px-2.5 font-medium text-slate-900 dark:text-slate-100 hc-amber:text-amber-100">{row.date}</td>
-                        <td className="py-2 px-2 text-center font-semibold text-slate-700 dark:text-slate-300 hc-amber:text-amber-200">{row.dayOfWeek}</td>
-                        <td className="py-2 px-3 text-slate-700 dark:text-slate-300 hc-amber:text-amber-100/90">{row.reason || '-'}</td>
-                        <td className="py-2 px-2 text-center font-medium text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">{row.approvedBy || '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">{row.startTime || '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">{row.endTime || '-'}</td>
-                        <td className="py-2 px-2 text-center text-slate-700 dark:text-slate-300">{row.breakMinutes ? `${row.breakMinutes}m` : '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
-                          {row.totalWorkMinutes ? `${Math.floor(row.totalWorkMinutes / 60)}h ${row.totalWorkMinutes % 60}m` : '-'}
-                        </td>
-                        <td className="py-2 px-2 text-center font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 font-mono">
-                          {showDaysPayBadge ? (
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-sans text-[10px] font-bold">
-                              Day&apos;s Pay
-                            </span>
-                          ) : (
-                            <>
-                              {row.totalFormatted}
-                              {row.isCapped && (
-                                <span className="block text-[9px] text-amber-700 dark:text-amber-300 font-sans">
-                                  Capped
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </td>
-                        <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
-                          {isLockedClaim && isOtherDay ? '-' : (row.specialAssignmentHours || '-')}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      return (
+                        <tr
+                          key={row.id || i}
+                          className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/20 ${
+                            isAttendedNoPdf ? 'bg-slate-50/50 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400' : ''
+                          }`}
+                        >
+                          <td className="py-2 px-2.5 font-medium text-slate-900 dark:text-slate-100 hc-amber:text-amber-100 whitespace-nowrap">
+                            {row.date}
+                          </td>
+                          <td className="py-2 px-2 text-center font-semibold text-slate-700 dark:text-slate-300 hc-amber:text-amber-200">
+                            {row.dayOfWeek}
+                          </td>
+                          <td className="py-2 px-3 text-slate-700 dark:text-slate-300 hc-amber:text-amber-100/90">
+                            <span>{row.reason || '-'}</span>
+                            {isAttendedNoPdf && (
+                              <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 text-[9px] font-semibold uppercase tracking-wide whitespace-nowrap">
+                                Attended &bull; No PDF
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 text-center font-medium text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
+                            {row.approvedBy || '-'}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">
+                            {row.startTime || '-'}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-slate-800 dark:text-slate-200">
+                            {row.endTime || '-'}
+                          </td>
+                          <td className="py-2 px-2 text-center text-slate-700 dark:text-slate-300">
+                            {row.breakMinutes ? `${row.breakMinutes}m` : '-'}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
+                            {row.totalWorkMinutes ? `${Math.floor(row.totalWorkMinutes / 60)}h ${row.totalWorkMinutes % 60}m` : '-'}
+                          </td>
+                          <td className="py-2 px-2 text-center font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 font-mono">
+                            {showDaysPayBadge ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-sans text-[10px] font-bold">
+                                Day&apos;s Pay
+                              </span>
+                            ) : isAttendedNoPdf ? (
+                              <span className="text-slate-400 dark:text-slate-500 font-mono">00:00</span>
+                            ) : (
+                              <>
+                                {row.totalFormatted || '00:00'}
+                                {row.isCapped && (
+                                  <span className="block text-[9px] text-amber-700 dark:text-amber-300 font-sans">
+                                    Capped
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
+                            {isOp
+                              ? isClaimable && (row.opAmount || 0) > 0
+                                ? `Rs. ${Number(row.opAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : '-'
+                              : isLockedClaim && isOtherDay
+                              ? '-'
+                              : (row.specialAssignmentHours || '-')}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
 
             <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 flex items-center justify-between text-xs">
               <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-200">
-                Days: <strong className="text-slate-800 dark:text-white hc-amber:text-amber-100">{viewingClaim.otDaysCount}</strong>
+                Claimed Days: <strong className="text-slate-800 dark:text-white hc-amber:text-amber-100">{viewingClaim.otDaysCount}</strong>
                 {(viewingClaim.daysPayCount || 0) > 0 && (
                   <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-semibold text-[11px]">
                     + {viewingClaim.daysPayCount} Day&apos;s Pay
@@ -1924,7 +1976,8 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 )}
               </span>
               <span className="font-bold text-slate-800 dark:text-slate-200 hc-amber:text-amber-100">
-                Total Overtime: <strong className="text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 text-sm font-black">{viewingClaim.totalHoursFormatted}</strong> ({viewingClaim.totalDecimalHours} hrs)
+                {viewingClaim.claimType === 'OP' ? 'Total OP:' : 'Total Overtime:'}{' '}
+                <strong className="text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 text-sm font-black">{viewingClaim.totalHoursFormatted}</strong> ({viewingClaim.totalDecimalHours} hrs)
               </span>
             </div>
           </div>

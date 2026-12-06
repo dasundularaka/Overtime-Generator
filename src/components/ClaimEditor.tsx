@@ -31,6 +31,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Users,
+  ArrowUpDown,
+  Pencil,
 } from 'lucide-react';
 import { ModernSelect } from './ModernSelect';
 import { ModernDatePicker } from './ModernDatePicker';
@@ -154,15 +156,49 @@ function getPreviousCalendarMonth(refDate: Date = new Date()): { month: string; 
   };
 }
 
+function parseClaimRowDateMs(dateStr?: string): number {
+  const raw = toSafeStr(dateStr).trim();
+  if (!raw) return Number.POSITIVE_INFINITY;
+  const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]) - 1;
+    const d = Number(isoMatch[3]);
+    return Date.UTC(y, m, d);
+  }
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
+}
+
+function sortRowsByDateChronological(list: OvertimeRow[]): OvertimeRow[] {
+  return list
+    .map((row, idx) => ({ row, idx }))
+    .sort((a, b) => {
+      const dateDiff = parseClaimRowDateMs(a.row.date) - parseClaimRowDateMs(b.row.date);
+      if (dateDiff !== 0) return dateDiff;
+      const startA = toSafeStr(a.row.startTime).trim();
+      const startB = toSafeStr(b.row.startTime).trim();
+      if (startA !== startB) {
+        if (!startA) return 1;
+        if (!startB) return -1;
+        return startA.localeCompare(startB);
+      }
+      return a.idx - b.idx;
+    })
+    .map(item => item.row);
+}
+
 interface ClaimEditorProps {
   initialClaim?: ClaimRecord | null;
   onClaimSaved?: (claim: ClaimRecord) => void;
+  onNavigateToHistory?: () => void;
   onNavigateToDesigner?: () => void;
 }
 
 export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   initialClaim,
   onClaimSaved,
+  onNavigateToHistory,
   onNavigateToDesigner,
 }) => {
   const { currentUser, userProfile, isAdmin, isSuperAdmin } = useAuth();
@@ -335,6 +371,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const [isConfirmResetOpen, setIsConfirmResetOpen] = useState(false);
   const [isConfirmSaveClaimOpen, setIsConfirmSaveClaimOpen] = useState(false);
   const [isSavingClaim, setIsSavingClaim] = useState(false);
+
+  // Submitted-Claim Lock State (locks claim after submission; allows explicit unlock to fix errors)
+  const [loadedClaimStatus, setLoadedClaimStatus] = useState<'new' | 'draft' | 'submitted'>(
+    initialClaim ? (initialClaim.status === 'draft' ? 'draft' : 'submitted') : 'new'
+  );
+  const [isEditUnlocked, setIsEditUnlocked] = useState<boolean>(false);
+  const [lastSubmittedSnapshot, setLastSubmittedSnapshot] = useState<ClaimRecord | null>(
+    initialClaim && initialClaim.status !== 'draft' ? initialClaim : null
+  );
+  const [isConfirmUnlockOpen, setIsConfirmUnlockOpen] = useState<boolean>(false);
+  const lastHydratedMonthClaimKeyRef = useRef<string>('');
+  const detachedFromInitialClaimRef = useRef<boolean>(false);
+
+  const isSubmittedClaim = loadedClaimStatus === 'submitted';
+  const isSubmittedLocked = isSubmittedClaim && !isEditUnlocked;
 
   // Active Draft & Auto-Save State
   const [activeClaimId, setActiveClaimId] = useState<string>(toSafeStr(initialClaim?.id));
@@ -1718,8 +1769,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
 
 
-  // Admins/Super Admins can always edit/override rates in New Claim; standard users can edit only when rates are unlocked
-  const canEditRates = !isOpClaim && (isAdmin || isSuperAdmin || !isTargetUserRatesLocked);
+  // Admins/Super Admins can always edit/override rates in New Claim; standard users can edit only when rates are unlocked (disabled while submitted & locked)
+  const canEditRates = !isOpClaim && !isSubmittedLocked && (isAdmin || isSuperAdmin || !isTargetUserRatesLocked);
 
   // Sync profile details into form without wiping user-entered rows on async roleRates/allUsers updates
   useEffect(() => {
@@ -1731,13 +1782,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (initialClaim) {
       if (!isNewContext) return;
       initializedClaimKeyRef.current = claimKey;
+      detachedFromInitialClaimRef.current = false;
 
+      const isInitSubmitted = initialClaim.status !== 'draft';
       hasUserModifiedRef.current = false;
       hasRateOverrideRef.current = true;
       setHasUserModified(false);
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
-      isSubmittedRef.current = false;
+      isSubmittedRef.current = isInitSubmitted;
+      setLoadedClaimStatus(isInitSubmitted ? 'submitted' : 'draft');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(isInitSubmitted ? initialClaim : null);
 
       const safeMonth = initialClaim.month && MONTH_NAMES.includes(initialClaim.month)
         ? initialClaim.month
@@ -1747,7 +1803,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ? initialClaim.year
           : new Date().getFullYear();
 
-      setSelectedUserId(toSafeStr(initialClaim.userId, currentUser?.uid || ''));
+      const resolvedUid = toSafeStr(initialClaim.userId, currentUser?.uid || '');
+      lastHydratedMonthClaimKeyRef.current = `${resolvedUid}|${safeMonth}|${safeYear}|${initialClaim.id}|${initialClaim.updatedAt || ''}`;
+
+      setSelectedUserId(resolvedUid);
       setEmployeeName(toSafeStr(initialClaim.employeeName));
       setEmployeeNumber(toSafeStr(initialClaim.employeeNumber));
       setDesignation(toSafeStr(initialClaim.designation));
@@ -1757,7 +1816,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setClaimMonth(safeMonth);
       setClaimYear(safeYear);
       setClaimDate(toSafeStr(initialClaim.claimDate, new Date().toISOString().split('T')[0]));
-      setRows(Array.isArray(initialClaim.rows) ? initialClaim.rows : []);
+      setRows(
+        isInitSubmitted
+          ? mergeSavedClaimIntoMonthRows(initialClaim)
+          : Array.isArray(initialClaim.rows)
+          ? initialClaim.rows
+          : []
+      );
       setTotalRemuneration(toSafeRate(initialClaim.totalRemuneration));
       setHourlyRate(toSafeRate(initialClaim.hourlyRate));
       setDaysPay(toSafeRate(initialClaim.daysPay));
@@ -1773,18 +1838,23 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     // If same new-claim user context and user has already started entering data, never overwrite rows or edited rates
-    if (!isNewContext && hasUserModifiedRef.current) {
+    if (!isNewContext && (hasUserModifiedRef.current || loadedClaimStatus === 'submitted')) {
       return;
     }
 
     if (isNewContext) {
       initializedClaimKeyRef.current = claimKey;
+      detachedFromInitialClaimRef.current = false;
       hasUserModifiedRef.current = false;
       hasRateOverrideRef.current = false;
       setHasUserModified(false);
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
       isSubmittedRef.current = false;
+      setLoadedClaimStatus('new');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(null);
+      lastHydratedMonthClaimKeyRef.current = '';
       setActiveClaimId('');
       setActiveClaimNumber('');
     }
@@ -1851,25 +1921,26 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Enforce fixed rates whenever target role or profile is locked (preserve admin overrides & submitted claim snapshots)
   useEffect(() => {
     if (isOpClaim || !isTargetUserRatesLocked || !lockedFixedRates) return;
-    if (initialClaim && initialClaim.status !== 'draft') return;
+    if ((initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted') return;
     if ((isAdmin || isSuperAdmin) && hasRateOverrideRef.current) return;
     setHourlyRate(lockedFixedRates.hourlyRate);
     setDaysPay(lockedFixedRates.daysPay);
     setHourlyRateNonWorkingDays(0);
-  }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim, isAdmin, isSuperAdmin]);
+  }, [isOpClaim, isTargetUserRatesLocked, lockedFixedRates, initialClaim, loadedClaimStatus, isAdmin, isSuperAdmin]);
 
   // Keep OP hourly rate synced to the user's assigned role rate unless Super Admin manually overrode or viewing a submitted snapshot
   useEffect(() => {
     if (!isOpClaim) return;
-    if (initialClaim && initialClaim.status !== 'draft') {
-      if (initialClaim.opRate === undefined && resolvedRoleOpRate > 0 && opRate === '') {
+    if ((initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted') {
+      const snapOpRate = lastSubmittedSnapshot?.opRate ?? initialClaim?.opRate;
+      if (snapOpRate === undefined && resolvedRoleOpRate > 0 && opRate === '') {
         setOpRate(resolvedRoleOpRate);
       }
       return;
     }
     if (isSuperAdmin && hasRateOverrideRef.current) return;
     setOpRate(resolvedRoleOpRate);
-  }, [isOpClaim, resolvedRoleOpRate, initialClaim, isSuperAdmin]);
+  }, [isOpClaim, resolvedRoleOpRate, initialClaim, loadedClaimStatus, lastSubmittedSnapshot, isSuperAdmin]);
 
   // Fetch & display Last Month's submitted OT rates for reference in New Claim (only for rates-unlocked users)
   useEffect(() => {
@@ -2034,6 +2105,72 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return fullRows;
   }
 
+  // Merge a saved claim's rows & timesheetSnapshotRows back into a full chronological month of date cards
+  // so attended-but-no-OT/OP entries, leaves, holidays, and blank days are all faithfully displayed.
+  function mergeSavedClaimIntoMonthRows(claim: ClaimRecord): OvertimeRow[] {
+    const safeMonth =
+      claim.month && MONTH_NAMES.includes(claim.month)
+        ? claim.month
+        : getPreviousCalendarMonth().month;
+    const safeYear =
+      typeof claim.year === 'number' && Number.isFinite(claim.year) && claim.year >= 1900 && claim.year <= 2100
+        ? claim.year
+        : getPreviousCalendarMonth().year;
+    const cType: ClaimType = claim.claimType === 'OP' ? 'OP' : 'OT';
+    const savedPrimaryRows = Array.isArray(claim.rows) ? claim.rows : [];
+    const savedSnapshotRows = Array.isArray(claim.timesheetSnapshotRows) ? claim.timesheetSnapshotRows : [];
+    const hasSpecial = cType !== 'OP' && savedPrimaryRows.some(r => Boolean(r?.isSpecialAssignment));
+
+    const baseRows = generateFullMonthRows(safeMonth, safeYear, hasSpecial, cType);
+    const byDate = new Map<string, OvertimeRow[]>();
+    baseRows.forEach(r => {
+      byDate.set(r.date, [r]);
+    });
+
+    const extraBlankDateRows: OvertimeRow[] = [];
+
+    // First overlay snapshot rows (leaves, half-days, attended-but-no-OT/OP rows on older records)
+    savedSnapshotRows.forEach(r => {
+      if (!r) return;
+      const d = toSafeStr(r.date).trim();
+      if (!d) return;
+      const normalized: OvertimeRow = {
+        ...r,
+        id: r.id || 'row_' + Math.random().toString(36).substring(2, 9),
+        dayOfWeek: r.dayOfWeek || getDayOfWeek(d),
+      };
+      byDate.set(d, [normalized]);
+    });
+
+    // Then overlay primary claim rows (these win for the same date; preserve duplicate dates if present)
+    const primaryGrouped = new Map<string, OvertimeRow[]>();
+    savedPrimaryRows.forEach(r => {
+      if (!r) return;
+      const d = toSafeStr(r.date).trim();
+      const normalized: OvertimeRow = {
+        ...r,
+        id: r.id || 'row_' + Math.random().toString(36).substring(2, 9),
+        dayOfWeek: r.dayOfWeek || (d ? getDayOfWeek(d) : ''),
+      };
+      if (!d) {
+        extraBlankDateRows.push(normalized);
+        return;
+      }
+      const list = primaryGrouped.get(d) || [];
+      list.push(normalized);
+      primaryGrouped.set(d, list);
+    });
+
+    primaryGrouped.forEach((list, d) => {
+      byDate.set(d, list);
+    });
+
+    const merged: OvertimeRow[] = [];
+    byDate.forEach(list => merged.push(...list));
+    merged.push(...extraBlankDateRows);
+    return sortRowsByDateChronological(merged);
+  }
+
   // Finds if an uncompleted draft exists for the given user, month, and year.
   // Reuses that draft document so that at most ONE draft per month ever exists!
   const findAndApplyMonthDraft = async (
@@ -2143,26 +2280,167 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return false;
   };
 
-  const handleMonthChange = (newMonth: string) => {
-    lastEditedMetaRef.current = null;
-    setClaimMonth(newMonth);
-    markUserModified();
-    if (!initialClaim) {
-      setRows(generateFullMonthRows(newMonth, claimYear, isSpecialAssignedOt));
+  // Automatically hydrate existing draft or submitted claim for the active user + month + year.
+  // Submitted claims load LOCKED so entries cannot be edited accidentally without clicking "Edit / Fix Errors".
+  useEffect(() => {
+    if (initialClaim && !detachedFromInitialClaimRef.current) return;
+    if (hasUserModifiedRef.current || isSavingClaim || isGeneratingPdf) return;
+    if (isSubmittedClaim && isEditUnlocked) return;
+
+    const effectiveUid = toSafeStr(selectedUserId || currentUser?.uid || userProfile?.id);
+    const effectivePf = toSafeStr(employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber).trim();
+    if (!effectiveUid && !effectivePf) return;
+
+    const matches = userClaimsHistory
+      .filter(
+        c =>
+          c &&
+          c.month === claimMonth &&
+          Number(c.year) === Number(claimYear) &&
+          (c.userId === effectiveUid || (effectivePf && toSafeStr(c.employeeNumber).trim() === effectivePf))
+      )
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+    if (matches.length === 0) return;
+
+    const latestDraft = matches.find(c => c.status === 'draft');
+    const latestSubmitted = matches.find(c => c.status !== 'draft');
+    const chosen =
+      latestDraft &&
+      (!latestSubmitted ||
+        new Date(latestDraft.updatedAt || 0).getTime() > new Date(latestSubmitted.updatedAt || 0).getTime())
+        ? latestDraft
+        : latestSubmitted || latestDraft;
+
+    if (!chosen) return;
+
+    const hydrationKey = `${effectiveUid}|${claimMonth}|${claimYear}|${chosen.id}|${chosen.updatedAt || ''}`;
+    if (lastHydratedMonthClaimKeyRef.current === hydrationKey) return;
+    lastHydratedMonthClaimKeyRef.current = hydrationKey;
+
+    const isChosenSubmitted = chosen.status !== 'draft';
+    setActiveClaimId(toSafeStr(chosen.id));
+    setActiveClaimNumber(toSafeStr(chosen.claimNumber));
+    if (chosen.claimType) setClaimType(chosen.claimType === 'OP' ? 'OP' : 'OT');
+    if (chosen.claimDate) setClaimDate(toSafeStr(chosen.claimDate));
+    if (chosen.employeeName) setEmployeeName(toSafeStr(chosen.employeeName));
+    if (chosen.employeeNumber) setEmployeeNumber(toSafeStr(chosen.employeeNumber));
+    if (chosen.designation) setDesignation(toSafeStr(chosen.designation));
+    if (chosen.branch) setBranch(toSafeStr(chosen.branch, 'Head Office'));
+    if (chosen.department) setDepartment(toSafeStr(chosen.department, 'IT & Infrastructure Operations'));
+
+    if (isChosenSubmitted) {
+      isSubmittedRef.current = true;
+      hasRateOverrideRef.current = true;
+      setLoadedClaimStatus('submitted');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(chosen);
+      setHasUnsavedChanges(false);
+      setIsSpecialAssignedOt(
+        chosen.claimType !== 'OP' &&
+          Array.isArray(chosen.rows) &&
+          chosen.rows.some(r => Boolean(r?.isSpecialAssignment))
+      );
+      setTotalRemuneration(toSafeRate(chosen.totalRemuneration));
+      setHourlyRate(toSafeRate(chosen.hourlyRate));
+      setDaysPay(toSafeRate(chosen.daysPay));
+      setHourlyRateNonWorkingDays(toSafeRate(chosen.hourlyRateNonWorkingDays));
+      setOtPaymentDueB(toSafeRate(chosen.otPaymentDueB));
+      if (chosen.opRate !== undefined) setOpRate(toSafeRate(chosen.opRate));
+      setRows(mergeSavedClaimIntoMonthRows(chosen));
+    } else {
+      isSubmittedRef.current = false;
+      setLoadedClaimStatus('draft');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(null);
+      setIsSpecialAssignedOt(
+        chosen.claimType !== 'OP' &&
+          Array.isArray(chosen.rows) &&
+          chosen.rows.some(r => Boolean(r?.isSpecialAssignment))
+      );
+      if (chosen.otPaymentDueB !== undefined) setOtPaymentDueB(toSafeRate(chosen.otPaymentDueB));
+      if (chosen.opRate !== undefined && (isSuperAdmin || chosen.claimType === 'OP')) {
+        setOpRate(toSafeRate(chosen.opRate));
+      }
+      if (canEditRates) {
+        if (chosen.hourlyRate !== undefined) setHourlyRate(toSafeRate(chosen.hourlyRate));
+        if (chosen.daysPay !== undefined) setDaysPay(toSafeRate(chosen.daysPay));
+        if (chosen.hourlyRateNonWorkingDays !== undefined) {
+          setHourlyRateNonWorkingDays(toSafeRate(chosen.hourlyRateNonWorkingDays));
+        }
+        if (chosen.totalRemuneration !== undefined) setTotalRemuneration(toSafeRate(chosen.totalRemuneration));
+      }
+      setRows(
+        Array.isArray(chosen.rows) && chosen.rows.length > 0
+          ? chosen.rows
+          : generateFullMonthRows(claimMonth, claimYear, isSpecialAssignedOt, chosen.claimType === 'OP' ? 'OP' : 'OT')
+      );
+      setLastAutoSaveTime(
+        new Date(chosen.updatedAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      );
     }
+  }, [
+    selectedUserId,
+    currentUser?.uid,
+    userProfile?.id,
+    employeeNumber,
+    userProfile?.employeeNumber,
+    userProfile?.pfNumber,
+    claimMonth,
+    claimYear,
+    initialClaim,
+    userClaimsHistory,
+    isSavingClaim,
+    isGeneratingPdf,
+    isSubmittedClaim,
+    isEditUnlocked,
+  ]);
+
+  const handleMonthChange = (newMonth: string) => {
+    if (isSubmittedClaim && isEditUnlocked) return;
+    lastEditedMetaRef.current = null;
+    detachedFromInitialClaimRef.current = true;
+    hasUserModifiedRef.current = false;
+    setHasUserModified(false);
+    setHasUnsavedChanges(false);
+    lastSavedHashRef.current = '';
+    isSubmittedRef.current = false;
+    setLoadedClaimStatus('new');
+    setIsEditUnlocked(false);
+    setLastSubmittedSnapshot(null);
+    setActiveClaimId('');
+    setActiveClaimNumber('');
+    lastHydratedMonthClaimKeyRef.current = '';
+    setValidationError(null);
+    setClaimMonth(newMonth);
+    setRows(generateFullMonthRows(newMonth, claimYear, isSpecialAssignedOt));
   };
 
   const handleYearChange = (newYear: number) => {
     if (!Number.isFinite(newYear)) return;
+    if (isSubmittedClaim && isEditUnlocked) return;
     lastEditedMetaRef.current = null;
+    detachedFromInitialClaimRef.current = true;
+    hasUserModifiedRef.current = false;
+    setHasUserModified(false);
+    setHasUnsavedChanges(false);
+    lastSavedHashRef.current = '';
+    isSubmittedRef.current = false;
+    setLoadedClaimStatus('new');
+    setIsEditUnlocked(false);
+    setLastSubmittedSnapshot(null);
+    setActiveClaimId('');
+    setActiveClaimNumber('');
+    lastHydratedMonthClaimKeyRef.current = '';
+    setValidationError(null);
     setClaimYear(newYear);
-    markUserModified();
-    if (!initialClaim && newYear >= 1900 && newYear <= 2100) {
+    if (newYear >= 1900 && newYear <= 2100) {
       setRows(generateFullMonthRows(claimMonth, newYear, isSpecialAssignedOt));
     }
   };
 
   const handleToggleSpecialAssignedOt = (newValue: boolean) => {
+    if (isSubmittedLocked) return;
     lastEditedMetaRef.current = null;
     markUserModified();
     setIsSpecialAssignedOt(newValue);
@@ -2236,6 +2514,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // User-friendly Day Status switcher: Workday / Leave / Holiday
   const setRowDayStatus = (index: number, status: 'workday' | 'leave' | 'holiday') => {
+    if (isSubmittedLocked) return;
     const rowAtIdx = rows[index];
     if (rowAtIdx) {
       lastEditedMetaRef.current = { rowId: rowAtIdx.id, field: 'dayStatus' };
@@ -2440,6 +2719,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const updateRowLeaveType = (index: number, leaveType: string) => {
+    if (isSubmittedLocked) return;
     const currentRow = rows[index];
     if (!currentRow) return;
     if (isDateWeekendOrHolidayForLeave(currentRow)) return;
@@ -2463,6 +2743,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const updateRowHalfDayLeaveType = (index: number, halfDayLeaveType: string) => {
+    if (isSubmittedLocked) return;
     const currentRow = rows[index];
     if (!currentRow) return;
     if (halfDayLeaveType) {
@@ -2489,6 +2770,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // User-friendly 1-click fix: clear partial/conflicting times on a row
   const clearRowEntry = (index: number) => {
+    if (isSubmittedLocked) return;
     markUserModified();
     setRows(prevRows => {
       const updated = [...prevRows];
@@ -2527,6 +2809,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // User-friendly 1-click fix: flip Time Out AM/PM to resolve same-session conflict
   const fixSameSessionRow = (index: number) => {
+    if (isSubmittedLocked) return;
     const row = rows[index];
     if (!row || !row.startTime || !row.endTime) return;
     const inParsed = parse24To12(row.startTime);
@@ -2538,6 +2821,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Toggle holiday override to enter In/Out times and claim overtime / OP work
   const toggleHolidayOverride = (index: number) => {
+    if (isSubmittedLocked) return;
     const rowAtIdx = rows[index];
     if (rowAtIdx) {
       lastEditedMetaRef.current = { rowId: rowAtIdx.id, field: 'holidayOverride' };
@@ -2634,6 +2918,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Row update with employee shift and 15-minute generation
   const updateRowField = (index: number, field: keyof OvertimeRow, value: any) => {
+    if (isSubmittedLocked) return;
     const rowAtIdx = rows[index];
     if (rowAtIdx) {
       lastEditedMetaRef.current = { rowId: rowAtIdx.id, field: String(field) };
@@ -3385,6 +3670,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   ]);
 
   const handleAddRow = () => {
+    if (isSubmittedLocked) return;
     markUserModified();
     const lastRow = rows[rows.length - 1];
     let nextDate = '';
@@ -3399,6 +3685,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const handleDuplicateRow = (index: number) => {
+    if (isSubmittedLocked) return;
     markUserModified();
     const target = rows[index];
     const duplicated: OvertimeRow = {
@@ -3411,12 +3698,85 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   };
 
   const handleDeleteRow = (index: number) => {
+    if (isSubmittedLocked) return;
     markUserModified();
     if (rows.length <= 1) {
       setRows([createBlankRow()]);
       return;
     }
     setRows(rows.filter((_, i) => i !== index));
+  };
+
+  // Detect if date cards are currently out of chronological order (mirrors PDF ordering)
+  const isRowsOutOfDateOrder = useMemo(() => {
+    if (rows.length <= 1) return false;
+    const sorted = sortRowsByDateChronological(rows);
+    return sorted.some((r, i) => r.id !== rows[i]?.id);
+  }, [rows]);
+
+  // Re-order date cards chronologically (date ascending, blank/invalid last, startTime secondary)
+  const handleSortRowsByDate = () => {
+    if (isSubmittedLocked) return;
+    if (!isRowsOutOfDateOrder) {
+      showIslandSuccess('Date cards are already in chronological order.', 'Sorted by Date');
+      return;
+    }
+    const activeRowId = visibleCardRows[activeCarouselIdx]?.row?.id;
+    markUserModified();
+    setRows(prev => sortRowsByDateChronological(prev));
+    showIslandSuccess('Date cards re-ordered chronologically.', 'Sorted by Date');
+    if (activeRowId) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          scrollToCardByRowId(activeRowId, 380);
+        }, 40);
+      });
+    }
+  };
+
+  // Unlock a submitted claim to fix errors (does not convert stored claim to draft)
+  const handleUnlockSubmittedClaim = () => {
+    setIsConfirmUnlockOpen(false);
+    setIsEditUnlocked(true);
+    isSubmittedRef.current = false;
+    hasUserModifiedRef.current = false;
+    setHasUserModified(false);
+    setHasUnsavedChanges(false);
+    showIslandSuccess(
+      'Claim unlocked for error correction. Click "Update & Lock" when finished.',
+      'Edit Mode Enabled'
+    );
+  };
+
+  // Discard uncommitted edits on a submitted claim and re-lock it to the last saved snapshot
+  const handleCancelUnlockSubmittedClaim = () => {
+    if (lastSubmittedSnapshot) {
+      setRows(mergeSavedClaimIntoMonthRows(lastSubmittedSnapshot));
+      setTotalRemuneration(toSafeRate(lastSubmittedSnapshot.totalRemuneration));
+      setHourlyRate(toSafeRate(lastSubmittedSnapshot.hourlyRate));
+      setDaysPay(toSafeRate(lastSubmittedSnapshot.daysPay));
+      setHourlyRateNonWorkingDays(toSafeRate(lastSubmittedSnapshot.hourlyRateNonWorkingDays));
+      setOtPaymentDueB(toSafeRate(lastSubmittedSnapshot.otPaymentDueB));
+      if (lastSubmittedSnapshot.opRate !== undefined) {
+        setOpRate(toSafeRate(lastSubmittedSnapshot.opRate));
+      }
+      if (lastSubmittedSnapshot.claimDate) {
+        setClaimDate(toSafeStr(lastSubmittedSnapshot.claimDate));
+      }
+      setIsSpecialAssignedOt(
+        lastSubmittedSnapshot.claimType !== 'OP' &&
+          Array.isArray(lastSubmittedSnapshot.rows) &&
+          lastSubmittedSnapshot.rows.some(r => Boolean(r?.isSpecialAssignment))
+      );
+    }
+    setIsEditUnlocked(false);
+    setLoadedClaimStatus('submitted');
+    isSubmittedRef.current = true;
+    hasUserModifiedRef.current = false;
+    setHasUserModified(false);
+    setHasUnsavedChanges(false);
+    setValidationError(null);
+    showIslandSuccess('Edits discarded and claim re-locked.', 'Claim Locked');
   };
 
   // Column A: Regular Overtime (Mon-Fri, plus Saturdays/non-working days ONLY for unlocked-rate designations; NOT Special OT, NOT Holiday Override, NOT Leave)
@@ -3845,12 +4205,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return hasValidOt || hasSpecialHours || hasOpAmount || isQualifiedSatDayPay || isQualifiedHolDayPay;
   };
 
+  // Identify attended entries that did not generate claimable OT/OP so the system keeps them (PDF still excludes them)
+  const isAttendedNoClaimRow = (r: OvertimeRow): boolean => {
+    if (!r || r.isLeave) return false;
+    if (isClaimedRow(r)) return false;
+    const hasTimes =
+      Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim());
+    return (r.totalWorkMinutes || 0) > 0 || hasTimes;
+  };
+
   const buildClaimRecord = (status: 'draft' | 'submitted' = 'submitted', customRows?: OvertimeRow[]): ClaimRecord => {
     const claimId = activeClaimId || initialClaim?.id || 'clm_' + Date.now();
     const sourceRows = customRows || rows;
-    // Strictly keep ONLY claimed dates on submitted claims / PDF generation; preserve all rows in drafts
-    const claimedRows = sourceRows.filter(isClaimedRow);
-    const activeRows = status === 'draft' ? sourceRows : claimedRows;
+    // Keep claimed dates AND attended-but-no-OT/OP rows in system records (PDF generator strictly filters to claimable rows only)
+    const persistedSubmittedRows = sortRowsByDateChronological(
+      sourceRows.filter(
+        r => isClaimedRow(r) || isAttendedNoClaimRow(r) || Boolean(r.halfDaySession)
+      )
+    );
+    const activeRows = status === 'draft' ? sourceRows : persistedSubmittedRows;
 
     const commonBase = {
       id: claimId,
@@ -3869,22 +4242,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       year: claimYear,
       claimDate,
       status,
-      createdAt: initialClaim?.createdAt || new Date().toISOString(),
+      createdAt: lastSubmittedSnapshot?.createdAt || initialClaim?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    // Preserve leaves, Half Day deductions, and attended-but-not-claimed entries for Integrated Calendar & Leave Balance
-    const snapshotRows = sourceRows.filter(
-      r =>
-        isClaimedRow(r) ||
-        Boolean(r.isLeave) ||
-        Boolean(r.halfDaySession) ||
-        (r.totalWorkMinutes || 0) > 0 ||
-        (Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim()))
+    // Preserve leaves, Half Day deductions, and attended-but-not-claimed entries for Integrated Calendar, Leave Balance & full-month reload
+    const snapshotRows = sortRowsByDateChronological(
+      sourceRows.filter(
+        r =>
+          isClaimedRow(r) ||
+          Boolean(r.isLeave) ||
+          Boolean(r.halfDaySession) ||
+          (r.totalWorkMinutes || 0) > 0 ||
+          (Boolean(toSafeStr(r.startTime).trim()) && Boolean(toSafeStr(r.endTime).trim()))
+      )
     );
 
     if (isOpClaim) {
       // Strictly isolated Form 10610 Out of Pocket record — NO Day's Pay ever allocated
+      // summarizeOutOfPocketRows skips non-claimable attended rows automatically via isOpRowClaimable
       const opRecordSummary = summarizeOutOfPocketRows(activeRows, otDisplayFormat);
       return {
         ...commonBase,
@@ -3913,13 +4289,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     const normalizedActiveRows = activeRows.map(r => {
+      if (isRowHoliday(r) && !r.isHolidayOverride) {
+        return {
+          ...r,
+          isSpecialAssignment: false,
+          rawOtMinutes: 0,
+          totalMinutes: 0,
+          totalFormatted: '',
+          isCapped: false,
+          uncappedMinutes: 0,
+        };
+      }
       if (isDaysPayOnlyNonWorking && isOtherDayRow(r)) {
         return {
           ...r,
           isSpecialAssignment: false,
           rawOtMinutes: 0,
           totalMinutes: 0,
-          totalFormatted: isRowHoliday(r) && !r.isHolidayOverride ? '' : '00:00',
+          totalFormatted: '00:00',
           isCapped: false,
           uncappedMinutes: 0,
         };
@@ -4026,6 +4413,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Saves the in-progress timesheet as draft to Firestore and localStorage
   const performSaveDraft = async () => {
     if (isSubmittedRef.current) return;
+    // Never overwrite an already submitted claim back to 'draft' during error-fix editing
+    if (loadedClaimStatus === 'submitted') return;
     if (!autoSaveDraftEnabled) return;
     // CRITICAL: NEVER save draft unless user actually made a modification!
     if (!hasUserModifiedRef.current || !hasUncompletedData) return;
@@ -4115,10 +4504,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
     if (!autoSaveDraftEnabled) return;
     if (isSubmittedRef.current) return;
-    // CRITICAL: NEVER auto-save draft on new claim opening unless user actively modified data
     if (!hasUserModifiedRef.current || !hasUncompletedData) return;
 
     setHasUnsavedChanges(true);
+
+    // Do not auto-save a submitted claim as a draft while user is fixing errors
+    if (loadedClaimStatus === 'submitted') return;
 
     const timer = setTimeout(() => {
       performSaveDraft();
@@ -4129,6 +4520,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     hasUserModified,
     hasUncompletedData,
     autoSaveDraftEnabled,
+    loadedClaimStatus,
     rows,
     employeeName,
     employeeNumber,
@@ -4149,6 +4541,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const latestDraftDataRef = useRef({
     buildClaimRecord,
     autoSaveDraftEnabled,
+    isSubmittedClaim,
     selectedUserId,
     claimYear,
     claimMonth,
@@ -4160,6 +4553,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     latestDraftDataRef.current = {
       buildClaimRecord,
       autoSaveDraftEnabled,
+      isSubmittedClaim,
       selectedUserId,
       claimYear,
       claimMonth,
@@ -4169,11 +4563,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   });
 
   // Window unload / unmount fallback save: ONLY runs on actual unmount or window close,
-  // and ONLY if the user actively modified something (hasUserModifiedRef.current is true)
+  // and ONLY if the user actively modified a non-submitted claim
   useEffect(() => {
     const handleBeforeUnload = () => {
       const data = latestDraftDataRef.current;
-      if (data.autoSaveDraftEnabled && !isSubmittedRef.current && hasUserModifiedRef.current) {
+      if (data.autoSaveDraftEnabled && !data.isSubmittedClaim && !isSubmittedRef.current && hasUserModifiedRef.current) {
         const effectiveUid = toSafeStr(data.selectedUserId || currentUser?.uid || userProfile?.id, 'usr');
         const cleanUid = effectiveUid.replace(/[^a-zA-Z0-9_-]/g, '_');
         const deterministicDraftId = 'clm_draft_' + cleanUid + '_' + data.claimYear + '_' + toSafeStr(data.claimMonth).toLowerCase();
@@ -4189,7 +4583,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       const data = latestDraftDataRef.current;
-      if (data.autoSaveDraftEnabled && !isSubmittedRef.current && hasUserModifiedRef.current) {
+      if (data.autoSaveDraftEnabled && !data.isSubmittedClaim && !isSubmittedRef.current && hasUserModifiedRef.current) {
         const effectiveUid = toSafeStr(data.selectedUserId || currentUser?.uid || userProfile?.id, 'usr');
         const cleanUid = effectiveUid.replace(/[^a-zA-Z0-9_-]/g, '_');
         const deterministicDraftId = 'clm_draft_' + cleanUid + '_' + data.claimYear + '_' + toSafeStr(data.claimMonth).toLowerCase();
@@ -4204,7 +4598,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Trigger confirmation dialog for Save / Submit Claim
   const handleSaveClaim = () => {
-    if (isSavingClaim || isGeneratingPdf) return;
+    if (isSubmittedLocked || isSavingClaim || isGeneratingPdf) return;
     if (!validateForm()) return;
     if (!checkSundayOrHolidayReview('save')) return;
     setIsConfirmSaveClaimOpen(true);
@@ -4212,7 +4606,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Triggered from inside PDF Preview modal: submit OT sheet just like direct Submit button
   const handleSaveClaimFromPreview = () => {
-    if (isSavingClaim || isGeneratingPdf) return;
+    if (isSubmittedLocked || isSavingClaim || isGeneratingPdf) return;
     if (!validateForm()) {
       setIsPreviewOpen(false);
       return;
@@ -4246,29 +4640,32 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
       await setDoc(doc(db, 'claims', claim.id), sanitizeFirestoreData(claim));
 
+      const previousSnapshot = lastSubmittedSnapshot || initialClaim;
+      const isUpdateAction = Boolean((initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted');
+
       // Record administrative audit log with comprehensive before vs after state comparison
       await recordAuditLog({
-        action: initialClaim && initialClaim.status !== 'draft' ? 'CLAIM_UPDATE' : 'CLAIM_CREATE',
-        actionLabel: initialClaim && initialClaim.status !== 'draft' ? 'Updated Overtime Claim Timesheet' : 'Submitted Overtime Claim Timesheet',
+        action: isUpdateAction ? 'CLAIM_UPDATE' : 'CLAIM_CREATE',
+        actionLabel: isUpdateAction ? 'Updated Overtime Claim Timesheet' : 'Submitted Overtime Claim Timesheet',
         targetType: 'claim',
         targetId: claim.id,
         targetDescription: `${claim.claimNumber} (${claim.employeeName} - ${claim.month}/${claim.year})`,
-        beforeState: initialClaim
+        beforeState: previousSnapshot
           ? {
-              employeeName: initialClaim.employeeName,
-              designation: initialClaim.designation,
-              branch: initialClaim.branch,
-              department: initialClaim.department,
-              month: initialClaim.month,
-              year: initialClaim.year,
-              totalHoursFormatted: initialClaim.totalHoursFormatted,
-              totalMinutes: initialClaim.totalMinutes,
-              totalOtPayment: initialClaim.totalOtPayment,
-              hourlyRate: initialClaim.hourlyRate,
-              daysPay: initialClaim.daysPay,
-              otDaysCount: initialClaim.otDaysCount,
-              claimType: initialClaim.claimType,
-              status: initialClaim.status,
+              employeeName: previousSnapshot.employeeName,
+              designation: previousSnapshot.designation,
+              branch: previousSnapshot.branch,
+              department: previousSnapshot.department,
+              month: previousSnapshot.month,
+              year: previousSnapshot.year,
+              totalHoursFormatted: previousSnapshot.totalHoursFormatted,
+              totalMinutes: previousSnapshot.totalMinutes,
+              totalOtPayment: previousSnapshot.totalOtPayment,
+              hourlyRate: previousSnapshot.hourlyRate,
+              daysPay: previousSnapshot.daysPay,
+              otDaysCount: previousSnapshot.otDaysCount,
+              claimType: previousSnapshot.claimType,
+              status: previousSnapshot.status,
             }
           : undefined,
         afterState: {
@@ -4314,15 +4711,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         .toLowerCase();
 
       const activeClaimRows = Array.isArray(claim.rows) ? claim.rows : [];
-      const claimedDaysCount = activeClaimRows.filter(
-        (r) =>
-          !r.isLeave &&
-          ((r.totalMinutes || 0) > 0 ||
-            (r.daysPaymentAmount || 0) > 0 ||
-            (r.opAmount || 0) > 0 ||
-            Boolean(r.isDaysPayment) ||
-            (r.totalWorkMinutes || 0) > 0)
-      ).length;
+      const claimedDaysCount = activeClaimRows.filter(isClaimedRow).length;
       const daysPayCount = activeClaimRows.filter((r) => (r.daysPaymentAmount || 0) > 0).length;
       const totalAmountFormatted = `Rs. ${Number(claim.totalOtPayment || 0).toLocaleString('en-US', {
         minimumFractionDigits: 2,
@@ -4335,7 +4724,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ? 'Super Admin'
           : 'Branch Admin';
       const formMeta = getClaimTypeFormMeta(claim.claimType);
-      const isClaimUpdate = Boolean(initialClaim && initialClaim.status !== 'draft');
+      const isClaimUpdate = isUpdateAction;
       const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
 
       // Always send in-app System notification to the claimant (even if no email is registered)
@@ -4398,11 +4787,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         );
       }
 
+      // Lock the submitted claim in place and keep all month rows (including attended no-OT/OP & leaves) sorted chronologically
+      setActiveClaimId(claim.id);
+      setActiveClaimNumber(claim.claimNumber);
+      setLoadedClaimStatus('submitted');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(claim);
+      hasUserModifiedRef.current = false;
+      setHasUserModified(false);
+      setHasUnsavedChanges(false);
+      lastSavedHashRef.current = '';
+      isSubmittedRef.current = true;
+      lastHydratedMonthClaimKeyRef.current = `${claim.userId}|${claim.month}|${claim.year}|${claim.id}|${claim.updatedAt || ''}`;
+      setRows(prev => sortRowsByDateChronological(prev));
+
       setClaimSavedSuccess(true);
       setIsConfirmSaveClaimOpen(false);
       setIsPreviewOpen(false);
       if (onClaimSaved) onClaimSaved(claim);
-      setTimeout(() => setClaimSavedSuccess(false), 3000);
+      setTimeout(() => setClaimSavedSuccess(false), 4000);
     } catch (err) {
       isSubmittedRef.current = false;
       handleFirestoreError(err, OperationType.WRITE, `claims/${claim.id}`);
@@ -4450,9 +4853,45 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     executePreviewPdf();
   };
 
+  // Direct read-only PDF download when viewing an already submitted & locked claim
+  const executeReadOnlyDownloadPdf = async () => {
+    if (isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    setValidationError(null);
+    try {
+      const claimToPrint = lastSubmittedSnapshot || buildClaimRecord('submitted');
+      const { url, filename } = await generateOvertimePdf(
+        claimToPrint,
+        activeTemplate,
+        settings.globalPrinterOffsetX,
+        settings.globalPrinterOffsetY
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {}
+      }, 10000);
+      showIslandSuccess(`Downloaded ${filename}`, 'PDF Ready');
+    } catch (err: any) {
+      setValidationError('Failed to download PDF: ' + err.message);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
   // Triggered by "Download PDF" button to start confirmation sequence
   const handleInitiateDownload = () => {
     if (isGeneratingPdf || isSavingClaim) return;
+    if (isSubmittedLocked) {
+      void executeReadOnlyDownloadPdf();
+      return;
+    }
     if (!validateForm()) return;
     if (!checkSundayOrHolidayReview('download')) return;
     setIsConfirmDownloadOpen(true);
@@ -4461,6 +4900,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Triggered from inside PDF Preview modal: download & post as submitted just like direct Download button
   const handleDownloadFromPreview = () => {
     if (isGeneratingPdf || isSavingClaim) return;
+    if (isSubmittedLocked) {
+      void executeReadOnlyDownloadPdf();
+      return;
+    }
     if (!validateForm()) {
       setIsPreviewOpen(false);
       return;
@@ -4544,10 +4987,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         },
       });
 
+      // Lock submitted claim in place & preserve full month rows sorted chronologically
+      setActiveClaimId(claim.id);
+      setActiveClaimNumber(claim.claimNumber);
+      setLoadedClaimStatus('submitted');
+      setIsEditUnlocked(false);
+      setLastSubmittedSnapshot(claim);
+      hasUserModifiedRef.current = false;
+      setHasUserModified(false);
+      setHasUnsavedChanges(false);
+      lastSavedHashRef.current = '';
+      isSubmittedRef.current = true;
+      lastHydratedMonthClaimKeyRef.current = `${claim.userId}|${claim.month}|${claim.year}|${claim.id}|${claim.updatedAt || ''}`;
+      setRows(prev => sortRowsByDateChronological(prev));
+
       setClaimSavedSuccess(true);
       setIsPreviewOpen(false);
       if (onClaimSaved) onClaimSaved(claim);
-      setTimeout(() => setClaimSavedSuccess(false), 3000);
+      setTimeout(() => setClaimSavedSuccess(false), 4000);
     } catch (err: any) {
       isSubmittedRef.current = false;
       setValidationError('Failed to generate PDF download: ' + err.message);
@@ -4582,7 +5039,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
                 {isOpClaim ? 'Timesheet & Out of Pocket Entry' : 'Timesheet & Overtime Entry'}
               </h1>
-              {initialClaim?.status === 'draft' && (
+              {isSubmittedLocked && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400">
+                  <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  <span>Submitted &bull; Locked</span>
+                </span>
+              )}
+              {isSubmittedClaim && isEditUnlocked && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px] bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700/70">
+                  <Unlock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                  <span>Editing Submitted</span>
+                </span>
+              )}
+              {loadedClaimStatus === 'draft' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px] bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60">
                   <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                   <span>Draft</span>
@@ -4611,7 +5080,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToDesigner}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60 transition cursor-pointer whitespace-nowrap hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400"
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60 transition cursor-pointer whitespace-nowrap text-center hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400"
               >
                 Customize Form Layout
               </button>
@@ -4624,7 +5093,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           ref={employeeHeaderRef}
           className="pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
         >
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+          <div
+            className={`flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 ${
+              isSubmittedClaim && isEditUnlocked ? 'opacity-60 pointer-events-none' : ''
+            }`}
+            title={
+              isSubmittedClaim && isEditUnlocked
+                ? 'Finish updating or cancel editing before switching month/year'
+                : undefined
+            }
+          >
             <div className="shrink-0 w-[88px] sm:w-[96px]">
               <ModernSelect
                 size="xs"
@@ -4659,46 +5137,116 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoSaveDraftEnabled}
-            onClick={() => handleToggleAutoSave(!autoSaveDraftEnabled)}
-            title={
-              autoSaveDraftEnabled
-                ? lastAutoSaveTime
-                  ? `Auto-save draft enabled (saved at ${lastAutoSaveTime})`
-                  : 'Auto-save draft enabled'
-                : 'Auto-save draft paused'
-            }
-            className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer select-none whitespace-nowrap shrink-0 ${
-              autoSaveDraftEnabled
-                ? 'bg-indigo-50/80 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/60 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300'
-                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }`}
-          >
-            <span
-              className={`relative inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors ${
-                autoSaveDraftEnabled ? 'bg-indigo-600 hc-dark:bg-white hc-amber:bg-amber-400' : 'bg-slate-300 dark:bg-slate-600'
+          {!isSubmittedClaim ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoSaveDraftEnabled}
+              onClick={() => handleToggleAutoSave(!autoSaveDraftEnabled)}
+              title={
+                autoSaveDraftEnabled
+                  ? lastAutoSaveTime
+                    ? `Auto-save draft enabled (saved at ${lastAutoSaveTime})`
+                    : 'Auto-save draft enabled'
+                  : 'Auto-save draft paused'
+              }
+              className={`h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer select-none whitespace-nowrap shrink-0 ${
+                autoSaveDraftEnabled
+                  ? 'bg-indigo-50/80 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/60 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
               <span
-                className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white hc-dark:bg-black hc-amber:bg-black transition-transform ${
-                  autoSaveDraftEnabled ? 'translate-x-3' : 'translate-x-0.5'
+                className={`relative inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors ${
+                  autoSaveDraftEnabled ? 'bg-indigo-600 hc-dark:bg-white hc-amber:bg-amber-400' : 'bg-slate-300 dark:bg-slate-600'
                 }`}
-              />
+              >
+                <span
+                  className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white hc-dark:bg-black hc-amber:bg-black transition-transform ${
+                    autoSaveDraftEnabled ? 'translate-x-3' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+              <span>Auto-save</span>
+              {isAutoSaving ? (
+                <Loader2 className="w-3 h-3 animate-spin text-indigo-600 dark:text-indigo-400 shrink-0" />
+              ) : autoSaveDraftEnabled && lastAutoSaveTime ? (
+                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : null}
+            </button>
+          ) : (
+            <span className="h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300">
+              {isSubmittedLocked ? (
+                <>
+                  <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Read-only</span>
+                </>
+              ) : (
+                <>
+                  <Unlock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Edit Mode</span>
+                </>
+              )}
             </span>
-            <span>Auto-save</span>
-            {isAutoSaving ? (
-              <Loader2 className="w-3 h-3 animate-spin text-indigo-600 dark:text-indigo-400 shrink-0" />
-            ) : autoSaveDraftEnabled && lastAutoSaveTime ? (
-              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            ) : null}
-          </button>
+          )}
         </div>
 
+        {/* Submitted & Locked Banner */}
+        {isSubmittedLocked && (
+          <div className="p-3 sm:p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-emerald-950 dark:text-emerald-100">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-snug">
+                <strong>Submitted &amp; Locked:</strong> Claim{' '}
+                <strong className="font-mono">{activeClaimNumber || lastSubmittedSnapshot?.claimNumber || ''}</strong> ({claimMonth} {claimYear}) is locked to prevent accidental edits. Found an error? Unlock it to make corrections.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsConfirmUnlockOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[11px] transition cursor-pointer whitespace-nowrap"
+              >
+                <Pencil className="w-3.5 h-3.5 shrink-0" />
+                <span>Edit / Fix Errors</span>
+              </button>
+              {onNavigateToHistory && (
+                <button
+                  type="button"
+                  onClick={onNavigateToHistory}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-emerald-100/70 dark:hover:bg-slate-700 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 font-semibold text-[11px] transition cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>View History</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Unlocked Editing Submitted Claim Banner */}
+        {isSubmittedClaim && isEditUnlocked && (
+          <div className="p-3 sm:p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-amber-300 dark:border-amber-700/70 hc-dark:border-white hc-amber:border-amber-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-950 dark:text-amber-100">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <Unlock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-snug">
+                <strong>Editing Submitted Claim:</strong> Correcting{' '}
+                <strong className="font-mono">{activeClaimNumber || lastSubmittedSnapshot?.claimNumber || ''}</strong> ({claimMonth} {claimYear}). Click <strong>Update &amp; Lock</strong> below to save changes.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCancelUnlockSubmittedClaim}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-semibold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Cancel &amp; Re-lock</span>
+            </button>
+          </div>
+        )}
+
         {/* Status Alerts & Error Banner */}
-        {(initialClaim?.status === 'draft' || (toSafeStr(activeClaimId).startsWith('clm_draft_') && hasUserModified) || draftToastMessage) && (
+        {!isSubmittedClaim && (loadedClaimStatus === 'draft' || (toSafeStr(activeClaimId).startsWith('clm_draft_') && hasUserModified) || draftToastMessage) && (
           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
             <div className="flex items-center gap-2 min-w-0">
               <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -4709,17 +5257,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 shrink-0">
               1 Draft / Month
             </span>
-          </div>
-        )}
-
-        {initialClaim && initialClaim.status !== 'draft' && hasUnsavedChanges && (
-          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>
-                <strong>Editing Saved Claim:</strong> Uncommitted edits on <strong>{initialClaim.claimNumber}</strong> move to Drafts until resubmitted.
-              </span>
-            </div>
           </div>
         )}
 
@@ -4751,7 +5288,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     }
                     scrollToErrorTarget({ type: 'row', rowId: firstIssue.id, focusField: firstVal.focusTarget });
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] transition cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>Go to Error</span>
                   <ArrowRight className="w-3 h-3" />
@@ -4760,7 +5297,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setValidationError(null)}
-                className="font-semibold text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 px-1.5 py-1 cursor-pointer"
+                className="font-semibold text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 px-1.5 py-1 cursor-pointer text-center"
               >
                 Dismiss
               </button>
@@ -4771,7 +5308,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         {claimSavedSuccess && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-200">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Overtime claim saved to database successfully!</span>
+            <span>
+              {isOpClaim
+                ? 'Out of pocket claim submitted and locked successfully!'
+                : 'Overtime claim submitted and locked successfully!'}
+            </span>
           </div>
         )}
 
@@ -4811,48 +5352,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       {/* Collapsible Rates / OP Allowance Bar */}
       {isOpClaim ? (
         <div className="rounded-2xl p-3.5 sm:p-4 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shadow-xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
-                <Banknote className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
-                    Out of Pocket Allowance Rates (Form 10610)
-                  </h3>
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
-                    No Day&apos;s Pay
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-neutral-300 hc-amber:text-amber-200/80 mt-0.5 leading-relaxed">
-                  {opAssignedShiftEnd && opShiftCutoffTime ? (
-                    <>
-                      Assigned shift{' '}
-                      <strong className="font-mono text-slate-700 dark:text-slate-200">
-                        {opAssignedShiftStart || '08:00'}&ndash;{opAssignedShiftEnd}
-                      </strong>{' '}
-                      &bull; Weekday OP starts after{' '}
-                      <strong className="font-mono text-emerald-700 dark:text-emerald-300">
-                        {opShiftCutoffTime} ({formatTimeShort12h(opShiftCutoffTime)})
-                      </strong>
-                    </>
-                  ) : (
-                    <>No shift assigned &bull; Weekday OP calculates on full worked duration</>
-                  )}
-                  {' '}&bull; 15-min steps &bull; No limit (weekday &gt;2h requires Manager approval; weekends/holidays no approval needed) &bull; Same morning late deductions, Late/Early Dep. quota &amp; leave rules as OT.
-                </p>
-              </div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
+              <Banknote className="w-3.5 h-3.5" />
             </div>
-
-            <div className="shrink-0 bg-emerald-50 dark:bg-emerald-950/60 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-emerald-200 dark:border-emerald-800/60 hc-dark:border-white hc-amber:border-amber-400 rounded-xl px-3.5 py-2 text-right">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300">
-                Total OP Allowance
-              </span>
-              <span className="text-base sm:text-lg font-bold text-emerald-900 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-100 font-mono tabular-nums">
-                Rs. {opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
+            <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black truncate">
+              Out of Pocket Payment Rates
+            </h3>
           </div>
 
           {/* One-line OP Rates Strip */}
@@ -4862,20 +5368,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 <span className="font-semibold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] truncate">
                   Weekday OP (1&times;)
                 </span>
-                {isSuperAdmin && Number(effectiveOpRate) !== Number(resolvedRoleOpRate) && (
+                {isSuperAdmin && !isSubmittedLocked && Number(effectiveOpRate) !== Number(resolvedRoleOpRate) && (
                   <button
                     type="button"
                     onClick={() => {
+                      if (isSubmittedLocked) return;
                       hasRateOverrideRef.current = false;
                       setOpRate(resolvedRoleOpRate);
                       markUserModified();
                     }}
-                    className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer"
+                    className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer text-center"
                   >
                     Reset
                   </button>
                 )}
-                {!isSuperAdmin && (
+                {(!isSuperAdmin || isSubmittedLocked) && (
                   <Lock className="w-3 h-3 text-slate-400 shrink-0" />
                 )}
               </div>
@@ -4886,14 +5393,17 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     type="number"
                     step="0.01"
                     min="0"
+                    disabled={isSubmittedLocked}
+                    readOnly={isSubmittedLocked}
                     value={opRate === '' || !Number.isFinite(Number(opRate)) ? '' : opRate}
                     onChange={e => {
+                      if (isSubmittedLocked) return;
                       hasRateOverrideRef.current = true;
                       setOpRate(toSafeRate(e.target.value));
                       markUserModified();
                     }}
                     placeholder="0.00"
-                    className="w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white py-1 pl-7 sm:pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:cursor-not-allowed text-slate-900 dark:text-white py-1 pl-7 sm:pl-9 pr-2 font-mono tabular-nums font-bold text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                   />
                 </div>
               ) : (
@@ -5008,6 +5518,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   </div>
 
                   {lastMonthRates &&
+                    canEditRates &&
                     (lastMonthRates.hourlyRate !== undefined || lastMonthRates.daysPay !== undefined) && (
                       <button
                         type="button"
@@ -5022,7 +5533,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                           }
                           markUserModified();
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
                       >
                         <Check className="w-3 h-3" />
                         <span>Use Last Month Rates</span>
@@ -5038,18 +5549,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                     </span>
                   </div>
                   {lockedFixedRates &&
+                    canEditRates &&
                     (Number(hourlyRate || 0) !== Number(lockedFixedRates.hourlyRate || 0) ||
                       Number(daysPay || 0) !== Number(lockedFixedRates.daysPay || 0)) && (
                       <button
                         type="button"
                         onClick={() => {
+                          if (!canEditRates) return;
                           hasRateOverrideRef.current = false;
                           setHourlyRate(lockedFixedRates.hourlyRate);
                           setDaysPay(lockedFixedRates.daysPay);
                           setHourlyRateNonWorkingDays(0);
                           markUserModified();
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black font-bold text-[10px] transition cursor-pointer shrink-0 shadow-2xs"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Reset to Fixed</span>
@@ -5307,8 +5820,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             </span>
             <button
               type="button"
+              disabled={isSubmittedLocked}
               onClick={handleOpenDefaultReasonsModal}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:text-indigo-800 dark:hover:text-indigo-300 transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:text-indigo-800 dark:hover:text-indigo-300 transition cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Edit</span>
@@ -5343,11 +5857,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         ref={timesheetSectionRef}
         className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-xs overflow-hidden"
       >
-        {/* Centered Timesheet Header, Total Days Indicator & Single-Row Controls */}
+        {/* Centered Timesheet Header, Total Days Indicator & Controls */}
         <div className="px-4 sm:px-6 py-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border-b border-slate-200 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40 flex flex-col items-center text-center gap-2.5">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-            Daily Timesheet Entries
-          </h2>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+              Daily Timesheet Entries
+            </h2>
+            {isSubmittedLocked && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-[10px] font-bold uppercase tracking-wide">
+                <Lock className="w-2.5 h-2.5" />
+                <span>Locked</span>
+              </span>
+            )}
+          </div>
 
           <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 tabular-nums">
             {String(
@@ -5356,14 +5878,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             of {String(rows.length).padStart(2, '0')} Days
           </div>
 
-          <div className="flex flex-wrap min-[360px]:flex-nowrap items-center justify-center gap-2 max-w-full pt-0.5">
+          <div className="flex flex-wrap items-center justify-center gap-2 max-w-full pt-0.5">
             {!isOpClaim && (
-              <label className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/50 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/60 text-indigo-900 dark:text-indigo-200 text-xs font-semibold cursor-pointer transition select-none whitespace-nowrap shrink-0">
+              <label
+                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 text-xs font-semibold transition select-none whitespace-nowrap shrink-0 ${
+                  isSubmittedLocked
+                    ? 'opacity-45 cursor-not-allowed'
+                    : 'hover:bg-indigo-100/70 dark:hover:bg-indigo-900/60 cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
+                  disabled={isSubmittedLocked}
                   checked={isSpecialAssignedOt}
                   onChange={e => handleToggleSpecialAssignedOt(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300 dark:border-indigo-700 cursor-pointer"
+                  className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300 dark:border-indigo-700 cursor-pointer disabled:cursor-not-allowed"
                 />
                 <span>Special OT</span>
               </label>
@@ -5371,8 +5900,28 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
             <button
               type="button"
+              disabled={isSubmittedLocked}
+              onClick={handleSortRowsByDate}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] rounded-xl border text-xs font-semibold transition whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
+                isRowsOutOfDateOrder && !isSubmittedLocked
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 cursor-pointer ring-1 ring-amber-300/60 dark:ring-amber-700/60'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer'
+              } hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400`}
+              title={
+                isRowsOutOfDateOrder
+                  ? 'Dates are out of order — click to sort chronologically'
+                  : 'Re-order date cards chronologically'
+              }
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+              <span>Sort by Date</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSubmittedLocked}
               onClick={handleAddRow}
-              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Day</span>
@@ -5380,8 +5929,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsConfirmResetOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400"
+              disabled={isSubmittedLocked}
+              onClick={() => {
+                if (!isSubmittedLocked) setIsConfirmResetOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400"
               title="Reset timesheet rows"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -5551,54 +6103,77 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               </div>
             )}
 
-            {/* Horizontal Scroll Carousel with Middle-Left & Middle-Right Floating Arrow Buttons */}
+            {/* Horizontal Scroll Carousel with Dedicated Outside Arrow Gutters (never overlaps card inputs) */}
             {visibleCardRows.length > 0 && (
-              <div className="relative group/carousel">
-                {/* Middle-Left Arrow Button */}
-                <button
-                  type="button"
-                  onClick={() => scrollCarouselByStep('left')}
-                  disabled={!canScrollLeft}
-                  aria-label="Scroll left to previous dates"
-                  title="Previous date"
-                  className={`absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center border backdrop-blur-md transition-all duration-200 ${
-                    canScrollLeft
-                      ? 'bg-white/95 dark:bg-slate-900/95 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 active:scale-95 cursor-pointer opacity-100 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
-                      : 'bg-white/60 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 text-slate-300 dark:text-slate-600 shadow-xs cursor-not-allowed opacity-40 pointer-events-none'
-                  }`}
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
+              <div className="space-y-1.5">
+                {/* Mobile (< sm) Compact Prev / Counter / Next Bar above cards so inputs are 100% unobstructed */}
+                <div className="flex sm:hidden items-center justify-between gap-2 px-0.5">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselByStep('left')}
+                    disabled={!canScrollLeft}
+                    aria-label="Scroll left to previous dates"
+                    className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition ${
+                      canScrollLeft
+                        ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-2xs active:scale-95 cursor-pointer hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
+                        : 'bg-slate-100/80 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <ChevronLeft className="w-4 h-4 shrink-0" />
+                    <span>Prev</span>
+                  </button>
 
-                {/* Middle-Right Arrow Button */}
-                <button
-                  type="button"
-                  onClick={() => scrollCarouselByStep('right')}
-                  disabled={!canScrollRight}
-                  aria-label="Scroll right to next dates"
-                  title="Next date"
-                  className={`absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center border backdrop-blur-md transition-all duration-200 ${
-                    canScrollRight
-                      ? 'bg-white/95 dark:bg-slate-900/95 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 active:scale-95 cursor-pointer opacity-100 hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
-                      : 'bg-white/60 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 text-slate-300 dark:text-slate-600 shadow-xs cursor-not-allowed opacity-40 pointer-events-none'
-                  }`}
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+                  <span className="text-[11px] font-mono font-bold tabular-nums text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
+                    {String(Math.min(activeCarouselIdx + 1, visibleCardRows.length)).padStart(2, '0')} /{' '}
+                    {String(visibleCardRows.length).padStart(2, '0')}
+                  </span>
 
-                {/* Horizontal Scroll Track (Swipe + Drag + Arrows) */}
-                <div
-                  ref={horizontalScrollRef}
-                  onScroll={updateHorizontalScrollState}
-                  onMouseDown={handleCarouselMouseDown}
-                  onTouchStart={cancelHorizontalAnimation}
-                  onWheel={e => {
-                    if (Math.abs(e.deltaX) > 2) {
-                      cancelHorizontalAnimation();
-                    }
-                  }}
-                  className="flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto overflow-y-hidden no-scrollbar snap-x snap-mandatory [touch-action:pan-x_pan-y] px-3 sm:px-6 py-2.5 select-none"
-                >
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselByStep('right')}
+                    disabled={!canScrollRight}
+                    aria-label="Scroll right to next dates"
+                    className={`inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition ${
+                      canScrollRight
+                        ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-2xs active:scale-95 cursor-pointer hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
+                        : 'bg-slate-100/80 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </div>
+
+                {/* Desktop / Tablet (sm+): Outside Flex Gutter Arrows flanking the scroll track */}
+                <div className="flex items-center gap-2 md:gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselByStep('left')}
+                    disabled={!canScrollLeft}
+                    aria-label="Scroll left to previous dates"
+                    title="Previous date"
+                    className={`hidden sm:flex shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full items-center justify-center border transition-all duration-200 ${
+                      canScrollLeft
+                        ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-sm hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 active:scale-95 cursor-pointer hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
+                        : 'bg-white/60 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-45'
+                    }`}
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  {/* Horizontal Scroll Track (Swipe + Drag + Arrows) */}
+                  <div
+                    ref={horizontalScrollRef}
+                    onScroll={updateHorizontalScrollState}
+                    onMouseDown={handleCarouselMouseDown}
+                    onTouchStart={cancelHorizontalAnimation}
+                    onWheel={e => {
+                      if (Math.abs(e.deltaX) > 2) {
+                        cancelHorizontalAnimation();
+                      }
+                    }}
+                    className="flex-1 min-w-0 flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto overflow-y-hidden no-scrollbar snap-x snap-mandatory [touch-action:pan-x_pan-y] px-1 sm:px-1.5 py-2 select-none"
+                  >
                   {visibleCardRows.map(({ row, originalIndex: index }, cardIdx) => {
                     const val = getRowValidation(row);
                     const attFlags = getRowAttendanceFlags(row);
@@ -5629,7 +6204,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                         ref={el => {
                           rowElementRefs.current[row.id] = el;
                         }}
-                        className={`flex-none w-[min(86vw,355px)] min-w-0 sm:w-[345px] md:w-[365px] lg:w-[390px] xl:w-[400px] 2xl:w-[420px] snap-center sm:snap-start rounded-2xl border p-3.5 sm:p-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black transition-all flex flex-col justify-between space-y-3 select-text ${
+                        aria-disabled={isSubmittedLocked || undefined}
+                        className={`flex-none w-[min(88vw,355px)] min-w-0 sm:w-[345px] md:w-[365px] lg:w-[390px] xl:w-[400px] 2xl:w-[420px] snap-center sm:snap-start rounded-2xl border p-3.5 sm:p-4 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black transition-all flex flex-col justify-between space-y-3 ${
+                          isSubmittedLocked ? 'select-none' : 'select-text'
+                        } ${
                           isScrolledTarget
                             ? 'border-rose-500 ring-4 ring-rose-400/40 bg-rose-50/20 dark:bg-rose-950/30 shadow-md'
                             : hasVisualIssue
@@ -5649,6 +6227,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             : 'border-slate-200 dark:border-slate-800'
                         } hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black`}
                       >
+                        <div
+                          className={`flex flex-col justify-between flex-1 space-y-3 ${
+                            isSubmittedLocked ? 'pointer-events-none opacity-90' : ''
+                          }`}
+                        >
                         {/* 1. Card Top Bar */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800 hc-dark:border-white/25 hc-amber:border-amber-400/40">
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -6401,7 +6984,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
                             {!isOpClaim && hasWorkedNoOt && (
                               <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                                Normal shift / &lt;15m OT (0:00 OT) — will not print on sheet
+                                Normal shift / &lt;15m OT (0:00 OT) &mdash; saved in system &bull; will not print on PDF
                               </div>
                             )}
 
@@ -6413,10 +6996,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                               (row.totalMinutes || 0) < OP_INCREMENT_STEP && (
                                 <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-medium text-slate-600 dark:text-slate-300">
                                   {(row.isLateDisqualified || (row.lateDeductionMinutes || 0) > 0) && row.lateNote
-                                    ? `${row.lateNote} — will not print on sheet`
+                                    ? `${row.lateNote} — saved in system • will not print on PDF`
                                     : !isOther && opShiftCutoffTime
-                                    ? `OP starts after ${opShiftCutoffTime} / <15m OP (00:00 OP) — will not print on sheet`
-                                    : '<15m OP (00:00 OP) — will not print on sheet'}
+                                    ? `OP starts after ${opShiftCutoffTime} / <15m OP (00:00 OP) — saved in system • will not print on PDF`
+                                    : '<15m OP (00:00 OP) — saved in system • will not print on PDF'}
                                 </div>
                               )}
 
@@ -6555,9 +7138,27 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                             )}
                           </>
                         )}
+                        </div>
                       </div>
                     );
                   })}
+                  </div>
+
+                  {/* Right Outside Gutter Arrow (sm+) */}
+                  <button
+                    type="button"
+                    onClick={() => scrollCarouselByStep('right')}
+                    disabled={!canScrollRight}
+                    aria-label="Scroll right to next dates"
+                    title="Next date"
+                    className={`hidden sm:flex shrink-0 w-9 h-9 md:w-10 md:h-10 rounded-full items-center justify-center border transition-all duration-200 ${
+                      canScrollRight
+                        ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white shadow-sm hover:bg-indigo-600 hover:text-white hover:border-indigo-600 hover:scale-105 active:scale-95 cursor-pointer hc-dark:bg-black hc-dark:border-white hc-amber:bg-black hc-amber:border-amber-400'
+                        : 'bg-white/60 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-45'
+                    }`}
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
                 </div>
               </div>
             )}
@@ -6610,14 +7211,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
         {/* Timesheet Panel Footer Totals */}
         <div className="px-4 sm:px-5 py-3 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
-          <button
-            type="button"
-            onClick={handleAddRow}
-            className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Extra Day Row</span>
-          </button>
+          {isSubmittedLocked ? (
+            <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+              <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Submitted &bull; Locked against edits</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="inline-flex items-center justify-center gap-1.5 text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Extra Day Row</span>
+            </button>
+          )}
 
           {isOpClaim ? (
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-slate-700 dark:text-slate-300 hc-amber:text-amber-100 hc-light:text-black tabular-nums">
@@ -6708,33 +7316,46 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             <span>{isGeneratingPdf ? 'Rendering...' : 'Preview'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleSaveClaim}
-            disabled={isGeneratingPdf || isSavingClaim}
-            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl border border-emerald-600 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-emerald-600 hover:bg-emerald-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            title="Finalize and submit overtime claim"
-          >
-            {isSavingClaim ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            )}
-            <span>
-              {isSavingClaim
-                ? 'Saving...'
-                : initialClaim && initialClaim.status !== 'draft'
-                ? 'Update'
-                : 'Submit'}
-            </span>
-          </button>
+          {isSubmittedLocked ? (
+            <button
+              type="button"
+              onClick={() => setIsConfirmUnlockOpen(true)}
+              disabled={isGeneratingPdf || isSavingClaim}
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl border border-amber-600 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-amber-600 hover:bg-amber-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              title="Unlock this submitted claim to fix errors"
+            >
+              <Pencil className="w-4 h-4 shrink-0" />
+              <span>Edit</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSaveClaim}
+              disabled={isGeneratingPdf || isSavingClaim}
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl border border-emerald-600 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-emerald-600 hover:bg-emerald-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              title={isSubmittedClaim ? 'Save corrections and re-lock claim' : 'Finalize and submit claim'}
+            >
+              {isSavingClaim ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {isSavingClaim
+                  ? 'Saving...'
+                  : isSubmittedClaim
+                  ? 'Update & Lock'
+                  : 'Submit'}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={handleInitiateDownload}
             disabled={isGeneratingPdf || isSavingClaim}
             className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            title="Download official PDF sheet & save claim"
+            title={isSubmittedLocked ? 'Download official PDF sheet (read-only)' : 'Download official PDF sheet & save claim'}
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>{isGeneratingPdf ? 'Generating...' : 'Download'}</span>
@@ -6758,14 +7379,26 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         pdfUrl={previewPdfUrl}
         filename={previewFilename}
         pdfBlob={previewPdfBlob}
-        onSaveClaim={handleSaveClaimFromPreview}
+        onSaveClaim={isSubmittedLocked ? undefined : handleSaveClaimFromPreview}
         onDownload={handleDownloadFromPreview}
-        isSaved={claimSavedSuccess}
+        isSaved={claimSavedSuccess || isSubmittedLocked}
         isSubmitting={isSavingClaim}
         isDownloading={isGeneratingPdf}
-        submitLabel={initialClaim && initialClaim.status !== 'draft' ? 'Update Claim' : 'Submit Claim'}
+        submitLabel={isSubmittedClaim ? 'Update & Lock' : 'Submit Claim'}
         onRefresh={executePreviewPdf}
         isRefreshing={isGeneratingPdf}
+      />
+
+      {/* Unlock Submitted Claim Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isConfirmUnlockOpen}
+        title="Unlock Submitted Claim to Fix Errors?"
+        message={`Claim #${activeClaimNumber || lastSubmittedSnapshot?.claimNumber || ''} (${claimMonth} ${claimYear}) is currently locked to prevent accidental edits. Unlock it only if you need to correct an error. Unsaved changes will not overwrite your submitted claim until you click "Update & Lock".`}
+        confirmText="Unlock to Edit"
+        cancelText="Keep Locked"
+        variant="warning"
+        onConfirm={handleUnlockSubmittedClaim}
+        onClose={() => setIsConfirmUnlockOpen(false)}
       />
 
       {/* Reset Confirmation Modal */}
@@ -6777,6 +7410,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         cancelText="Keep My Entries"
         variant="warning"
         onConfirm={() => {
+          if (isSubmittedLocked) {
+            setIsConfirmResetOpen(false);
+            return;
+          }
           setRows([createBlankRow()]);
           setIsConfirmResetOpen(false);
         }}
@@ -6790,15 +7427,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         onConfirm={confirmCommitSaveClaim}
         title={
           isOpClaim
-            ? (initialClaim ? 'Update Out of Pocket Claim' : 'Submit Out of Pocket Claim')
-            : (initialClaim ? 'Update Overtime Claim' : 'Submit Overtime Claim')
+            ? (isSubmittedClaim ? 'Update & Lock Out of Pocket Claim' : 'Submit Out of Pocket Claim')
+            : (isSubmittedClaim ? 'Update & Lock Overtime Claim' : 'Submit Overtime Claim')
         }
         message={
-          initialClaim
-            ? `Are you sure you want to save updates to claim #${initialClaim.claimNumber}?`
-            : `Are you sure you want to finalize and save this ${isOpClaim ? 'out-of-pocket' : 'overtime'} claim for ${claimMonth} ${claimYear}?`
+          isSubmittedClaim
+            ? `Are you sure you want to save your corrections and re-lock claim #${activeClaimNumber || initialClaim?.claimNumber || ''}?`
+            : `Are you sure you want to finalize, submit, and lock this ${isOpClaim ? 'out-of-pocket' : 'overtime'} claim for ${claimMonth} ${claimYear}?`
         }
-        confirmText={initialClaim ? 'Save Changes' : 'Submit Claim'}
+        confirmText={isSubmittedClaim ? 'Update & Lock' : 'Submit & Lock'}
         cancelText="Review Timesheet"
         variant="info"
         isLoading={isSavingClaim}
@@ -6896,9 +7533,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isOpen={isNoOtModalOpen}
         onClose={() => setIsNoOtModalOpen(false)}
         onConfirm={handleConfirmRemoveNoOtAndDownload}
-        title="No-OT Days Detected (< 15 Minutes)"
-        message={`The system detected ${noOtRowsDetected.length} day(s) with entered working hours but NO claimable overtime (less than 15 minutes of overtime generated after 4:45 PM or disqualified due to late arrival). The system will remove these No-OT days from the claim sheet and continue. Do you want to proceed?`}
-        confirmText="Remove No-OT Days & Download"
+        title={isOpClaim ? 'No-OP Days Detected (< 15 Minutes)' : 'No-OT Days Detected (< 15 Minutes)'}
+        message={`The system detected ${noOtRowsDetected.length} attended day(s) with no claimable ${isOpClaim ? 'out-of-pocket allowance' : 'overtime'}. These entries will stay saved in the system record and will simply be skipped from the printed PDF. Do you want to proceed?`}
+        confirmText="Keep in System & Download PDF"
         cancelText="Cancel & Keep Editing"
         variant="warning"
         details={noOtRowsDetected.map((r, i) => ({
