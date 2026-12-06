@@ -11,7 +11,7 @@ interface ClockLogoProps {
 /**
  * ClockLogo
  * Official App Icon for Overtime Claim Manager, faithfully matching the loading icon.
- * Features the signature minimalist black clock on a clean white squircle badge
+ * Features the signature minimalist black clock on a clean white circular badge
  * with smooth animated sweeping clock hands.
  */
 export const ClockLogo: React.FC<ClockLogoProps> = ({
@@ -23,7 +23,7 @@ export const ClockLogo: React.FC<ClockLogoProps> = ({
 }) => {
   return (
     <div
-      className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
+      className={`relative inline-flex items-center justify-center rounded-full shrink-0 select-none ${className}`}
       style={size ? { width: size, height: size } : undefined}
       aria-label="Overtime Claim Manager App Icon"
     >
@@ -40,13 +40,11 @@ export const ClockLogo: React.FC<ClockLogoProps> = ({
         </defs>
 
         {withBadge && (
-          /* Clean white rounded squircle badge matching loading screen design */
-          <rect
-            x="4"
-            y="4"
-            width="192"
-            height="192"
-            rx="54"
+          /* Clean white circular badge matching loading screen & favicon design */
+          <circle
+            cx="100"
+            cy="100"
+            r="96"
             fill="#ffffff"
             stroke="#e2e8f0"
             strokeWidth="3.5"

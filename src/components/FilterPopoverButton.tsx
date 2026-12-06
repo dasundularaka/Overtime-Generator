@@ -19,11 +19,9 @@ export const FilterPopoverButton: React.FC<FilterPopoverButtonProps> = ({
   onReset,
   title = 'Filters',
   subtitle,
-  label = 'Filter',
   children,
   size = 'md',
   className = '',
-  showLabelOnMobile = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -44,10 +42,7 @@ export const FilterPopoverButton: React.FC<FilterPopoverButtonProps> = ({
   }, [isOpen]);
 
   const isActive = activeCount > 0;
-  const sizeClass =
-    size === 'sm'
-      ? 'h-9 px-2.5 sm:px-3 text-xs rounded-xl'
-      : 'h-10 px-2.5 sm:px-3.5 text-xs sm:text-sm rounded-xl';
+  const sizeClass = size === 'sm' ? 'h-9 w-9 rounded-xl' : 'h-10 w-10 rounded-xl';
 
   const modal = isOpen ? (
     <div
@@ -135,19 +130,17 @@ export const FilterPopoverButton: React.FC<FilterPopoverButtonProps> = ({
         type="button"
         onClick={() => setIsOpen(true)}
         aria-expanded={isOpen}
+        title={isActive ? `${title} (${activeCount} active)` : title}
         aria-label={isActive ? `${title} (${activeCount} active)` : title}
-        className={`shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 border font-semibold transition cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${sizeClass} ${
+        className={`relative shrink-0 inline-flex items-center justify-center border font-semibold transition cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${sizeClass} ${
           isActive
             ? 'border-indigo-300 dark:border-indigo-500/60 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-indigo-50 dark:bg-indigo-500/15 hc-dark:bg-white/15 hc-amber:bg-amber-400/15 hc-light:bg-slate-200 text-indigo-700 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black shadow-2xs'
             : 'border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/50 hc-light:border-slate-400 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-600'
         } ${className}`}
       >
-        <SlidersHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-        <span className={showLabelOnMobile ? 'inline' : 'hidden min-[420px]:inline'}>
-          {label}
-        </span>
+        <SlidersHorizontal className="w-4 h-4 shrink-0" />
         {isActive && (
-          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md text-[10px] font-bold tabular-nums bg-indigo-600 text-white dark:bg-indigo-500 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white">
+          <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none tabular-nums bg-indigo-600 text-white dark:bg-indigo-500 ring-2 ring-white dark:ring-slate-900 hc-dark:bg-white hc-dark:text-black hc-dark:ring-black hc-amber:bg-amber-400 hc-amber:text-black hc-amber:ring-black hc-light:bg-black hc-light:text-white hc-light:ring-white shadow-xs">
             {activeCount}
           </span>
         )}

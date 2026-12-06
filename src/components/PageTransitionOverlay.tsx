@@ -59,7 +59,7 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
 
       <div className="relative z-10 flex flex-col items-center justify-center space-y-4 p-6 text-center animate-scale-in max-w-sm w-full">
         {/* Logo container */}
-        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-3xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/80 dark:border-slate-700 hc-dark:border-white hc-light:border-black shadow-2xl shadow-slate-300/60 dark:shadow-black/60 p-4 ring-2 ring-slate-100 dark:ring-slate-800 overflow-hidden">
+        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/80 dark:border-slate-700 hc-dark:border-white hc-light:border-black shadow-2xl shadow-slate-300/60 dark:shadow-black/60 p-4 ring-2 ring-slate-100 dark:ring-slate-800 overflow-hidden">
           <div className="absolute inset-0 bg-radial from-slate-50 dark:from-slate-800/40 via-transparent to-transparent pointer-events-none" />
           <AnimatedClockIcon className="relative z-10 w-16 h-16 sm:w-20 sm:h-20" color={iconColor} />
         </div>
