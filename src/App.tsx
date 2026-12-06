@@ -65,6 +65,7 @@ function AppContent() {
     return 'dashboard';
   });
   const [editingClaim, setEditingClaim] = useState<ClaimRecord | null>(null);
+  const [freshClaimNonce, setFreshClaimNonce] = useState(0);
 
   // Register current active tab so OTA reloads restore the exact view seamlessly
   useEffect(() => {
@@ -258,20 +259,26 @@ function AppContent() {
   );
 
   const handleEditClaim = (claim: ClaimRecord) => {
+    const isSubmitted = claim.status !== 'draft';
     transitionToTab(
       'new-claim',
       () => setEditingClaim(claim),
-      'Loading Timesheet...',
-      'Opening overtime record for editing...'
+      isSubmitted ? 'Opening Submitted Sheet...' : 'Loading Timesheet...',
+      isSubmitted
+        ? 'Opening locked submitted claim sheet...'
+        : 'Opening draft timesheet for editing...'
     );
   };
 
   const handleStartFreshClaim = () => {
     transitionToTab(
       'new-claim',
-      () => setEditingClaim(null),
+      () => {
+        setEditingClaim(null);
+        setFreshClaimNonce((prev) => prev + 1);
+      },
       'Preparing New Claim...',
-      'Initializing timesheet template & rates...'
+      'Initializing fresh timesheet template & rates...'
     );
   };
 
@@ -341,7 +348,7 @@ function AppContent() {
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 max-w-7xl 2xl:max-w-[1440px] w-full mx-auto px-2.5 sm:px-5 lg:px-8 pt-3 sm:pt-6 mobile-nav-clearance">
           <ErrorBoundary
-            resetKey={`${activeTab}:${editingClaim?.id || 'fresh'}`}
+            resetKey={`${activeTab}:${editingClaim?.id || `fresh-${freshClaimNonce}`}`}
             fallbackTitle={activeTab === 'new-claim' ? 'Unable to load New Claim sheet' : 'Unable to display this section'}
             onBackHome={() => {
               setEditingClaim(null);
@@ -360,6 +367,7 @@ function AppContent() {
 
             {activeTab === 'new-claim' && (
               <ClaimEditor
+                key={editingClaim?.id ? `claim-${editingClaim.id}` : `fresh-${freshClaimNonce}`}
                 initialClaim={editingClaim}
                 onClaimSaved={() => {}}
                 onNavigateToHistory={() => transitionToTab('history')}

@@ -372,7 +372,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const [isConfirmSaveClaimOpen, setIsConfirmSaveClaimOpen] = useState(false);
   const [isSavingClaim, setIsSavingClaim] = useState(false);
 
-  // Submitted-Claim Lock State (locks claim after submission; allows explicit unlock to fix errors)
+  // Submitted-Claim Lock State (locks claim when opened from History or right after submission; allows explicit unlock to fix errors)
   const [loadedClaimStatus, setLoadedClaimStatus] = useState<'new' | 'draft' | 'submitted'>(
     initialClaim ? (initialClaim.status === 'draft' ? 'draft' : 'submitted') : 'new'
   );
@@ -381,8 +381,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     initialClaim && initialClaim.status !== 'draft' ? initialClaim : null
   );
   const [isConfirmUnlockOpen, setIsConfirmUnlockOpen] = useState<boolean>(false);
-  const lastHydratedMonthClaimKeyRef = useRef<string>('');
-  const detachedFromInitialClaimRef = useRef<boolean>(false);
+  const [replaceConfirmMode, setReplaceConfirmMode] = useState<'save' | 'download' | null>(null);
+  const [claimToReplace, setClaimToReplace] = useState<ClaimRecord | null>(null);
 
   const isSubmittedClaim = loadedClaimStatus === 'submitted';
   const isSubmittedLocked = isSubmittedClaim && !isEditUnlocked;
@@ -1782,7 +1782,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (initialClaim) {
       if (!isNewContext) return;
       initializedClaimKeyRef.current = claimKey;
-      detachedFromInitialClaimRef.current = false;
 
       const isInitSubmitted = initialClaim.status !== 'draft';
       hasUserModifiedRef.current = false;
@@ -1794,6 +1793,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setLoadedClaimStatus(isInitSubmitted ? 'submitted' : 'draft');
       setIsEditUnlocked(false);
       setLastSubmittedSnapshot(isInitSubmitted ? initialClaim : null);
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
 
       const safeMonth = initialClaim.month && MONTH_NAMES.includes(initialClaim.month)
         ? initialClaim.month
@@ -1804,7 +1805,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           : new Date().getFullYear();
 
       const resolvedUid = toSafeStr(initialClaim.userId, currentUser?.uid || '');
-      lastHydratedMonthClaimKeyRef.current = `${resolvedUid}|${safeMonth}|${safeYear}|${initialClaim.id}|${initialClaim.updatedAt || ''}`;
 
       setSelectedUserId(resolvedUid);
       setEmployeeName(toSafeStr(initialClaim.employeeName));
@@ -1844,7 +1844,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
     if (isNewContext) {
       initializedClaimKeyRef.current = claimKey;
-      detachedFromInitialClaimRef.current = false;
       hasUserModifiedRef.current = false;
       hasRateOverrideRef.current = false;
       setHasUserModified(false);
@@ -1854,7 +1853,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setLoadedClaimStatus('new');
       setIsEditUnlocked(false);
       setLastSubmittedSnapshot(null);
-      lastHydratedMonthClaimKeyRef.current = '';
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
       setActiveClaimId('');
       setActiveClaimNumber('');
     }
@@ -2280,126 +2280,57 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return false;
   };
 
-  // Automatically hydrate existing draft or submitted claim for the active user + month + year.
-  // Submitted claims load LOCKED so entries cannot be edited accidentally without clicking "Edit / Fix Errors".
-  useEffect(() => {
-    if (initialClaim && !detachedFromInitialClaimRef.current) return;
-    if (hasUserModifiedRef.current || isSavingClaim || isGeneratingPdf) return;
-    if (isSubmittedClaim && isEditUnlocked) return;
-
+  // Check if a submitted claim already exists for the currently selected user + month + year.
+  // Never locks a fresh New Claim sheet — instead prompts a replacement confirmation upon Submit / Download.
+  const existingSameMonthSubmittedClaim = useMemo(() => {
+    if (isSubmittedClaim) return null;
     const effectiveUid = toSafeStr(selectedUserId || currentUser?.uid || userProfile?.id);
     const effectivePf = toSafeStr(employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber).trim();
-    if (!effectiveUid && !effectivePf) return;
+    if (!effectiveUid && !effectivePf) return null;
 
-    const matches = userClaimsHistory
+    const combined = new Map<string, ClaimRecord>();
+    userClaimsHistory.forEach(c => {
+      if (c?.id) combined.set(c.id, c);
+    });
+    getClaims(effectiveUid).forEach(c => {
+      if (c?.id && !combined.has(c.id)) combined.set(c.id, c);
+    });
+
+    const matches = Array.from(combined.values())
       .filter(
         c =>
           c &&
+          c.status !== 'draft' &&
           c.month === claimMonth &&
           Number(c.year) === Number(claimYear) &&
-          (c.userId === effectiveUid || (effectivePf && toSafeStr(c.employeeNumber).trim() === effectivePf))
+          c.id !== activeClaimId &&
+          (c.userId === effectiveUid ||
+            (effectivePf && toSafeStr(c.employeeNumber).trim() === effectivePf))
       )
-      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
-
-    if (matches.length === 0) return;
-
-    const latestDraft = matches.find(c => c.status === 'draft');
-    const latestSubmitted = matches.find(c => c.status !== 'draft');
-    const chosen =
-      latestDraft &&
-      (!latestSubmitted ||
-        new Date(latestDraft.updatedAt || 0).getTime() > new Date(latestSubmitted.updatedAt || 0).getTime())
-        ? latestDraft
-        : latestSubmitted || latestDraft;
-
-    if (!chosen) return;
-
-    const hydrationKey = `${effectiveUid}|${claimMonth}|${claimYear}|${chosen.id}|${chosen.updatedAt || ''}`;
-    if (lastHydratedMonthClaimKeyRef.current === hydrationKey) return;
-    lastHydratedMonthClaimKeyRef.current = hydrationKey;
-
-    const isChosenSubmitted = chosen.status !== 'draft';
-    setActiveClaimId(toSafeStr(chosen.id));
-    setActiveClaimNumber(toSafeStr(chosen.claimNumber));
-    if (chosen.claimType) setClaimType(chosen.claimType === 'OP' ? 'OP' : 'OT');
-    if (chosen.claimDate) setClaimDate(toSafeStr(chosen.claimDate));
-    if (chosen.employeeName) setEmployeeName(toSafeStr(chosen.employeeName));
-    if (chosen.employeeNumber) setEmployeeNumber(toSafeStr(chosen.employeeNumber));
-    if (chosen.designation) setDesignation(toSafeStr(chosen.designation));
-    if (chosen.branch) setBranch(toSafeStr(chosen.branch, 'Head Office'));
-    if (chosen.department) setDepartment(toSafeStr(chosen.department, 'IT & Infrastructure Operations'));
-
-    if (isChosenSubmitted) {
-      isSubmittedRef.current = true;
-      hasRateOverrideRef.current = true;
-      setLoadedClaimStatus('submitted');
-      setIsEditUnlocked(false);
-      setLastSubmittedSnapshot(chosen);
-      setHasUnsavedChanges(false);
-      setIsSpecialAssignedOt(
-        chosen.claimType !== 'OP' &&
-          Array.isArray(chosen.rows) &&
-          chosen.rows.some(r => Boolean(r?.isSpecialAssignment))
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt || b.createdAt || 0).getTime() -
+          new Date(a.updatedAt || a.createdAt || 0).getTime()
       );
-      setTotalRemuneration(toSafeRate(chosen.totalRemuneration));
-      setHourlyRate(toSafeRate(chosen.hourlyRate));
-      setDaysPay(toSafeRate(chosen.daysPay));
-      setHourlyRateNonWorkingDays(toSafeRate(chosen.hourlyRateNonWorkingDays));
-      setOtPaymentDueB(toSafeRate(chosen.otPaymentDueB));
-      if (chosen.opRate !== undefined) setOpRate(toSafeRate(chosen.opRate));
-      setRows(mergeSavedClaimIntoMonthRows(chosen));
-    } else {
-      isSubmittedRef.current = false;
-      setLoadedClaimStatus('draft');
-      setIsEditUnlocked(false);
-      setLastSubmittedSnapshot(null);
-      setIsSpecialAssignedOt(
-        chosen.claimType !== 'OP' &&
-          Array.isArray(chosen.rows) &&
-          chosen.rows.some(r => Boolean(r?.isSpecialAssignment))
-      );
-      if (chosen.otPaymentDueB !== undefined) setOtPaymentDueB(toSafeRate(chosen.otPaymentDueB));
-      if (chosen.opRate !== undefined && (isSuperAdmin || chosen.claimType === 'OP')) {
-        setOpRate(toSafeRate(chosen.opRate));
-      }
-      if (canEditRates) {
-        if (chosen.hourlyRate !== undefined) setHourlyRate(toSafeRate(chosen.hourlyRate));
-        if (chosen.daysPay !== undefined) setDaysPay(toSafeRate(chosen.daysPay));
-        if (chosen.hourlyRateNonWorkingDays !== undefined) {
-          setHourlyRateNonWorkingDays(toSafeRate(chosen.hourlyRateNonWorkingDays));
-        }
-        if (chosen.totalRemuneration !== undefined) setTotalRemuneration(toSafeRate(chosen.totalRemuneration));
-      }
-      setRows(
-        Array.isArray(chosen.rows) && chosen.rows.length > 0
-          ? chosen.rows
-          : generateFullMonthRows(claimMonth, claimYear, isSpecialAssignedOt, chosen.claimType === 'OP' ? 'OP' : 'OT')
-      );
-      setLastAutoSaveTime(
-        new Date(chosen.updatedAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      );
-    }
+
+    return matches[0] || null;
   }, [
+    isSubmittedClaim,
     selectedUserId,
     currentUser?.uid,
     userProfile?.id,
     employeeNumber,
     userProfile?.employeeNumber,
     userProfile?.pfNumber,
+    userClaimsHistory,
     claimMonth,
     claimYear,
-    initialClaim,
-    userClaimsHistory,
-    isSavingClaim,
-    isGeneratingPdf,
-    isSubmittedClaim,
-    isEditUnlocked,
+    activeClaimId,
   ]);
 
   const handleMonthChange = (newMonth: string) => {
     if (isSubmittedClaim && isEditUnlocked) return;
     lastEditedMetaRef.current = null;
-    detachedFromInitialClaimRef.current = true;
     hasUserModifiedRef.current = false;
     setHasUserModified(false);
     setHasUnsavedChanges(false);
@@ -2408,9 +2339,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setLoadedClaimStatus('new');
     setIsEditUnlocked(false);
     setLastSubmittedSnapshot(null);
+    setReplaceConfirmMode(null);
+    setClaimToReplace(null);
     setActiveClaimId('');
     setActiveClaimNumber('');
-    lastHydratedMonthClaimKeyRef.current = '';
     setValidationError(null);
     setClaimMonth(newMonth);
     setRows(generateFullMonthRows(newMonth, claimYear, isSpecialAssignedOt));
@@ -2420,7 +2352,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (!Number.isFinite(newYear)) return;
     if (isSubmittedClaim && isEditUnlocked) return;
     lastEditedMetaRef.current = null;
-    detachedFromInitialClaimRef.current = true;
     hasUserModifiedRef.current = false;
     setHasUserModified(false);
     setHasUnsavedChanges(false);
@@ -2429,9 +2360,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setLoadedClaimStatus('new');
     setIsEditUnlocked(false);
     setLastSubmittedSnapshot(null);
+    setReplaceConfirmMode(null);
+    setClaimToReplace(null);
     setActiveClaimId('');
     setActiveClaimNumber('');
-    lastHydratedMonthClaimKeyRef.current = '';
     setValidationError(null);
     setClaimYear(newYear);
     if (newYear >= 1900 && newYear <= 2100) {
@@ -4167,9 +4099,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (sundayReviewTrigger === 'preview') {
       executePreviewPdf();
     } else if (sundayReviewTrigger === 'download') {
-      setIsConfirmDownloadOpen(true);
+      openConfirmOrReplaceModal('download');
     } else if (sundayReviewTrigger === 'save') {
-      setIsConfirmSaveClaimOpen(true);
+      openConfirmOrReplaceModal('save');
     }
   };
 
@@ -4596,12 +4528,26 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     };
   }, []);
 
+  // Route Submit / Download through the Replace Existing Submission dialog when a submitted claim already exists for this month
+  const openConfirmOrReplaceModal = (mode: 'save' | 'download') => {
+    if (!isSubmittedClaim && existingSameMonthSubmittedClaim) {
+      setClaimToReplace(existingSameMonthSubmittedClaim);
+      setReplaceConfirmMode(mode);
+      return;
+    }
+    if (mode === 'save') {
+      setIsConfirmSaveClaimOpen(true);
+    } else {
+      setIsConfirmDownloadOpen(true);
+    }
+  };
+
   // Trigger confirmation dialog for Save / Submit Claim
   const handleSaveClaim = () => {
     if (isSubmittedLocked || isSavingClaim || isGeneratingPdf) return;
     if (!validateForm()) return;
     if (!checkSundayOrHolidayReview('save')) return;
-    setIsConfirmSaveClaimOpen(true);
+    openConfirmOrReplaceModal('save');
   };
 
   // Triggered from inside PDF Preview modal: submit OT sheet just like direct Submit button
@@ -4611,17 +4557,35 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setIsPreviewOpen(false);
       return;
     }
-    setIsConfirmSaveClaimOpen(true);
+    openConfirmOrReplaceModal('save');
+  };
+
+  // User confirmed replacing the existing same-month submitted claim
+  const handleConfirmReplaceSubmission = () => {
+    const mode = replaceConfirmMode;
+    const target = claimToReplace;
+    if (!mode || !target) {
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
+      return;
+    }
+    if (mode === 'save') {
+      void confirmCommitSaveClaim(target);
+    } else {
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
+      void executeGenerateAndDownload(rows, target);
+    }
   };
 
   // Commit Save Claim to Firestore after user confirmation
-  const confirmCommitSaveClaim = async () => {
+  const confirmCommitSaveClaim = async (replaceTarget?: ClaimRecord | null) => {
     if (isSavingClaim) return;
     setIsSavingClaim(true);
     isSubmittedRef.current = true;
     const claim = buildClaimRecord('submitted');
 
-    // If finalizing an in-progress draft, mint a permanent claim ID and remove old draft from draft list
+    // If finalizing an in-progress draft, remember its ID so we clean up the draft doc
     let draftIdToDelete: string | null = null;
     if (toSafeStr(claim.id).startsWith('clm_draft_')) {
       draftIdToDelete = claim.id;
@@ -4629,10 +4593,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       claim.id = finalClaimId;
     }
 
+    // If replacing an existing same-month submitted claim, overwrite it cleanly in place
+    if (replaceTarget?.id) {
+      claim.id = replaceTarget.id;
+      if (replaceTarget.claimNumber) {
+        claim.claimNumber = replaceTarget.claimNumber;
+      }
+      if (replaceTarget.createdAt) {
+        claim.createdAt = replaceTarget.createdAt;
+      }
+    }
+
     try {
       saveClaim(claim);
       clearDraftClaim(claim.userId);
-      if (draftIdToDelete) {
+      if (draftIdToDelete && draftIdToDelete !== claim.id) {
         deleteClaim(draftIdToDelete, claim.userId);
         try {
           await deleteDoc(doc(db, 'claims', draftIdToDelete));
@@ -4640,13 +4615,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
       await setDoc(doc(db, 'claims', claim.id), sanitizeFirestoreData(claim));
 
-      const previousSnapshot = lastSubmittedSnapshot || initialClaim;
-      const isUpdateAction = Boolean((initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted');
+      const previousSnapshot = replaceTarget || lastSubmittedSnapshot || initialClaim;
+      const isUpdateAction = Boolean(
+        replaceTarget || (initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted'
+      );
 
       // Record administrative audit log with comprehensive before vs after state comparison
       await recordAuditLog({
         action: isUpdateAction ? 'CLAIM_UPDATE' : 'CLAIM_CREATE',
-        actionLabel: isUpdateAction ? 'Updated Overtime Claim Timesheet' : 'Submitted Overtime Claim Timesheet',
+        actionLabel: replaceTarget
+          ? 'Replaced Existing Monthly Claim Timesheet'
+          : isUpdateAction
+          ? 'Updated Overtime Claim Timesheet'
+          : 'Submitted Overtime Claim Timesheet',
         targetType: 'claim',
         targetId: claim.id,
         targetDescription: `${claim.claimNumber} (${claim.employeeName} - ${claim.month}/${claim.year})`,
@@ -4798,11 +4779,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
       isSubmittedRef.current = true;
-      lastHydratedMonthClaimKeyRef.current = `${claim.userId}|${claim.month}|${claim.year}|${claim.id}|${claim.updatedAt || ''}`;
       setRows(prev => sortRowsByDateChronological(prev));
 
       setClaimSavedSuccess(true);
       setIsConfirmSaveClaimOpen(false);
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
       setIsPreviewOpen(false);
       if (onClaimSaved) onClaimSaved(claim);
       setTimeout(() => setClaimSavedSuccess(false), 4000);
@@ -4810,6 +4792,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       isSubmittedRef.current = false;
       handleFirestoreError(err, OperationType.WRITE, `claims/${claim.id}`);
       setIsConfirmSaveClaimOpen(false);
+      setReplaceConfirmMode(null);
+      setClaimToReplace(null);
     } finally {
       setIsSavingClaim(false);
     }
@@ -4894,7 +4878,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
     if (!validateForm()) return;
     if (!checkSundayOrHolidayReview('download')) return;
-    setIsConfirmDownloadOpen(true);
+    openConfirmOrReplaceModal('download');
   };
 
   // Triggered from inside PDF Preview modal: download & post as submitted just like direct Download button
@@ -4908,28 +4892,48 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setIsPreviewOpen(false);
       return;
     }
-    setIsConfirmDownloadOpen(true);
+    openConfirmOrReplaceModal('download');
   };
 
   // Step 1: User confirmed download intent; Leaves, worked-but-no-OT days, and unclaimed holidays
-  // are automatically excluded from printed PDF & submitted claim, so generate & submit directly.
+  // are automatically excluded from printed PDF while kept in system record, so generate & submit directly.
   const handleConfirmDownloadStep1 = () => {
     setIsConfirmDownloadOpen(false);
-    executeGenerateAndDownload(rows);
+    void executeGenerateAndDownload(rows);
   };
 
-  // Step 2: User confirmed removing No-OT days (kept for modal compatibility)
+  // Step 2: User confirmed keeping No-OT days in system and downloading PDF (kept for modal compatibility)
   const handleConfirmRemoveNoOtAndDownload = () => {
     setIsNoOtModalOpen(false);
-    executeGenerateAndDownload(rows);
+    void executeGenerateAndDownload(rows);
   };
 
-  // Generates PDF, downloads file, and posts OT sheet as submitted
-  const executeGenerateAndDownload = async (claimRows: OvertimeRow[]) => {
+  // Generates PDF, downloads file, and posts OT/OP sheet as submitted
+  const executeGenerateAndDownload = async (claimRows: OvertimeRow[], replaceTarget?: ClaimRecord | null) => {
     setIsGeneratingPdf(true);
     isSubmittedRef.current = true;
     try {
       const claim = buildClaimRecord('submitted', claimRows);
+
+      // If finalizing an in-progress draft, remember its ID to delete the draft document
+      let draftIdToDelete: string | null = null;
+      if (toSafeStr(claim.id).startsWith('clm_draft_')) {
+        draftIdToDelete = claim.id;
+        const finalClaimId = 'clm_' + Date.now() + '_' + Math.floor(100 + Math.random() * 900);
+        claim.id = finalClaimId;
+      }
+
+      // If replacing an existing same-month submitted claim, reuse its ID & claimNumber before PDF generation
+      if (replaceTarget?.id) {
+        claim.id = replaceTarget.id;
+        if (replaceTarget.claimNumber) {
+          claim.claimNumber = replaceTarget.claimNumber;
+        }
+        if (replaceTarget.createdAt) {
+          claim.createdAt = replaceTarget.createdAt;
+        }
+      }
+
       const { url, filename } = await generateOvertimePdf(
         claim,
         activeTemplate,
@@ -4949,18 +4953,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         } catch {}
       }, 10000);
 
-      // If finalizing an in-progress draft, mint a permanent claim ID and remove old draft from draft list
-      let draftIdToDelete: string | null = null;
-      if (toSafeStr(claim.id).startsWith('clm_draft_')) {
-        draftIdToDelete = claim.id;
-        const finalClaimId = 'clm_' + Date.now() + '_' + Math.floor(100 + Math.random() * 900);
-        claim.id = finalClaimId;
-      }
-
       // Save finalized submitted claim and remove draft
       saveClaim(claim);
       clearDraftClaim(claim.userId);
-      if (draftIdToDelete) {
+      if (draftIdToDelete && draftIdToDelete !== claim.id) {
         deleteClaim(draftIdToDelete, claim.userId);
         try {
           await deleteDoc(doc(db, 'claims', draftIdToDelete));
@@ -4973,7 +4969,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       // Record administrative audit log for PDF generation/export
       await recordAuditLog({
         action: 'CLAIM_EXPORT_PDF',
-        actionLabel: 'Exported & Submitted Official Claim Timesheet PDF',
+        actionLabel: replaceTarget
+          ? 'Exported & Replaced Existing Monthly Claim PDF'
+          : 'Exported & Submitted Official Claim Timesheet PDF',
         targetType: 'claim',
         targetId: claim.id,
         targetDescription: `${claim.claimNumber} (${claim.employeeName} - ${claim.month}/${claim.year})`,
@@ -4998,7 +4996,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setHasUnsavedChanges(false);
       lastSavedHashRef.current = '';
       isSubmittedRef.current = true;
-      lastHydratedMonthClaimKeyRef.current = `${claim.userId}|${claim.month}|${claim.year}|${claim.id}|${claim.updatedAt || ''}`;
       setRows(prev => sortRowsByDateChronological(prev));
 
       setClaimSavedSuccess(true);
@@ -7389,6 +7386,58 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isRefreshing={isGeneratingPdf}
       />
 
+      {/* Replace Existing Same-Month Submitted Claim Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(replaceConfirmMode && claimToReplace)}
+        onClose={() => {
+          if (isSavingClaim || isGeneratingPdf) return;
+          setReplaceConfirmMode(null);
+          setClaimToReplace(null);
+        }}
+        onConfirm={handleConfirmReplaceSubmission}
+        title={
+          replaceConfirmMode === 'download'
+            ? `Replace Existing ${claimMonth} ${claimYear} Submission & Download?`
+            : `Replace Existing ${claimMonth} ${claimYear} Submission?`
+        }
+        message={`A submitted claim (#${claimToReplace?.claimNumber || ''}) already exists for ${employeeName || 'this user'} for ${claimMonth} ${claimYear}. Do you want to replace the existing submission with this new ${isOpClaim ? 'out-of-pocket' : 'overtime'} claim?`}
+        confirmText={replaceConfirmMode === 'download' ? 'Replace & Download' : 'Replace Submission'}
+        cancelText="Cancel & Keep Existing"
+        variant="warning"
+        isLoading={isSavingClaim || isGeneratingPdf}
+        details={
+          claimToReplace
+            ? [
+                {
+                  label: 'Existing Claim',
+                  value: `#${claimToReplace.claimNumber} (${claimToReplace.claimDate || claimToReplace.month + ' ' + claimToReplace.year})`,
+                  showCaution: true,
+                },
+                {
+                  label: 'Existing Hours / Days',
+                  value: `${claimToReplace.totalHoursFormatted || '00:00'} • ${claimToReplace.otDaysCount || 0} day(s)`,
+                },
+                {
+                  label: 'Existing Amount',
+                  value: `Rs. ${Number(claimToReplace.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                },
+                {
+                  label: 'New Hours / Days',
+                  value: isOpClaim
+                    ? `${opSummary.totalHoursFormatted} • ${opSummary.loggedDaysCount} day(s)`
+                    : `${summary.totalHoursFormatted} • ${summary.otDaysCount} day(s)${summary.daysPayCount > 0 ? ` + ${summary.daysPayCount} Day's Pay` : ''}`,
+                },
+                {
+                  label: 'New Amount',
+                  value: isOpClaim
+                    ? `Rs. ${opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                    : `Rs. ${totalOtPayment.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                },
+              ]
+            : undefined
+        }
+      />
+
       {/* Unlock Submitted Claim Confirmation Modal */}
       <ConfirmationModal
         isOpen={isConfirmUnlockOpen}
@@ -7424,7 +7473,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       <ConfirmationModal
         isOpen={isConfirmSaveClaimOpen}
         onClose={() => setIsConfirmSaveClaimOpen(false)}
-        onConfirm={confirmCommitSaveClaim}
+        onConfirm={() => {
+          void confirmCommitSaveClaim();
+        }}
         title={
           isOpClaim
             ? (isSubmittedClaim ? 'Update & Lock Out of Pocket Claim' : 'Submit Out of Pocket Claim')
