@@ -36,6 +36,7 @@ import {
 } from '../services/notificationService';
 import { getCallingName } from '../utils/userNameHelper';
 import { useTheme } from '../context/ThemeContext';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 export type NavigationTab =
   | 'dashboard'
@@ -271,6 +272,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const isOnline = useOnlineStatus();
 
   // Desktop Dropdown State
   const [isAdminDropdownOpen, setIsAdminDropdownOpen] = useState(false);
@@ -683,29 +685,37 @@ export const Navbar: React.FC<NavbarProps> = ({
             {userProfile && (
               <div className="relative" ref={profileDropdownRef}>
                 <button
+                  type="button"
                   onClick={() => {
                     setIsAdminDropdownOpen(false);
                     setIsProfileMenuOpen(!isProfileMenuOpen);
                   }}
-                  className={`flex items-center gap-1.5 sm:gap-2 bg-slate-800/90 hc-light:bg-slate-100 hc-dark:bg-black hc-amber:bg-black border px-1.5 sm:px-2.5 py-1.5 rounded-xl transition cursor-pointer ${
+                  className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 p-0.5 sm:px-2.5 sm:py-1.5 rounded-full sm:rounded-xl bg-transparent sm:bg-slate-800/90 sm:hc-light:bg-slate-100 sm:hc-dark:bg-black sm:hc-amber:bg-black sm:border transition cursor-pointer ${
                     isProfileMenuOpen || activeTab === 'profile'
-                      ? 'border-indigo-500 bg-slate-800 hc-light:bg-slate-200 ring-1 ring-indigo-500/30'
-                      : 'border-slate-700/80 hc-light:border-black hc-dark:border-white/50 hc-amber:border-amber-400/50 hover:bg-slate-800 hc-light:hover:bg-slate-200 hover:border-slate-600'
+                      ? 'sm:border-indigo-500 sm:bg-slate-800 sm:hc-light:bg-slate-200 sm:ring-1 sm:ring-indigo-500/30'
+                      : 'sm:border-slate-700/80 sm:hc-light:border-black sm:hc-dark:border-white/50 sm:hc-amber:border-amber-400/50 hover:bg-slate-800/60 sm:hover:bg-slate-800 hc-light:hover:bg-slate-200 sm:hover:border-slate-600'
                   }`}
-                  title="View Profile & Account"
+                  title={`View Profile & Account (${isOnline ? 'Online' : 'Offline'})`}
+                  aria-label={`View Profile & Account, internet connection ${isOnline ? 'online' : 'offline'}`}
                 >
-                  {userProfile.photoURL ? (
-                    <img
-                      src={userProfile.photoURL}
-                      alt={getCallingName(userProfile, 'User')}
-                      className="h-7 w-7 rounded-lg object-cover border border-slate-600 shrink-0"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 hc-light:bg-black font-bold text-white text-[11px] shrink-0">
-                      {getCallingName(userProfile, 'U').slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  <span
+                    className={`inline-flex items-center justify-center rounded-full shrink-0 ring-2 ring-offset-[1.5px] ring-offset-slate-900 sm:ring-offset-slate-800 hc-light:ring-offset-white sm:hc-light:ring-offset-slate-100 hc-dark:ring-offset-black hc-amber:ring-offset-black transition-colors duration-300 ${
+                      isOnline ? 'ring-emerald-500' : 'ring-red-500'
+                    }`}
+                  >
+                    {userProfile.photoURL ? (
+                      <img
+                        src={userProfile.photoURL}
+                        alt={getCallingName(userProfile, 'User')}
+                        className="h-8 w-8 sm:h-7 sm:w-7 rounded-full object-cover shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-indigo-600 hc-light:bg-black font-bold text-white text-[11px] shrink-0">
+                        {getCallingName(userProfile, 'U').slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </span>
                   <div className="text-left hidden md:block">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-slate-200 hc-light:text-black hc-dark:text-white hc-amber:text-amber-300 truncate max-w-[80px] lg:max-w-[130px] xl:max-w-[165px]">
