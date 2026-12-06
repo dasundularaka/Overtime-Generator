@@ -13,7 +13,7 @@ import {
 export const OP_SHIFT_GRACE_MINUTES = 60;
 /** OP is calculated in completed 15-minute increments. */
 export const OP_INCREMENT_STEP = 15;
-/** OP strictly exceeding 2 hours (120 mins) requires Manager Approval. */
+/** Weekday OP strictly exceeding 2 hours (120 mins) requires Manager Approval; weekends & holidays do not. */
 export const OP_MANAGER_APPROVAL_THRESHOLD_MINUTES = 120;
 /** Weekend & holiday OP rate multiplier. */
 export const OP_WEEKEND_HOLIDAY_MULTIPLIER = 1.5;
@@ -139,7 +139,7 @@ export function calculateOutOfPocketDuration(
  * - Weekend / Holiday: Full worked duration counts toward OP at 1.5x OP rate (no morning deduction).
  * - Always stepped in completed 15-minute blocks (`Math.floor(raw / 15) * 15`) after deductions.
  * - No daily maximum hour cap.
- * - Strictly > 02:00 hours (> 120 mins) requires Manager Approval.
+ * - Strictly > 02:00 hours (> 120 mins) on working weekdays requires Manager Approval (weekends & holidays do not).
  * - Day's Pay is NEVER allocated for OP claims.
  */
 export function calculateOutOfPocketRow({
@@ -265,16 +265,23 @@ export function calculateOutOfPocketRow({
     opStartCutoffFormatted,
     multiplier,
     opAmount,
-    requiresManagerApproval: opMinutes > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES,
+    requiresManagerApproval: !isOtherDay && opMinutes > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES,
     lateDeductionMinutes,
     isLateDisqualified,
     lateNote,
   };
 }
 
+export function isOpRowHolidayOrSunday(row: OvertimeRow): boolean {
+  if (!row || row.holidayUnmarkedByUser) return false;
+  const dow = row.dayOfWeek || (row.date ? getDayOfWeek(row.date) : '');
+  return Boolean(row.holidayMarkedByUser || row.isHoliday || dow === 'Sun');
+}
+
 export function isOpRowNonWorkingDay(row: OvertimeRow): boolean {
   const dow = row.dayOfWeek || (row.date ? getDayOfWeek(row.date) : '');
-  return dow === 'Sat' || dow === 'Sun' || Boolean(row.isWeekend) || Boolean(row.isHoliday);
+  const isHol = !row.holidayUnmarkedByUser && Boolean(row.holidayMarkedByUser || row.isHoliday);
+  return dow === 'Sat' || dow === 'Sun' || Boolean(row.isWeekend) || isHol;
 }
 
 export function getOpRowAmount(row: OvertimeRow): number {
@@ -287,7 +294,7 @@ export function getOpRowAmount(row: OvertimeRow): number {
 
 export function isOpRowClaimable(row: OvertimeRow): boolean {
   if (!row || row.isLeave) return false;
-  if (row.isHoliday && !row.isHolidayOverride) return false;
+  if (isOpRowHolidayOrSunday(row) && !row.isHolidayOverride) return false;
   const isLegacy =
     row.opAmount === undefined &&
     (row.totalMinutes || 0) === 0 &&
@@ -337,7 +344,7 @@ export function summarizeOutOfPocketRows(
 
   for (const r of rows) {
     if (!r || r.isLeave) continue;
-    if (r.isHoliday && !r.isHolidayOverride) continue;
+    if (isOpRowHolidayOrSunday(r) && !r.isHolidayOverride) continue;
 
     if ((r.totalWorkMinutes || 0) > 0) {
       totalWorkMinutes += Math.max(0, r.totalWorkMinutes || 0);
@@ -367,7 +374,7 @@ export function summarizeOutOfPocketRows(
       weekdayAmountRaw += amt;
     }
 
-    if (!isLegacy && opMins > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES) {
+    if (!isLegacy && !nonWorking && opMins > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES) {
       overTwoHourCount += 1;
       if (!r.opApprovedByManager) {
         unapprovedOverTwoHourCount += 1;

@@ -414,7 +414,9 @@ export async function generateOvertimePdf(
     // Strictly isolate Form 10610 (OP) vs Form 10756 (OT) row filtering & columns
     const claimedRows = claim.rows.filter(r => {
       if (r.isLeave) return false;
-      if (r.isHoliday && !r.isHolidayOverride) return false;
+      const rowIsSun = !r.holidayUnmarkedByUser && (r.dayOfWeek === 'Sun' || (r.date ? getDayOfWeek(r.date) === 'Sun' : false));
+      const rowIsHol = !r.holidayUnmarkedByUser && Boolean(r.holidayMarkedByUser || r.isHoliday || rowIsSun);
+      if (rowIsHol && !r.isHolidayOverride) return false;
 
       if (isOutOfPocket) {
         const isLegacyOpRow =

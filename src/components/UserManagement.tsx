@@ -1723,7 +1723,7 @@ export const UserManagement: React.FC = () => {
                       {u.shiftEndTime
                         ? `Weekday OP begins 1 hour after shift end (${u.shiftEndTime}). `
                         : 'No shift assigned — OP calculates on full worked duration. '}
-                      15-min steps, no limit (&gt;2h needs Manager approval), no Day&apos;s Pay.
+                      15-min steps, no limit (weekday &gt;2h needs Manager approval; wknd/hol excluded), no Day&apos;s Pay.
                     </p>
                   </div>
                 ) : (
@@ -2097,7 +2097,7 @@ export const UserManagement: React.FC = () => {
                       )}
                     </div>
                     <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
-                      15-minute steps with no daily limit (&gt;2h requires Manager approval). Weekday rate is <strong>1&times; OP rate</strong>, weekend/holiday is <strong>1.5&times; OP rate</strong>. Day&apos;s Pay is never allocated for OP.
+                      15-minute steps with no daily limit (weekday &gt;2h requires Manager approval; weekends/holidays no approval needed). Weekday rate is <strong>1&times; OP rate</strong>, weekend/holiday is <strong>1.5&times; OP rate</strong>. Day&apos;s Pay is never allocated for OP.
                     </p>
                   </div>
 

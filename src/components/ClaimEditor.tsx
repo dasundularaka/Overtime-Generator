@@ -606,14 +606,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const isOtherDayRow = (r: OvertimeRow): boolean => {
     if (r.isLeave) return false;
     const dow = r.dayOfWeek || getDayOfWeek(r.date);
-    return dow === 'Sat' || isRowHoliday(r);
+    return dow === 'Sat' || dow === 'Sun' || isRowHoliday(r);
   };
 
   // Helper: Detect regular weekday working days (Mon-Fri, non-holiday, non-leave)
   const isWeekdayWorkingDay = (r: OvertimeRow): boolean => {
     if (r.isLeave) return false;
     const dow = r.dayOfWeek || getDayOfWeek(r.date);
-    return dow !== 'Sat' && !isRowHoliday(r);
+    return dow !== 'Sat' && dow !== 'Sun' && !isRowHoliday(r);
   };
 
   // Pre-calculate date occurrence counts across the entire claim to flag duplicates
@@ -865,7 +865,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const isDuplicateDate = Boolean(safeDate && (dateOccurrences.get(safeDate) || 0) > 1);
       const isHolidayNotOverridden = Boolean(isHol && !r.isHolidayOverride && hasTimes);
       const isUnapprovedOpOverTwoHours = Boolean(
-        !(isHol && !r.isHolidayOverride) &&
+        isWeekdayWorkingDay(r) &&
         (r.totalMinutes || 0) > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES &&
         !Boolean(r.opApprovedByManager)
       );
@@ -945,7 +945,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       if (isUnapprovedOpOverTwoHours) {
         issues.push('OP > 2h (Approval Required)');
         if (!friendlyMessage) {
-          friendlyMessage = 'OP exceeding 02:00 hours requires Manager Approval. Tick "Approved by Manager" to continue.';
+          friendlyMessage = 'Weekday OP exceeding 02:00 hours requires Manager Approval. Tick "Approved by Manager" to continue.';
           focusTarget = 'endTime';
         }
       }
@@ -964,9 +964,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         }
       }
       if (isHolidayNotOverridden) {
-        issues.push('Holiday Work Disabled');
+        const isPlainSun = dow === 'Sun' && !holidayMap.has(safeDate.trim());
+        issues.push(isPlainSun ? 'Sunday Work Disabled' : 'Holiday Work Disabled');
         if (!friendlyMessage) {
-          friendlyMessage = 'Enable "I worked on this holiday" to log work on this holiday, or clear the times.';
+          friendlyMessage = isPlainSun
+            ? 'Tick "I worked on this Sunday" to claim OP on this Sunday, or clear the times.'
+            : 'Tick "I worked on this holiday" to claim OP on this holiday, or clear the times.';
           focusTarget = 'holidayOverride';
         }
       }
@@ -2361,7 +2364,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             : (defaultWeekdayReason.trim() ? defaultWeekdayReason.trim() : '');
         }
         if (target.startTime && target.endTime) {
-          const hd = !isSat
+          const isWeekendDayRow = isSat || isSun;
+          const hd = !isWeekendDayRow
             ? detectHalfDaySession(target.startTime, target.endTime, userShiftEndTime || GENERAL_SHIFT_END)
             : null;
           target.halfDaySession = hd?.session || null;
@@ -2373,7 +2377,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             const opCalc = calculateOutOfPocketRow({
               startTime: target.startTime,
               endTime: target.endTime,
-              isOtherDay: isSat,
+              isOtherDay: isWeekendDayRow,
               shiftStartTime: userShiftStartTime || GENERAL_SHIFT_START,
               shiftEndTime: opAssignedShiftEnd || undefined,
               halfDayShiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
@@ -3055,7 +3059,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const isHolOverride = !!row.isHolidayOverride;
 
         if (isHoliday && !isHolOverride) {
-          if (row.startTime || row.endTime || row.totalMinutes > 0 || row.isDaysPayment || row.halfDaySession) {
+          if (
+            row.startTime ||
+            row.endTime ||
+            row.totalMinutes > 0 ||
+            row.isDaysPayment ||
+            row.halfDaySession ||
+            (row.opAmount || 0) > 0 ||
+            row.opApprovedByManager
+          ) {
             return {
               ...row,
               startTime: '',
@@ -3065,6 +3077,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               totalMinutes: 0,
               totalFormatted: '',
               isDaysPayment: false,
+              daysPaymentAmount: 0,
+              opAmount: 0,
+              opMultiplier: undefined,
+              opApprovedByManager: false,
               halfDaySession: null,
               halfDayLeaveType: undefined,
             };
@@ -3189,13 +3205,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const dow = row.dayOfWeek || getDayOfWeek(dateKey);
         const isOther = dow === 'Sat' || dow === 'Sun' || isRowHoliday(row);
         if (isOther) {
-          if (row.halfDaySession || row.halfDayLeaveType || row.halfDayReason) {
+          if (
+            row.halfDaySession ||
+            row.halfDayLeaveType ||
+            row.halfDayReason ||
+            (isOpClaim && row.opApprovedByManager)
+          ) {
             changed = true;
             return {
               ...row,
               halfDaySession: null,
               halfDayLeaveType: undefined,
               halfDayReason: undefined,
+              ...(isOpClaim ? { opApprovedByManager: false } : {}),
             };
           }
           return row;
@@ -3720,7 +3742,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         } else if (val.isDuplicateDate) {
           setValidationError(`${dayLabel}: Date ${r.date} is duplicated on another row.`);
         } else if (val.isHolidayNotOverridden) {
-          setValidationError(`${dayLabel}: Enable "I worked on this holiday" to log hours, or clear the times.`);
+          setValidationError(
+            `${dayLabel}: ${val.friendlyMessage || 'Tick "I worked on this holiday" to log hours, or clear the times.'}`
+          );
         } else if (val.isSatShortHours) {
           setValidationError(
             `${dayLabel}: Saturday Day's Pay requires at least 6 hours worked, or enter Time In & Time Out for hourly OT.`
@@ -4816,7 +4840,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   ) : (
                     <>No shift assigned &bull; Weekday OP calculates on full worked duration</>
                   )}
-                  {' '}&bull; 15-min steps &bull; No limit (&gt;2h requires Manager approval) &bull; Same morning late deductions, Late/Early Dep. quota &amp; leave rules as OT.
+                  {' '}&bull; 15-min steps &bull; No limit (weekday &gt;2h requires Manager approval; weekends/holidays no approval needed) &bull; Same morning late deductions, Late/Early Dep. quota &amp; leave rules as OT.
                 </p>
               </div>
             </div>
@@ -5875,50 +5899,73 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                           );
                         })()}
 
-                        {/* Holiday Banner */}
-                        {!isLeave && isHol && (
-                          <div
-                            className={`p-2.5 rounded-xl border text-xs space-y-1.5 transition ${
-                              row.isHolidayOverride
-                                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
-                                : 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-bold truncate">
-                                {row.holidayName || holidayInfo?.name || (isSun ? 'Sunday' : 'Public Holiday')}
-                              </p>
-                              <p className="text-[10px] opacity-85">
-                                {row.isHolidayOverride
-                                  ? isDaysPayOnlyNonWorking
-                                    ? "Worked on holiday — Day's Pay (No OT hours)"
-                                    : 'Worked on holiday — enter duties & times below'
-                                  : "Holiday off-day (won't print on sheet)"}
-                              </p>
-                            </div>
-                            <label className="flex items-center gap-2 pt-1 border-t border-black/10 dark:border-white/10 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={!!row.isHolidayOverride}
-                                onChange={() => toggleHolidayOverride(index)}
-                                className="w-3.5 h-3.5 rounded text-amber-600 focus:ring-amber-500 border-amber-400 cursor-pointer"
-                              />
-                              <span className="text-[11px] font-bold">
-                                {row.isHolidayOverride
-                                  ? isOpClaim
-                                    ? 'Claiming Holiday OP (Active)'
+                        {/* Sunday / Holiday Banner */}
+                        {!isLeave && isHol && (() => {
+                          const isPlainSunday = isSun && !holidayInfo;
+                          return (
+                            <div
+                              className={`p-2.5 rounded-xl border text-xs space-y-1.5 transition ${
+                                row.isHolidayOverride
+                                  ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+                                  : 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-bold truncate">
+                                  {row.holidayName || holidayInfo?.name || (isSun ? 'Sunday' : 'Public Holiday')}
+                                </p>
+                                <p className="text-[10px] opacity-85">
+                                  {row.isHolidayOverride
+                                    ? isOpClaim
+                                      ? isPlainSunday
+                                        ? 'Worked on Sunday — enter duties & times below (1.5× OP, no manager approval needed)'
+                                        : 'Worked on holiday — enter duties & times below (1.5× OP, no manager approval needed)'
+                                      : isDaysPayOnlyNonWorking
+                                      ? isPlainSunday
+                                        ? "Worked on Sunday — Day's Pay (No OT hours)"
+                                        : "Worked on holiday — Day's Pay (No OT hours)"
+                                      : isPlainSunday
+                                      ? 'Worked on Sunday — enter duties & times below'
+                                      : 'Worked on holiday — enter duties & times below'
+                                    : isPlainSunday
+                                    ? "Sunday off-day (won't print on sheet)"
+                                    : "Holiday off-day (won't print on sheet)"}
+                                </p>
+                              </div>
+                              <label className="flex items-center gap-2 pt-1 border-t border-black/10 dark:border-white/10 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={!!row.isHolidayOverride}
+                                  onChange={() => toggleHolidayOverride(index)}
+                                  className="w-3.5 h-3.5 rounded text-amber-600 focus:ring-amber-500 border-amber-400 cursor-pointer"
+                                />
+                                <span className="text-[11px] font-bold">
+                                  {row.isHolidayOverride
+                                    ? isOpClaim
+                                      ? isPlainSunday
+                                        ? 'Claiming Sunday OP (Active)'
+                                        : 'Claiming Holiday OP (Active)'
+                                      : isDaysPayOnlyNonWorking
+                                      ? "Claiming Day's Pay (Active)"
+                                      : isPlainSunday
+                                      ? 'Claiming Sunday OT (Active)'
+                                      : 'Claiming Holiday OT (Active)'
+                                    : isOpClaim
+                                    ? isPlainSunday
+                                      ? 'I worked on this Sunday — Claim OP'
+                                      : 'I worked on this holiday — Claim OP'
                                     : isDaysPayOnlyNonWorking
-                                    ? "Claiming Day's Pay (Active)"
-                                    : 'Claiming Holiday OT (Active)'
-                                  : isOpClaim
-                                  ? 'I worked on this holiday — Claim OP'
-                                  : isDaysPayOnlyNonWorking
-                                  ? "I worked on this holiday — Claim Day's Pay"
-                                  : 'I worked on this holiday — Claim OT'}
-                              </span>
-                            </label>
-                          </div>
-                        )}
+                                    ? isPlainSunday
+                                      ? "I worked on this Sunday — Claim Day's Pay"
+                                      : "I worked on this holiday — Claim Day's Pay"
+                                    : isPlainSunday
+                                    ? 'I worked on this Sunday — Claim OT'
+                                    : 'I worked on this holiday — Claim OT'}
+                                </span>
+                              </label>
+                            </div>
+                          );
+                        })()}
 
                         {/* 2 & 3. Duties + Times */}
                         {!isLeave && (
@@ -5970,7 +6017,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 }}
                                 placeholder={
                                   isHol && !row.isHolidayOverride
-                                    ? 'Tick "I worked on this holiday" above to edit'
+                                    ? isSun && !holidayInfo
+                                      ? 'Tick "I worked on this Sunday" above to edit'
+                                      : 'Tick "I worked on this holiday" above to edit'
                                     : isSat && !isOpClaim
                                     ? 'Saturday Duty...'
                                     : 'Enter duties performed...'
@@ -6235,9 +6284,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                 );
                               })()}
 
-                              {/* OP > 2 Hours Manager Approval Gate */}
+                              {/* Weekday OP > 2 Hours Manager Approval Gate (Weekends & Holidays excluded) */}
                               {isOpClaim &&
-                                !(isHol && !row.isHolidayOverride) &&
+                                !isOther &&
                                 (row.totalMinutes || 0) > OP_MANAGER_APPROVAL_THRESHOLD_MINUTES && (
                                   <div
                                     className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 flex-wrap transition ${
@@ -6256,8 +6305,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                       </span>
                                       <span className="font-semibold">
                                         {row.opApprovedByManager
-                                          ? `Manager approved (${formatMinutesToTime(row.totalMinutes || 0, otDisplayFormat)} OP)`
-                                          : 'Over 02:00h OP — Manager approval required'}
+                                          ? `Manager approved (${formatMinutesToTime(row.totalMinutes || 0, otDisplayFormat)} weekday OP)`
+                                          : 'Over 02:00h weekday OP — Manager approval required'}
                                       </span>
                                     </div>
                                     <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer select-none shrink-0">
@@ -6765,6 +6814,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   label: 'Total Allowance Amount',
                   value: `Rs. ${opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                 },
+                ...rows
+                  .filter(r => r.isHolidayOverride && (r.startTime || r.endTime || r.totalWorkMinutes > 0))
+                  .map(r => ({
+                    label: `${r.dayOfWeek === 'Sun' && !holidayMap.has(r.date) ? 'Sunday' : 'Holiday'} Worked (${r.date})`,
+                    value: `${r.totalFormatted || '00:00'} OP (1.5×)`,
+                    showCaution: true,
+                  })),
               ]
             : [
                 { label: 'Claimant Name', value: employeeName },
@@ -6809,6 +6865,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   label: 'Total Allowance Amount',
                   value: `Rs. ${opSummary.totalAmountRs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
                 },
+                ...rows
+                  .filter(r => r.isHolidayOverride && (r.startTime || r.endTime || r.totalWorkMinutes > 0))
+                  .map(r => ({
+                    label: `${r.dayOfWeek === 'Sun' && !holidayMap.has(r.date) ? 'Sunday' : 'Holiday'} Worked (${r.date})`,
+                    value: `${r.totalFormatted || '00:00'} OP (1.5×)`,
+                    showCaution: true,
+                  })),
               ]
             : [
                 { label: 'Claimant', value: employeeName },
@@ -6849,21 +6912,34 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isOpen={isSundayReviewModalOpen}
         onClose={() => setIsSundayReviewModalOpen(false)}
         onConfirm={handleConfirmSundayReview}
-        title={isDaysPayOnlyNonWorking ? "Review Sunday / Holiday Day's Pay" : 'Review Sunday / Holiday Overtime'}
+        title={
+          isOpClaim
+            ? 'Review Sunday / Holiday Out of Pocket'
+            : isDaysPayOnlyNonWorking
+            ? "Review Sunday / Holiday Day's Pay"
+            : 'Review Sunday / Holiday Overtime'
+        }
         message={
-          isDaysPayOnlyNonWorking
+          isOpClaim
+            ? 'You ticked "I worked on this Sunday / holiday" for the date(s) below. Weekend and holiday OP calculates at 1.5× without requiring manager approval—please confirm these entries before continuing.'
+            : isDaysPayOnlyNonWorking
             ? "You have entered work hours on Sunday or a Holiday date. Your locked designation claims Day's Pay only (no OT hours) for these dates—please confirm authorization before continuing."
             : 'You have entered work hours on Sunday or a Holiday date. Please review and confirm that Sunday/Holiday overtime was officially authorized before generating the claim.'
         }
-        confirmText="Confirm Authorization & Continue"
+        confirmText={isOpClaim ? 'Confirm & Continue' : 'Confirm Authorization & Continue'}
         cancelText="Review & Modify Entries"
         variant="warning"
-        details={sundayRowsToReview.map(r => ({
-          label: `${r.date} (${r.isHoliday ? 'Holiday' : r.dayOfWeek})`,
-          value: isDaysPayOnlyNonWorking || (r.totalMinutes || 0) === 0
-            ? `Worked: ${r.startTime} – ${r.endTime} (Day's Pay Only${r.reason ? ` • ${r.reason}` : ''})`
-            : `Worked: ${r.startTime} – ${r.endTime} (OT: ${r.totalFormatted || '00:00'}${r.reason ? ` • ${r.reason}` : ''})`,
-        }))}
+        details={sundayRowsToReview.map(r => {
+          const isPlainSun = (r.dayOfWeek || getDayOfWeek(r.date)) === 'Sun' && !holidayMap.has(r.date);
+          return {
+            label: `${r.date} (${isPlainSun ? 'Sunday' : r.holidayName || holidayMap.get(r.date)?.name || 'Holiday'})`,
+            value: isOpClaim
+              ? `Worked: ${r.startTime} – ${r.endTime} (OP: ${r.totalFormatted || '00:00'} • 1.5×${r.reason ? ` • ${r.reason}` : ''})`
+              : isDaysPayOnlyNonWorking || (r.totalMinutes || 0) === 0
+              ? `Worked: ${r.startTime} – ${r.endTime} (Day's Pay Only${r.reason ? ` • ${r.reason}` : ''})`
+              : `Worked: ${r.startTime} – ${r.endTime} (OT: ${r.totalFormatted || '00:00'}${r.reason ? ` • ${r.reason}` : ''})`,
+          };
+        })}
       />
 
       {/* Default Reasons Configuration Modal */}

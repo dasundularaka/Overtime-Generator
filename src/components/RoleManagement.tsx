@@ -476,7 +476,7 @@ export const RoleManagement: React.FC = () => {
                       </div>
                     </div>
                     <p className="text-[10px] text-amber-800/90 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-relaxed">
-                      +1h after assigned shift end &bull; 15-min steps &bull; No limit (&gt;2h needs Manager approval).
+                      +1h after assigned shift end &bull; 15-min steps &bull; No limit (weekday &gt;2h needs Manager approval; wknd/hol excluded).
                     </p>
                   </div>
                 </div>
@@ -843,7 +843,7 @@ export const RoleManagement: React.FC = () => {
                   </div>
 
                   <p className="text-[11px] text-amber-800 dark:text-amber-200/80 hc-dark:text-neutral-300 leading-relaxed">
-                    Weekdays: OP calculates after <strong>1 hour</strong> past assigned shift end (hours &times; OP rate). Weekends &amp; holidays: hours &times; OP rate &times; 1.5. Calculated in 15-minute steps with no daily limit; over 2 hours requires Manager approval. Day&apos;s Pay is never allocated for OP.
+                    Weekdays: OP calculates after <strong>1 hour</strong> past assigned shift end (hours &times; OP rate). Weekends &amp; holidays: hours &times; OP rate &times; 1.5. Calculated in 15-minute steps with no daily limit; weekday OP over 2 hours requires Manager approval (no approval needed on weekends &amp; holidays). Day&apos;s Pay is never allocated for OP.
                   </p>
                 </div>
               )}

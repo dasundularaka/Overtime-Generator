@@ -220,11 +220,11 @@ export interface OvertimeRow {
   daysPaymentAmount?: number; // amount paid for this day (OT Day's Pay / legacy OP rows)
   opAmount?: number; // Auto-calculated Out of Pocket amount (Rs.): hours * opRate * (1 or 1.5)
   opMultiplier?: 1 | 1.5; // 1 for working weekdays, 1.5 for weekends & holidays
-  opApprovedByManager?: boolean; // Required manager approval tickbox when OP exceeds 02:00 hours (> 120 mins)
+  opApprovedByManager?: boolean; // Required manager approval tickbox when weekday OP exceeds 02:00 hours (> 120 mins); not needed on weekends/holidays
   reason: string;
   specialAssignmentHours?: string;
   isSpecialAssignment?: boolean; // When ticked, special assigned OT has no limit
-  isHolidayOverride?: boolean; // When ticked, user can enter in/out times and claim OT on holidays
+  isHolidayOverride?: boolean; // When ticked, user can enter in/out times and claim OT or OP on Sundays/holidays
   nonWorkingDayOtMinutes?: number;
   approvedBy?: string;
   approvedByManager?: boolean; // Required manager approval tickbox for Late (08:16-08:30) or Early Dep. (15:16-16:44)
