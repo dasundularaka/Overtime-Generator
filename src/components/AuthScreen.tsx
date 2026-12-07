@@ -23,6 +23,13 @@ import { formatPfNumber } from '../utils/pfHelper';
 import { ClockLogo } from './ClockLogo';
 import { PageTransitionOverlay } from './PageTransitionOverlay';
 import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
+import {
+  notifyLoginFailed,
+  notifyOtpSent,
+  notifyOtpValidated,
+  notifyPasswordResetSuccess,
+  notifyValidationFailed,
+} from '../utils/appNotifications';
 
 type ResetModalStep = 'request' | 'otp' | 'new_password' | 'done';
 type OtpCheckState = 'idle' | 'checking' | 'verified' | 'error';
@@ -100,20 +107,23 @@ export const AuthScreen: React.FC = () => {
   const joinedOtp = otpDigits.join('');
 
   useEffect(() => {
-    if (localError) showIslandError(localError, 'Sign-In Error');
-  }, [localError]);
+    if (localError && localError !== authError) {
+      notifyLoginFailed(localError);
+    }
+  }, [localError, authError]);
 
   useEffect(() => {
     if (localSuccess) showIslandSuccess(localSuccess);
   }, [localSuccess]);
 
   useEffect(() => {
-    if (resetErrorMessage) showIslandError(resetErrorMessage, 'Reset Error');
-  }, [resetErrorMessage]);
-
-  useEffect(() => {
-    if (resetSuccessMessage) showIslandSuccess(resetSuccessMessage, 'Password Reset');
-  }, [resetSuccessMessage]);
+    if (!resetErrorMessage) return;
+    if (resetStep === 'otp') {
+      notifyValidationFailed(resetErrorMessage);
+    } else {
+      showIslandError(resetErrorMessage, 'Reset Error');
+    }
+  }, [resetErrorMessage, resetStep]);
 
   // Clear pending timeout on unmount
   useEffect(() => {
@@ -231,6 +241,10 @@ export const AuthScreen: React.FC = () => {
       setNewResetPassword('');
       setConfirmResetPassword('');
       setResetStep('otp');
+      notifyOtpSent({
+        destination: email ? maskEmailAddress(email) : undefined,
+        expiresMinutes: Math.round(OTP_EXPIRY_SECONDS / 60),
+      });
     } catch (err: any) {
       setResetErrorMessage(err.message || 'Failed to send verification code email.');
     } finally {
@@ -254,6 +268,11 @@ export const AuthScreen: React.FC = () => {
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
       lastAutoCheckedCodeRef.current = '';
       window.setTimeout(() => otpInputRefs.current[0]?.focus(), 80);
+      notifyOtpSent({
+        destination: email ? maskEmailAddress(email) : undefined,
+        isResend: true,
+        expiresMinutes: Math.round(OTP_EXPIRY_SECONDS / 60),
+      });
     } catch (err: any) {
       setResetErrorMessage(err.message || 'Unable to resend verification code.');
     } finally {
@@ -289,10 +308,10 @@ export const AuthScreen: React.FC = () => {
 
       setVerifiedOtpCode(cleanCode);
       setVerifiedPfNumber(verifiedInfo.pfNumber || '');
-      setVerifiedAccountLabel(
-        `${verifiedInfo.name}${verifiedInfo.pfNumber ? ` (${verifiedInfo.pfNumber})` : ''}`
-      );
+      const acctLabel = `${verifiedInfo.name}${verifiedInfo.pfNumber ? ` (${verifiedInfo.pfNumber})` : ''}`;
+      setVerifiedAccountLabel(acctLabel);
       setOtpCheckState('verified');
+      notifyOtpValidated(acctLabel);
 
       if (transitionTimeoutRef.current) {
         window.clearTimeout(transitionTimeoutRef.current);
@@ -509,11 +528,11 @@ export const AuthScreen: React.FC = () => {
         setIdentifier(loginId);
       }
       setPassword('');
+      const acctSummary = `${completed.name}${completed.pfNumber ? ` (${completed.pfNumber})` : ''}`;
       setResetSuccessMessage(
-        `Your password has been securely updated for ${completed.name}${
-          completed.pfNumber ? ` (${completed.pfNumber})` : ''
-        }. You can now sign in with your new private password.`
+        `Your password has been securely updated for ${acctSummary}. You can now sign in with your new private password.`
       );
+      notifyPasswordResetSuccess({ accountLabel: acctSummary });
       setResetStep('done');
     } catch (err: any) {
       setResetErrorMessage(err?.message || 'Unable to reset password.');

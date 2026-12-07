@@ -54,6 +54,11 @@ import { setOtaUnsavedWork } from '../services/otaUpdateService';
 import { sendSystemNotification } from '../services/notificationService';
 import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 import {
+  notifyAutoSaveToggled,
+  notifyClaimSubmitted,
+  notifyDraftSaved,
+} from '../utils/appNotifications';
+import {
   ClaimRecord,
   OvertimeRow,
   ClaimType,
@@ -583,6 +588,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     try {
       localStorage.setItem('ot_autosave_draft_enabled', String(enabled));
     } catch {}
+    notifyAutoSaveToggled(enabled, effectiveClaimType);
   };
 
   // Rows State
@@ -4533,6 +4539,13 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const timeFormatted = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setLastAutoSaveTime(timeFormatted);
       setHasUnsavedChanges(false);
+      notifyDraftSaved({
+        month: draftClaim.month,
+        year: draftClaim.year,
+        claimType: draftClaim.claimType,
+        timeFormatted,
+        otherUserName: isOtherUserDraft ? draftClaim.employeeName : undefined,
+      });
     } catch (err) {
       console.warn('Draft save notice:', err);
     } finally {
@@ -4849,7 +4862,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           : 'Branch Admin';
       const formMeta = getClaimTypeFormMeta(claim.claimType);
       const isClaimUpdate = isUpdateAction;
-      const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
 
       // Always send in-app System notification to the claimant (even if no email is registered)
       if (claim.userId || claimantProfile?.id) {
@@ -4864,9 +4876,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             : [claim.userId],
           userName: getCallingName(claimantProfile, claim.employeeName || 'Team Member'),
           userBranch: claim.branch || claimantProfile?.branch || '',
-          heading: isClaimUpdate
-            ? `${claimTypeLabel} Claim Updated (${claim.month} ${claim.year})`
-            : `${claimTypeLabel} Claim Submitted (${claim.month} ${claim.year})`,
+          heading: `${claim.month} ${claim.year} Submitted Successfully✅`,
           body: `Claim #${claim.claimNumber} (${formMeta.formCode}) for ${claim.month} ${claim.year} has been ${
             isClaimUpdate ? 'updated' : 'submitted'
           }.\nClaimed Days: ${claimedDaysCount}\nTotal Hours: ${claim.totalHoursFormatted || '00:00'}\nTotal Amount: ${totalAmountFormatted}${
@@ -4874,6 +4884,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           }\nSubmitted By: ${submittedByRole}`,
           priority: 'medium',
           eventType: 'claim_submission',
+          suppressIslandPopup: Boolean(isSelfClaim),
         });
       }
 
@@ -4904,12 +4915,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         })().catch(() => {});
       }
 
-      if (isOtherUserClaim) {
-        showIslandSuccess(
-          `${claimTypeLabel} claim #${claim.claimNumber} ${isClaimUpdate ? 'updated' : 'submitted'} and saved to ${claim.employeeName}'s account.`,
-          'Saved to User'
-        );
-      }
+      notifyClaimSubmitted({
+        month: claim.month,
+        year: claim.year,
+        claimNumber: claim.claimNumber,
+        claimType: claim.claimType,
+        totalHours: claim.totalHoursFormatted || '00:00',
+        totalAmount: totalAmountFormatted,
+        isUpdate: isClaimUpdate,
+        otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
+      });
 
       // Lock the submitted claim in place and keep all month rows (including attended no-OT/OP & leaves) sorted chronologically
       setActiveClaimId(claim.id);
@@ -5107,7 +5122,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }, 10000);
 
       const isOtherUserClaim = Boolean(claim.userId && !adminOwnIds.has(claim.userId));
-      const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
 
       // Save finalized submitted claim (skip localStorage write when admin submits on behalf of another user)
       if (isOtherUserClaim) {
@@ -5148,17 +5162,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         },
       });
 
-      if (isOtherUserClaim) {
-        showIslandSuccess(
-          `${claimTypeLabel} PDF downloaded & claim #${claim.claimNumber} saved to ${claim.employeeName}'s account.`,
-          'Saved to User'
-        );
-      } else {
-        showIslandSuccess(
-          `${claimTypeLabel} PDF downloaded & claim #${claim.claimNumber} submitted.`,
-          'Claim Saved'
-        );
-      }
+      const exportedAmountFormatted = `Rs. ${Number(claim.totalOtPayment || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+      notifyClaimSubmitted({
+        month: claim.month,
+        year: claim.year,
+        claimNumber: claim.claimNumber,
+        claimType: claim.claimType,
+        totalHours: claim.totalHoursFormatted || '00:00',
+        totalAmount: exportedAmountFormatted,
+        isUpdate: canOverwriteTarget,
+        isPdfDownloaded: true,
+        otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
+      });
 
       // Lock submitted claim in place & preserve full month rows sorted chronologically
       setActiveClaimId(claim.id);

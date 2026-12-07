@@ -48,6 +48,9 @@ const APP_RELEASE_DOC_ID = 'appRelease';
 const TAB_RESTORE_KEY = 'ot_ota_restore_tab';
 const LAST_RELOADED_VERSION_KEY = 'ot_ota_last_reloaded_version';
 const LAST_RELOADED_AT_KEY = 'ot_ota_last_reloaded_at';
+const LAST_SEEN_VERSION_KEY = 'ot_ota_last_seen_version';
+const JUST_UPDATED_VERSION_KEY = 'ot_ota_just_updated_version';
+const JUST_UPDATED_NOTES_KEY = 'ot_ota_just_updated_notes';
 const RELOAD_COOLDOWN_MS = 25000;
 const FALLBACK_POLL_INTERVAL_MS = 60000;
 
@@ -116,6 +119,49 @@ export function consumeRestoredTabAfterOta(): string | null {
   } catch {
     // ignore storage access issues
   }
+  return null;
+}
+
+export function consumeCompletedOtaUpdate(): { version: string; releaseNotes?: string | null } | null {
+  const currentVersion = APP_BUILD_INFO.version;
+  try {
+    const flaggedVersion = sessionStorage.getItem(JUST_UPDATED_VERSION_KEY);
+    const flaggedNotes = sessionStorage.getItem(JUST_UPDATED_NOTES_KEY);
+    if (flaggedVersion) {
+      sessionStorage.removeItem(JUST_UPDATED_VERSION_KEY);
+      sessionStorage.removeItem(JUST_UPDATED_NOTES_KEY);
+      if (currentVersion && currentVersion !== 'dev-local') {
+        try {
+          localStorage.setItem(LAST_SEEN_VERSION_KEY, currentVersion);
+        } catch {
+          // ignore localStorage issues
+        }
+      }
+      return {
+        version: currentVersion !== 'dev-local' ? currentVersion : flaggedVersion,
+        releaseNotes: flaggedNotes ? flaggedNotes : null,
+      };
+    }
+  } catch {
+    // ignore sessionStorage issues
+  }
+
+  try {
+    if (!currentVersion || currentVersion === 'dev-local') {
+      return null;
+    }
+    const previousVersion = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (previousVersion && previousVersion !== 'dev-local' && previousVersion !== currentVersion) {
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, currentVersion);
+      return { version: currentVersion };
+    }
+    if (!previousVersion) {
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, currentVersion);
+    }
+  } catch {
+    // ignore localStorage issues
+  }
+
   return null;
 }
 
@@ -210,6 +256,8 @@ export async function applyOtaUpdate(): Promise<void> {
         sessionStorage.setItem(TAB_RESTORE_KEY, currentTab);
       }
     }
+    sessionStorage.setItem(JUST_UPDATED_VERSION_KEY, targetVersion);
+    sessionStorage.setItem(JUST_UPDATED_NOTES_KEY, state.releaseNotes || '');
   } catch {
     // ignore sessionStorage error
   }

@@ -29,7 +29,8 @@ import { collection, getDocs, onSnapshot, doc, setDoc, updateDoc, deleteDoc, del
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { sendSystemNotification } from '../services/notificationService';
-import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
+import { showIslandError } from '../utils/dynamicIslandBus';
+import { notifyOtpSent, notifyPasswordResetSuccess } from '../utils/appNotifications';
 import { UserProfile, UserRole, ClaimType } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getAssignedTemplateIdsForClaimType, getClaimTypeFormMeta } from '../utils/defaultTemplate';
@@ -234,10 +235,6 @@ export const UserManagement: React.FC = () => {
   useEffect(() => {
     if (passwordError) showIslandError(passwordError, 'Password Error');
   }, [passwordError]);
-
-  useEffect(() => {
-    if (passwordSuccess) showIslandSuccess(passwordSuccess, 'Password Updated');
-  }, [passwordSuccess]);
 
   const findMatchedRole = (rId?: string, desig?: string): RoleRate | undefined => {
     if (rId) {
@@ -1084,6 +1081,7 @@ export const UserManagement: React.FC = () => {
         setPasswordSuccess(
           `Modern password reset OTP email (6-digit verification code) dispatched via Make to ${sentTo}!`
         );
+        notifyOtpSent({ destination: sentTo, expiresMinutes: 15 });
 
         // Record administrative audit log
         await recordAuditLog({
@@ -1176,6 +1174,11 @@ export const UserManagement: React.FC = () => {
             : `Custom password applied for ${passwordModalUser.name}. User will be prompted to update it upon login.${makeEmailNote}`
         );
 
+        notifyPasswordResetSuccess({
+          accountLabel: passwordModalUser.name,
+          isAdminReset: true,
+        });
+
         // Send in-app System notification to the affected user
         const adminResetTime = new Date().toLocaleString('en-US', {
           dateStyle: 'medium',
@@ -1185,7 +1188,7 @@ export const UserManagement: React.FC = () => {
           userId: passwordModalUser.id,
           userName: getCallingName(passwordModalUser, 'Team Member'),
           userBranch: passwordModalUser.branch || '',
-          heading: 'Password Reset by Administrator',
+          heading: 'Password Reset Successfully✅',
           body:
             pendingPasswordTarget.type === 'employeeNumber'
               ? `An administrator reset your password to your default PF Number on ${adminResetTime}. You will be asked to choose a new password on your next sign-in.`

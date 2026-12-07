@@ -1,9 +1,29 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { WifiOff } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { notifyBackOnline, notifyOffline } from '../utils/appNotifications';
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const prevOnlineRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (prevOnlineRef.current === null) {
+      prevOnlineRef.current = isOnline;
+      if (!isOnline) {
+        notifyOffline();
+      }
+      return;
+    }
+
+    if (prevOnlineRef.current && !isOnline) {
+      notifyOffline();
+    } else if (!prevOnlineRef.current && isOnline) {
+      notifyBackOnline();
+    }
+
+    prevOnlineRef.current = isOnline;
+  }, [isOnline]);
 
   if (isOnline) return null;
 

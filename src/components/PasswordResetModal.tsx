@@ -15,7 +15,8 @@ import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { formatPfNumber } from '../utils/pfHelper';
 import { getCallingName } from '../utils/userNameHelper';
-import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
+import { showIslandError } from '../utils/dynamicIslandBus';
+import { notifyPasswordResetSuccess } from '../utils/appNotifications';
 
 interface PasswordResetModalProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
   }, [error]);
 
   useEffect(() => {
-    if (success) showIslandSuccess('Password updated successfully.', 'Password Changed');
+    if (success) notifyPasswordResetSuccess({ isSelfChange: true });
   }, [success]);
 
   if (!isOpen) return null;
@@ -205,7 +206,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
             </div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black">Password Updated Successfully!</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 hc-light:text-black">
-              Redirecting you to your Overtime Claim dashboard...
+              Redirecting you to your {userProfile?.claimType === 'OP' ? 'Out of Pocket' : 'Overtime'} Claim dashboard...
             </p>
           </div>
         ) : (

@@ -843,6 +843,8 @@ export interface SendSystemNotificationInput {
   body: string;
   priority?: NotificationPriority;
   eventType?: SystemNotificationEventType;
+  /** Suppresses the live Dynamic Island popup in the current browser session when a rich local toast was already emitted */
+  suppressIslandPopup?: boolean;
 }
 
 /**
@@ -903,6 +905,24 @@ export async function sendSystemNotification(
     expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
   });
 
+  // Optionally suppress duplicate Dynamic Island popup in THIS browser session
+  // (the notification still appears immediately in the Notification Center inbox & unread counter)
+  if (input.suppressIslandPopup) {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        targetUserIds.forEach((uid) => {
+          const key = `ot_shown_island_${uid}`;
+          const raw = window.sessionStorage.getItem(key);
+          const existing = raw ? JSON.parse(raw) : [];
+          const next = Array.from(new Set([...(Array.isArray(existing) ? existing : []), id])).slice(-200);
+          window.sessionStorage.setItem(key, JSON.stringify(next));
+        });
+      }
+    } catch {
+      // ignore sessionStorage errors
+    }
+  }
+
   // Immediate optimistic update for instant Dynamic Island popup + unread counter sync
   const baseList =
     sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
@@ -910,7 +930,7 @@ export async function sendSystemNotification(
     [record, ...baseList.filter((item) => item.id !== id)],
     false
   );
-  broadcastSharedNotifications(optimisticNext, [record]);
+  broadcastSharedNotifications(optimisticNext, input.suppressIslandPopup ? [] : [record]);
 
   try {
     await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(record));

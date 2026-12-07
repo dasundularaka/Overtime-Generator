@@ -25,10 +25,13 @@ import { NotificationCenter } from './components/NotificationCenter';
 import { MyProfilePage } from './components/MyProfilePage';
 import { LiveNotificationToast } from './components/LiveNotificationToast';
 import {
+  consumeCompletedOtaUpdate,
   consumeRestoredTabAfterOta,
   initOtaUpdater,
   registerOtaTabProvider,
 } from './services/otaUpdateService';
+import { subscribeToHolidays } from './services/holidayService';
+import { notifyAppUpdateCompleted, notifyTodayHoliday } from './utils/appNotifications';
 import { getCallingName } from './utils/userNameHelper';
 import { ScreenAnimationsOverlay } from './components/ScreenAnimationsOverlay';
 import { testFirestoreAnimationConnection } from './services/animationSettingsService';
@@ -274,6 +277,97 @@ function AppContent() {
   const isAuthenticatedMainView = Boolean(
     !isLoggingOut && isInitialReady && currentUser && !needsPasswordReset
   );
+
+  // Notify once when an OTA app update has just finished applying
+  const pendingCompletedUpdateRef = useRef<{ version: string; releaseNotes?: string | null } | null>(null);
+  const hasCheckedCompletedUpdateRef = useRef(false);
+  useEffect(() => {
+    if (!isInitialReady) return;
+    if (!hasCheckedCompletedUpdateRef.current) {
+      hasCheckedCompletedUpdateRef.current = true;
+      pendingCompletedUpdateRef.current = consumeCompletedOtaUpdate();
+    }
+    const completed = pendingCompletedUpdateRef.current;
+    if (!completed) return;
+
+    const timer = setTimeout(() => {
+      if (!pendingCompletedUpdateRef.current) return;
+      const payload = pendingCompletedUpdateRef.current;
+      pendingCompletedUpdateRef.current = null;
+      notifyAppUpdateCompleted(payload);
+    }, 320);
+
+    return () => clearTimeout(timer);
+  }, [isInitialReady]);
+
+  // Notify once per session when today matches a registered holiday
+  useEffect(() => {
+    if (!isAuthenticatedMainView) return;
+    const uid = userProfile?.id || currentUser?.uid || 'guest';
+    const storageKey = `ot_holiday_island_shown_${uid}`;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+
+    const readShownSet = (): Set<string> => {
+      try {
+        const raw = sessionStorage.getItem(storageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        return new Set();
+      }
+    };
+
+    const persistShownKey = (key: string) => {
+      try {
+        const next = readShownSet();
+        next.add(key);
+        sessionStorage.setItem(storageKey, JSON.stringify(Array.from(next).slice(-20)));
+      } catch {
+        // ignore sessionStorage error
+      }
+    };
+
+    const unsub = subscribeToHolidays((holidays) => {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      const todayMonthDay = `${mm}-${dd}`;
+
+      const todaysHolidays = holidays.filter((h) => {
+        if (!h || !h.date || !h.name) return false;
+        if (h.date === todayStr) return true;
+        return Boolean(h.isRecurringYearly && h.date.length >= 10 && h.date.slice(5, 10) === todayMonthDay);
+      });
+
+      if (todaysHolidays.length === 0) return;
+
+      const shown = readShownSet();
+      todaysHolidays.forEach((h, idx) => {
+        const entryKey = `${todayStr}:${h.id || h.name}`;
+        if (shown.has(entryKey)) return;
+
+        const timer = setTimeout(() => {
+          const latestShown = readShownSet();
+          if (latestShown.has(entryKey)) return;
+          persistShownKey(entryKey);
+          notifyTodayHoliday({
+            holidayName: h.name,
+            description: h.description,
+            claimType: userProfile?.claimType,
+            onOpenCalendar: () => transitionToTab('calendar'),
+          });
+        }, 1200 + idx * 600);
+        timers.push(timer);
+      });
+    });
+
+    return () => {
+      unsub();
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [isAuthenticatedMainView, userProfile?.id, currentUser?.uid, userProfile?.claimType]);
 
   const handleEditClaim = (claim: ClaimRecord) => {
     const isSubmitted = claim.status !== 'draft';

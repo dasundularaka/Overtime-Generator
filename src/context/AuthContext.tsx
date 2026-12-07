@@ -51,7 +51,7 @@ import {
 } from '../services/emailActivityService';
 import { getCallingName } from '../utils/userNameHelper';
 import { sendSystemNotification } from '../services/notificationService';
-import { showIslandError } from '../utils/dynamicIslandBus';
+import { notifyLoginFailed, notifyLoginSuccess } from '../utils/appNotifications';
 
 interface AuthContextType {
   currentUser: FirebaseUser | null;
@@ -108,7 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Surface authentication errors in Dynamic Island
   useEffect(() => {
     if (authError) {
-      showIslandError(authError, 'Sign-In Error');
+      notifyLoginFailed(authError);
     }
   }, [authError]);
 
@@ -380,7 +380,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUserProfile(profile);
       setActiveSession(profile);
 
-      // Send in-app System notification for sign-in
+      // Trigger exact live login success notification in Dynamic Island
+      notifyLoginSuccess({
+        userName: getCallingName(profile, 'Team Member'),
+        claimType: profile.claimType,
+      });
+
+      // Persist in-app System notification for sign-in history (suppress duplicate toast in this tab)
       const googleDeviceSummary = formatClientDeviceSummary();
       const googleLoginTime = new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
@@ -397,6 +403,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }\n\nIf this wasn't you, change your password or notify your administrator immediately.`,
         priority: 'low',
         eventType: 'login',
+        suppressIslandPopup: true,
       });
 
       // Fire automatic login alert email asynchronously (non-blocking)
@@ -827,7 +834,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       });
 
-      // Send in-app System notification for sign-in
+      // Trigger exact live login success notification in Dynamic Island
+      notifyLoginSuccess({
+        userName: getCallingName(finalProfile, 'Team Member'),
+        claimType: finalProfile.claimType,
+      });
+
+      // Persist in-app System notification for sign-in history (suppress duplicate toast in this tab)
       const loginMethodLabel = identifier.includes('@') ? 'Email & Password' : 'PF Number';
       const idDeviceSummary = formatClientDeviceSummary();
       const idLoginTime = new Date().toLocaleString('en-US', {
@@ -845,6 +858,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }\n\nIf this wasn't you, please update your password or contact your administrator.`,
         priority: 'low',
         eventType: 'login',
+        suppressIslandPopup: true,
       });
 
       // Fire automatic login alert email asynchronously (non-blocking)
@@ -1279,10 +1293,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       userId: verified.userId,
       userName: verified.name,
       userBranch: verified.branch || '',
-      heading: 'Password Reset Completed',
+      heading: 'Password Reset Successfully✅',
       body: `Your account password was successfully reset via verification code on ${resetTimeLabel}.\nDevice: ${resetDeviceSummary}\n\nIf you did not perform this change, contact your administrator immediately.`,
       priority: 'high',
       eventType: 'password_change',
+      suppressIslandPopup: true,
     });
 
     if (verified.email) {
@@ -1425,10 +1440,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         extraUserIds: [auth.currentUser?.uid],
         userName: getCallingName(updatedProfile, 'Team Member'),
         userBranch: updatedProfile.branch || '',
-        heading: wasFirstTimeSetup ? 'Password Setup Completed' : 'Password Changed',
-        body: `Your account password was updated on ${pwTimeLabel}.\nDevice: ${pwDeviceSummary}\n\nIf you did not make this change, notify your administrator immediately.`,
+        heading: 'Password Reset Successfully✅',
+        body: `Your account password was ${wasFirstTimeSetup ? 'set up' : 'updated'} on ${pwTimeLabel}.\nDevice: ${pwDeviceSummary}\n\nIf you did not make this change, notify your administrator immediately.`,
         priority: 'high',
         eventType: 'password_change',
+        suppressIslandPopup: true,
       });
 
       if (updatedProfile.email) {
