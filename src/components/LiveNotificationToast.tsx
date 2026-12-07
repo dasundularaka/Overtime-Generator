@@ -616,9 +616,29 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
     const item = activeEntry.item;
     const visuals = getToneVisuals(item.tone);
     const ToneIcon = visuals.Icon;
-    const hasSubtitle = Boolean(item.subtitle && item.subtitle.length > 0);
-    const hasLongText =
-      item.title.length > 40 || (hasSubtitle && (item.subtitle?.length || 0) > 36);
+    const linkedNotification = item.notificationId
+      ? allNotifications.find((n) => n.id === item.notificationId) || null
+      : null;
+    const canOpenSavedDetails = Boolean(
+      linkedNotification || (item.notificationId && onOpenNotifications)
+    );
+    const hasLongTitle = item.title.length > 42;
+    const isInteractive = Boolean(canOpenSavedDetails || item.onClick || hasLongTitle);
+
+    const handleBusClick = () => {
+      if (linkedNotification) {
+        dismissCurrent(activeEntry);
+        void openDetails(linkedNotification);
+      } else if (item.notificationId && onOpenNotifications) {
+        dismissCurrent(activeEntry);
+        onOpenNotifications();
+      } else if (item.onClick) {
+        item.onClick();
+        dismissCurrent(activeEntry);
+      } else if (hasLongTitle) {
+        setIsTextExpanded((prev) => !prev);
+      }
+    };
 
     return (
       <div
@@ -629,27 +649,20 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         onMouseLeave={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
         onBlur={() => setIsPaused(false)}
-        onClick={() => {
-          if (item.onClick) {
-            item.onClick();
-            dismissCurrent(activeEntry);
-          } else if (hasLongText || hasSubtitle) {
-            setIsTextExpanded((prev) => !prev);
-          }
-        }}
+        onClick={handleBusClick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            if (item.onClick) {
-              item.onClick();
-              dismissCurrent(activeEntry);
-            } else if (hasLongText || hasSubtitle) {
-              setIsTextExpanded((prev) => !prev);
-            }
+            handleBusClick();
           } else if (e.key === 'Escape') {
             dismissCurrent(activeEntry);
           }
         }}
+        aria-label={
+          canOpenSavedDetails
+            ? `${item.title}. Click to view full description in Notifications.`
+            : item.title
+        }
         className={`pointer-events-auto ${
           isDot ? 'animate-dynamic-island-dot' : ''
         } flex ${
@@ -657,18 +670,14 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         } justify-center overflow-hidden bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
           visuals.borderClass
         } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.52)] backdrop-blur-md ${
-          item.onClick || hasLongText || hasSubtitle ? 'cursor-pointer' : ''
+          isInteractive ? 'cursor-pointer' : ''
         } select-none focus:outline-hidden focus:ring-2 ${
           visuals.ringClass
         } transition-[min-width,max-width,height,padding,border-radius,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExpanded
             ? `${
-                isTextExpanded
-                  ? 'min-h-[2.75rem]'
-                  : hasSubtitle
-                  ? 'min-h-[2.75rem] py-1.5'
-                  : 'h-10 sm:h-11'
-              } w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,34rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0`
+                isTextExpanded ? 'min-h-[2.75rem]' : 'h-10 sm:h-11'
+              } w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,32rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0`
             : isClosing
             ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
             : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
@@ -684,38 +693,17 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 scale-125 ${visuals.dotClass}`} />
         )}
 
-        {isExpanded && item.label && (
-          <span
-            className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shrink-0 ${
-              visuals.badgeClass
-            } ${isTextExpanded ? 'mt-0.5' : ''}`}
-          >
-            {item.label}
-          </span>
-        )}
-
-        <div
-          className={`min-w-0 transition-opacity duration-200 ${
-            isExpanded ? 'opacity-100 flex-1 delay-75' : 'opacity-0 w-0 overflow-hidden'
+        <span
+          className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight transition-opacity duration-200 ${
+            isExpanded
+              ? `opacity-100 flex-1 min-w-0 delay-75 ${
+                  isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
+                }`
+              : 'opacity-0 w-0 overflow-hidden'
           }`}
         >
-          <p
-            className={`text-xs sm:text-[13px] font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight ${
-              isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
-            }`}
-          >
-            {item.title}
-          </p>
-          {item.subtitle && (
-            <p
-              className={`text-[11px] text-slate-300 hc-amber:text-amber-200 hc-light:text-black/80 leading-tight mt-0.5 ${
-                isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
-              }`}
-            >
-              {item.subtitle}
-            </p>
-          )}
-        </div>
+          {item.title}
+        </span>
 
         {isExpanded && item.actionLabel && item.onAction && (
           <button

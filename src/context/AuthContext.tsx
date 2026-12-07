@@ -50,7 +50,10 @@ import {
   subscribeToEmailActivitySettings,
 } from '../services/emailActivityService';
 import { getCallingName } from '../utils/userNameHelper';
-import { sendSystemNotification } from '../services/notificationService';
+import {
+  generateSystemNotificationId,
+  sendSystemNotification,
+} from '../services/notificationService';
 import { notifyLoginFailed, notifyLoginSuccess } from '../utils/appNotifications';
 
 interface AuthContextType {
@@ -81,7 +84,14 @@ interface AuthContextType {
   verifyPasswordResetTokenOrCode: (params: {
     uidOrIdentifier?: string;
     codeOrToken: string;
-  }) => Promise<{ userId: string; name: string; email: string; pfNumber: string; expiresAt?: string }>;
+  }) => Promise<{
+    userId: string;
+    name: string;
+    email: string;
+    pfNumber: string;
+    branch?: string;
+    expiresAt?: string;
+  }>;
   completePasswordResetWithMake: (params: {
     uidOrIdentifier?: string;
     codeOrToken: string;
@@ -380,30 +390,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUserProfile(profile);
       setActiveSession(profile);
 
-      // Trigger exact live login success notification in Dynamic Island
-      notifyLoginSuccess({
-        userName: getCallingName(profile, 'Team Member'),
-        claimType: profile.claimType,
-      });
-
       // Persist in-app System notification for sign-in history (suppress duplicate toast in this tab)
+      const googleLoginNotifId = generateSystemNotificationId();
       const googleDeviceSummary = formatClientDeviceSummary();
       const googleLoginTime = new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       });
+      const googleCallingName = getCallingName(profile, 'Team Member');
       void sendSystemNotification({
+        id: googleLoginNotifId,
         userId: profile.id || cred.user.uid,
         extraUserIds: [cred.user.uid],
-        userName: getCallingName(profile, 'Team Member'),
+        userName: googleCallingName,
         userBranch: profile.branch || '',
-        heading: 'New Sign-In Detected',
-        body: `You signed in via Google on ${googleLoginTime}.\nDevice: ${googleDeviceSummary}${
+        heading: 'Access Granted 🛡️ Loading Data...',
+        body: `Welcome back, ${googleCallingName}! You signed in via Google on ${googleLoginTime}.\nDevice: ${googleDeviceSummary}${
           profile.branch ? `\nBranch: ${profile.branch}` : ''
         }\n\nIf this wasn't you, change your password or notify your administrator immediately.`,
         priority: 'low',
         eventType: 'login',
         suppressIslandPopup: true,
+      });
+
+      // Trigger heading-only live login success notification in Dynamic Island linked to the saved record
+      notifyLoginSuccess({
+        userName: googleCallingName,
+        claimType: profile.claimType,
+        persist: false,
+        notificationId: googleLoginNotifId,
       });
 
       // Fire automatic login alert email asynchronously (non-blocking)
@@ -686,6 +701,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             candidateProfile.passwordHash !== cleanPass
           ) {
             await fbSignOut(auth).catch(() => {});
+            const failTime = new Date().toLocaleString('en-US', {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            });
+            void sendSystemNotification({
+              userId: candidateProfile.id,
+              userName: getCallingName(candidateProfile, 'Team Member'),
+              userBranch: candidateProfile.branch || '',
+              heading: 'Login Failed❌',
+              body: `An unsuccessful sign-in attempt used an outdated password on ${failTime}.\nMethod: ${
+                isEmailInput ? 'Email & Password' : 'PF Number'
+              }\nDevice: ${formatClientDeviceSummary()}\n\nIf this wasn't you, please review your password security or contact your administrator.`,
+              priority: 'high',
+              eventType: 'login_failed',
+              suppressIslandPopup: true,
+            });
             throw new Error(
               'Invalid password. Please sign in with your newly reset password.'
             );
@@ -726,6 +757,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           cleanPass === 'admin123';
 
         if (!isVerified) {
+          const failTime = new Date().toLocaleString('en-US', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          });
+          void sendSystemNotification({
+            userId: candidateProfile.id,
+            userName: getCallingName(candidateProfile, 'Team Member'),
+            userBranch: candidateProfile.branch || '',
+            heading: 'Login Failed❌',
+            body: `An unsuccessful sign-in attempt occurred on ${failTime} due to an incorrect password.\nMethod: ${
+              isEmailInput ? 'Email & Password' : 'PF Number'
+            }\nDevice: ${formatClientDeviceSummary()}\n\nIf this wasn't you, please change your password or notify your administrator.`,
+            priority: 'high',
+            eventType: 'login_failed',
+            suppressIslandPopup: true,
+          });
           throw new Error(
             'Invalid password. Note: Default first-time password is your PF Number. If you forgot your password, contact your administrator.'
           );
@@ -834,31 +881,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       });
 
-      // Trigger exact live login success notification in Dynamic Island
-      notifyLoginSuccess({
-        userName: getCallingName(finalProfile, 'Team Member'),
-        claimType: finalProfile.claimType,
-      });
-
       // Persist in-app System notification for sign-in history (suppress duplicate toast in this tab)
+      const idLoginNotifId = generateSystemNotificationId();
       const loginMethodLabel = identifier.includes('@') ? 'Email & Password' : 'PF Number';
       const idDeviceSummary = formatClientDeviceSummary();
       const idLoginTime = new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short',
       });
+      const idCallingName = getCallingName(finalProfile, 'Team Member');
       void sendSystemNotification({
+        id: idLoginNotifId,
         userId: finalProfile.id,
         extraUserIds: [auth.currentUser?.uid],
-        userName: getCallingName(finalProfile, 'Team Member'),
+        userName: idCallingName,
         userBranch: finalProfile.branch || '',
-        heading: 'New Sign-In Detected',
-        body: `You signed in with ${loginMethodLabel} on ${idLoginTime}.\nDevice: ${idDeviceSummary}${
+        heading: 'Access Granted 🛡️ Loading Data...',
+        body: `Welcome back, ${idCallingName}! You signed in with ${loginMethodLabel} on ${idLoginTime}.\nDevice: ${idDeviceSummary}${
           finalProfile.branch ? `\nBranch: ${finalProfile.branch}` : ''
         }\n\nIf this wasn't you, please update your password or contact your administrator.`,
         priority: 'low',
         eventType: 'login',
         suppressIslandPopup: true,
+      });
+
+      // Trigger heading-only live login success notification in Dynamic Island linked to the saved record
+      notifyLoginSuccess({
+        userName: idCallingName,
+        claimType: finalProfile.claimType,
+        persist: false,
+        notificationId: idLoginNotifId,
       });
 
       // Fire automatic login alert email asynchronously (non-blocking)
@@ -1083,6 +1135,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
+    if (resolved?.docId) {
+      const otpTime = new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      const requestedLabel =
+        options?.requestedBy === 'admin'
+          ? `Requested by administrator${options?.senderName ? ` (${options.senderName})` : ''}.`
+          : 'Requested via Forgot Password self-service.';
+      void sendSystemNotification({
+        userId: resolved.docId,
+        userName: targetName || 'Team Member',
+        userBranch: targetBranch || '',
+        heading: 'OTP Sent✅',
+        body: `A 6-digit password reset verification code was dispatched to ${targetEmail} on ${otpTime}. Valid for ${expiresInMinutes} minutes.\n${requestedLabel}\nDevice: ${formatClientDeviceSummary()}\n\nIf you did not request this code, contact your administrator immediately.`,
+        priority: 'medium',
+        eventType: 'otp_sent',
+        suppressIslandPopup: true,
+      });
+    }
+
     return targetEmail;
   };
 
@@ -1133,8 +1206,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const p = resolved.profile;
     const targetRef = doc(db, isPfDirectoryFallback ? 'pfDirectory' : 'users', resolved.docId);
 
+    const logOtpValidationFailure = (reasonText: string) => {
+      if (!resolved?.docId || isPfDirectoryFallback) return;
+      const failTime = new Date().toLocaleString('en-US', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      void sendSystemNotification({
+        userId: resolved.docId,
+        userName: getCallingName(p, 'Team Member'),
+        userBranch: (p.branch || '').trim(),
+        heading: 'Validation Failed❌',
+        body: `OTP verification failed on ${failTime}.\nReason: ${reasonText}\nDevice: ${formatClientDeviceSummary()}\n\nIf you did not attempt a password reset, contact your administrator.`,
+        priority: 'high',
+        eventType: 'otp_failed',
+        suppressIslandPopup: true,
+      });
+    };
+
     if (!p.passwordResetCode || !p.passwordResetExpiresAt) {
-      throw new Error('No active verification code found. Please request a new code.');
+      const msg = 'No active verification code found. Please request a new code.';
+      logOtpValidationFailure(msg);
+      throw new Error(msg);
     }
 
     if (Date.now() > Date.parse(p.passwordResetExpiresAt)) {
@@ -1143,7 +1236,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         passwordResetExpiresAt: deleteField(),
         passwordResetAttempts: deleteField(),
       }).catch(() => {});
-      throw new Error('This verification code has expired. Please request a new code.');
+      const msg = 'This verification code has expired. Please request a new code.';
+      logOtpValidationFailure(msg);
+      throw new Error(msg);
     }
 
     const currentAttempts = Number(p.passwordResetAttempts || 0);
@@ -1152,9 +1247,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         passwordResetCode: deleteField(),
         passwordResetExpiresAt: deleteField(),
       }).catch(() => {});
-      throw new Error(
-        'Too many incorrect attempts. For security, this code has been invalidated. Please request a new code.'
-      );
+      const msg =
+        'Too many incorrect attempts. For security, this code has been invalidated. Please request a new code.';
+      logOtpValidationFailure(msg);
+      throw new Error(msg);
     }
 
     if (p.passwordResetCode !== digitsOnly) {
@@ -1171,13 +1267,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }).catch(() => {});
 
       if (remaining === 0) {
-        throw new Error(
-          'Maximum verification attempts reached. This code has been invalidated—please request a new code.'
-        );
+        const msg =
+          'Maximum verification attempts reached. This code has been invalidated—please request a new code.';
+        logOtpValidationFailure(msg);
+        throw new Error(msg);
       }
-      throw new Error(
-        `Incorrect verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
-      );
+      const msg = `Incorrect verification code. ${remaining} attempt${
+        remaining === 1 ? '' : 's'
+      } remaining.`;
+      logOtpValidationFailure(msg);
+      throw new Error(msg);
     }
 
     return {

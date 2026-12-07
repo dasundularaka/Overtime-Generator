@@ -832,9 +832,29 @@ export function subscribeToNotifications(onUpdate: NotificationSubscriber): () =
   };
 }
 
-export type SystemNotificationEventType = 'login' | 'password_change' | 'claim_submission';
+export type SystemNotificationEventType =
+  | 'login'
+  | 'login_failed'
+  | 'password_change'
+  | 'claim_submission'
+  | 'draft_saved'
+  | 'otp_sent'
+  | 'otp_validated'
+  | 'otp_failed'
+  | 'network_offline'
+  | 'network_online'
+  | 'holiday_today'
+  | 'autosave_toggle'
+  | 'app_update';
+
+export function generateSystemNotificationId(): string {
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `sys_${Date.now()}_${rand}`;
+}
 
 export interface SendSystemNotificationInput {
+  /** Optional pre-generated Firestore-safe ID (`^[a-zA-Z0-9_-]{1,64}$`) so Dynamic Island can deep-link to the record */
+  id?: string;
   userId: string;
   extraUserIds?: (string | null | undefined)[];
   userName?: string;
@@ -862,7 +882,7 @@ export async function sendSystemNotification(
 
   if (input.eventType) {
     const now = Date.now();
-    const dedupeKey = `${targetUserIds[0]}::${input.eventType}`;
+    const dedupeKey = `${targetUserIds[0]}::${input.eventType}::${cleanHeading.toLowerCase()}`;
     const lastTs = recentSystemEventMap.get(dedupeKey);
     if (lastTs && now - lastTs < SYSTEM_EVENT_DEDUPE_MS) {
       return null;
@@ -870,8 +890,11 @@ export async function sendSystemNotification(
     recentSystemEventMap.set(dedupeKey, now);
   }
 
-  const rand = Math.random().toString(36).slice(2, 7);
-  const id = `sys_${Date.now()}_${rand}`;
+  const rawProvidedId = (input.id || '').trim();
+  const id =
+    rawProvidedId && rawProvidedId.length <= 64 && /^[a-zA-Z0-9_-]+$/.test(rawProvidedId)
+      ? rawProvidedId
+      : generateSystemNotificationId();
   const nowIso = new Date().toISOString();
   const cleanUserName = (input.userName || 'Staff Member').trim();
   const cleanBranch = (input.userBranch || '').trim();

@@ -51,7 +51,10 @@ import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errors';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
 import { setOtaUnsavedWork } from '../services/otaUpdateService';
-import { sendSystemNotification } from '../services/notificationService';
+import {
+  generateSystemNotificationId,
+  sendSystemNotification,
+} from '../services/notificationService';
 import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
 import {
   notifyAutoSaveToggled,
@@ -4545,6 +4548,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         claimType: draftClaim.claimType,
         timeFormatted,
         otherUserName: isOtherUserDraft ? draftClaim.employeeName : undefined,
+        target: draftClaim.userId
+          ? {
+              userId: draftClaim.userId,
+              extraUserIds: isOtherUserDraft
+                ? undefined
+                : [currentUser?.uid, userProfile?.id],
+              userName: draftClaim.employeeName || getCallingName(userProfile, 'Team Member'),
+              userBranch: draftClaim.branch || userProfile?.branch || '',
+            }
+          : null,
+        persist: Boolean(draftClaim.userId),
+        suppressTargetPopup: true,
       });
     } catch (err) {
       console.warn('Draft save notice:', err);
@@ -4864,12 +4879,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const isClaimUpdate = isUpdateAction;
 
       // Always send in-app System notification to the claimant (even if no email is registered)
+      let savedSubmitNotifId: string | undefined;
       if (claim.userId || claimantProfile?.id) {
         const isSelfClaim =
           claim.userId === currentUser?.uid ||
           claim.userId === userProfile?.id ||
           (claimantProfile?.id && claimantProfile.id === userProfile?.id);
+        const notifId = generateSystemNotificationId();
+        if (isSelfClaim) savedSubmitNotifId = notifId;
         void sendSystemNotification({
+          id: notifId,
           userId: claimantProfile?.id || claim.userId,
           extraUserIds: isSelfClaim
             ? [claim.userId, currentUser?.uid, userProfile?.id]
@@ -4924,6 +4943,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         totalAmount: totalAmountFormatted,
         isUpdate: isClaimUpdate,
         otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
+        persist: false,
+        notificationId: savedSubmitNotifId,
       });
 
       // Lock the submitted claim in place and keep all month rows (including attended no-OT/OP & leaves) sorted chronologically
@@ -5166,6 +5187,37 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}`;
+      const exportFormMeta = getClaimTypeFormMeta(claim.claimType);
+      const exportSubmittedByRole = !isOtherUserClaim
+        ? 'Self'
+        : isSuperAdmin
+        ? 'Super Admin'
+        : 'Branch Admin';
+      let savedExportNotifId: string | undefined;
+      if (claim.userId) {
+        const exportNotifId = generateSystemNotificationId();
+        if (!isOtherUserClaim) savedExportNotifId = exportNotifId;
+        void sendSystemNotification({
+          id: exportNotifId,
+          userId: claim.userId,
+          extraUserIds: isOtherUserClaim
+            ? undefined
+            : [currentUser?.uid, userProfile?.id],
+          userName: claim.employeeName || 'Team Member',
+          userBranch: claim.branch || '',
+          heading: `${claim.month} ${claim.year} Submitted Successfully✅`,
+          body: `Claim #${claim.claimNumber} (${exportFormMeta.formCode}) for ${claim.month} ${claim.year} has been ${
+            canOverwriteTarget ? 'updated' : 'submitted'
+          } and the official PDF (${filename}) was exported.\nTotal Hours: ${
+            claim.totalHoursFormatted || '00:00'
+          }\nTotal Amount: ${exportedAmountFormatted}${
+            claim.branch ? `\nBranch: ${claim.branch}` : ''
+          }\nSubmitted By: ${exportSubmittedByRole}`,
+          priority: 'medium',
+          eventType: 'claim_submission',
+          suppressIslandPopup: !isOtherUserClaim,
+        });
+      }
       notifyClaimSubmitted({
         month: claim.month,
         year: claim.year,
@@ -5176,6 +5228,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isUpdate: canOverwriteTarget,
         isPdfDownloaded: true,
         otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
+        persist: false,
+        notificationId: savedExportNotifId,
       });
 
       // Lock submitted claim in place & preserve full month rows sorted chronologically

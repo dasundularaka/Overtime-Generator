@@ -11,6 +11,8 @@ export interface DynamicIslandInput {
   actionLabel?: string;
   onAction?: () => void;
   onClick?: () => void;
+  /** Optional saved Notification Center document ID to open details on click */
+  notificationId?: string;
 }
 
 export interface DynamicIslandItem {
@@ -24,6 +26,7 @@ export interface DynamicIslandItem {
   actionLabel?: string;
   onAction?: () => void;
   onClick?: () => void;
+  notificationId?: string;
   createdAt: number;
 }
 
@@ -133,6 +136,7 @@ export const showIslandNotification = (input: DynamicIslandInput): string | null
     actionLabel: cleanText(input.actionLabel) || undefined,
     onAction: input.onAction,
     onClick: input.onClick,
+    notificationId: cleanText(input.notificationId) || undefined,
     createdAt: now,
   };
 
