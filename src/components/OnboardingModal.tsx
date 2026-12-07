@@ -10,6 +10,7 @@ import {
   Printer,
   Sparkles,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -26,13 +27,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onGoToDesigner,
   onGoToNewClaim,
 }) => {
+  const { userProfile } = useAuth();
   if (!isOpen) return null;
+
+  const isOpUser = userProfile?.claimType === 'OP';
+  const claimTitle = isOpUser ? 'Out of Pocket' : 'Overtime';
+  const claimLower = isOpUser ? 'out of pocket' : 'overtime';
 
   const steps = [
     {
       num: 1,
       title: 'Upload Official Blank Form',
-      desc: 'In the Template Designer, upload a scanned PNG/JPG or clean PDF copy of your company’s paper overtime claim form. (A high-resolution standard official template is also preloaded ready for immediate testing!)',
+      desc: `In the Template Designer, upload a scanned PNG/JPG or clean PDF copy of your company’s paper ${claimLower} claim form. (A high-resolution standard official template is also preloaded ready for immediate testing!)`,
       icon: Upload,
       color: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
     },
@@ -52,8 +58,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     },
     {
       num: 4,
-      title: 'Create Your Overtime Claims',
-      desc: 'Select an employee, pick the month, and type your daily overtime. The app calculates hours automatically and generates a 100% print-ready A4 PDF with your data placed on the form!',
+      title: `Create Your ${claimTitle} Claims`,
+      desc: `Select an employee, pick the month, and type your daily ${claimLower}. The app calculates hours automatically and generates a 100% print-ready A4 PDF with your data placed on the form!`,
       icon: FileCheck,
       color: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
     },
@@ -77,13 +83,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         <div className="text-center sm:text-left mb-5 sm:mb-6 pr-4 sm:pr-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-300 hc-light:text-black text-xs font-semibold mb-2 border border-indigo-100 dark:border-indigo-500/30 hc-light:border-black">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Welcome to Overtime Claim Manager</span>
+            <span>Welcome to {claimTitle} Claim Manager</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black tracking-tight">
             How It Works
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-amber:text-amber-200/80 hc-light:text-black">
-            Replace manual handwriting on paper overtime sheets with digital accuracy and automated A4 PDF overlay.
+            Replace manual handwriting on paper {claimLower} sheets with digital accuracy and automated A4 PDF overlay.
           </p>
         </div>
 

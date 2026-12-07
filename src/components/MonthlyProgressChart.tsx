@@ -25,6 +25,8 @@ interface MonthlyProgressChartProps {
   onCreateClaim?: () => void;
   showYearSelector?: boolean;
   focusedMonthIndex?: number | null;
+  hoursLabel?: string;
+  chartKindLabel?: string;
 }
 
 function getNiceScaleMax(maxVal: number): number {
@@ -72,6 +74,8 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
   onCreateClaim,
   showYearSelector = true,
   focusedMonthIndex = null,
+  hoursLabel = 'OT Hours:',
+  chartKindLabel = 'Overtime',
 }) => {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -425,7 +429,7 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-dark:text-sky-400 hc-amber:text-amber-300 shrink-0" />
-            <span className="text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">OT Hours:</span>
+            <span className="text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">{hoursLabel}</span>
             <span className="font-bold text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
               {formatHours(activeDatum?.minutes || 0)}
             </span>
@@ -475,7 +479,7 @@ export const MonthlyProgressChart: React.FC<MonthlyProgressChartProps> = ({
                 height={svgH}
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 role="img"
-                aria-label={`Monthly Overtime Amount Progress Chart for ${selectedYear}`}
+                aria-label={`Monthly ${chartKindLabel} Amount Progress Chart for ${selectedYear}`}
                 className="w-full h-full overflow-visible"
               >
                 <defs>

@@ -268,6 +268,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenHelp,
 }) => {
   const { userProfile, isSuperAdmin, isAdmin, logout, currentUser } = useAuth();
+  const isOpUser = userProfile?.claimType === 'OP';
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -388,7 +389,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'Roles & Rates',
       description: 'Designations, departments, claim types (OT/OP) & rates',
       icon: Briefcase,
-      badge: 'OT Rates',
+      badge: isOpUser ? 'OP Rates' : 'OT Rates',
       color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
     },
     // Template Designer is exclusive to Super Admin
@@ -423,7 +424,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'profile' as NavigationTab,
       label: 'My Profile',
-      description: 'Personal data, OT/OP claim summary & leave balances',
+      description: isOpUser
+        ? 'Personal data, OP claim summary & leave balances'
+        : 'Personal data, OT claim summary & leave balances',
       icon: User,
       badge: 'Profile',
       color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
@@ -443,7 +446,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'profile' as NavigationTab,
       label: 'My Profile',
-      description: 'Personal data, OT/OP claim summary & leave balances',
+      description: isOpUser
+        ? 'Personal data, OP claim summary & leave balances'
+        : 'Personal data, OT claim summary & leave balances',
       icon: User,
       badge: 'Profile',
       color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
@@ -499,11 +504,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white hc-light:text-black truncate block">
-                  Overtime Claim Manager
+                  {isOpUser ? 'Out of Pocket Claim Manager' : 'Overtime Claim Manager'}
                 </span>
               </div>
               <p className="text-xs text-slate-400 hc-light:text-slate-700 hidden xl:block truncate">
-                Official A4 Claim &amp; Overtime Management
+                {isOpUser ? 'Official A4 Claim & Out of Pocket Management' : 'Official A4 Claim & Overtime Management'}
               </p>
             </div>
           </div>
@@ -734,7 +739,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </span>
                     </div>
                     <div className="text-[10px] text-slate-400 hc-light:text-slate-800 hc-amber:text-amber-200/80 font-mono hidden xl:block">
-                      Cap: {userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay}h` : '2h'} &bull; {userProfile.claimType || 'OT'}
+                      {isOpUser
+                        ? 'Form 10610 • OP'
+                        : `Cap: ${userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay}h` : '2h'} • ${userProfile.claimType || 'OT'}`}
                     </div>
                   </div>
                   <ChevronDown
@@ -848,9 +855,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{userProfile.department}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Daily OT Limit:</span>
+                <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">
+                  {isOpUser ? 'Claim Policy:' : 'Daily OT Limit:'}
+                </span>
                 <span className="font-semibold text-emerald-400 hc-light:text-emerald-800 truncate min-w-0 flex-1 text-right">
-                  {userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay} hrs max/day` : '2.0 hrs max/day'} &bull; {userProfile.claimType || 'OT'} Sheet
+                  {isOpUser
+                    ? 'No daily cap • OP Sheet'
+                    : `${userProfile.maxOtHoursPerDay !== undefined ? `${userProfile.maxOtHoursPerDay} hrs max/day` : '2.0 hrs max/day'} • ${userProfile.claimType || 'OT'} Sheet`}
                 </span>
               </div>
             </div>
@@ -949,7 +960,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {
                           id: 'users' as NavigationTab,
                           label: 'User Admin',
-                          desc: 'OT limits & roles',
+                          desc: isOpUser ? 'OP policies & roles' : 'OT limits & roles',
                           icon: UserCheck,
                           color: 'text-purple-400 hc-light:text-black',
                           activeBg: 'bg-purple-900/40 hc-light:bg-black hc-light:text-white border-purple-500 text-purple-200',
@@ -957,7 +968,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {
                           id: 'roles' as NavigationTab,
                           label: 'Roles & Rates',
-                          desc: 'Overtime Rates',
+                          desc: isOpUser ? 'Out of Pocket Rates' : 'Overtime Rates',
                           icon: Briefcase,
                           color: 'text-amber-400 hc-light:text-black',
                           activeBg: 'bg-amber-900/40 hc-light:bg-black hc-light:text-white border-amber-500 text-amber-200',
@@ -1085,7 +1096,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         onClose={() => setIsLogoutConfirmOpen(false)}
         onConfirm={handleConfirmLogout}
         title="Sign Out of Account"
-        message={`Are you sure you want to log out, ${getCallingName(userProfile, 'User')}? You will need to sign in again to create or view overtime claims.`}
+        message={`Are you sure you want to log out, ${getCallingName(userProfile, 'User')}? You will need to sign in again to create or view ${isOpUser ? 'out of pocket' : 'overtime'} claims.`}
         confirmText="Yes, Sign Out"
         cancelText="Stay Signed In"
         variant="warning"

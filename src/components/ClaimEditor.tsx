@@ -276,7 +276,27 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // For Admin: list of selectable users
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>(
-    initialClaim?.userId || currentUser?.uid || ''
+    initialClaim?.userId || userProfile?.id || currentUser?.uid || ''
+  );
+
+  // Strict ownership check when an admin prepares a claim on behalf of another user
+  const adminOwnIds = useMemo(
+    () =>
+      new Set(
+        [currentUser?.uid, userProfile?.id].filter(
+          (v): v is string => Boolean(v && String(v).trim())
+        )
+      ),
+    [currentUser?.uid, userProfile?.id]
+  );
+  const selectedOtherUserProfile = useMemo(() => {
+    if (!isAdmin || !selectedUserId) return null;
+    const trimmed = selectedUserId.trim();
+    if (!trimmed || adminOwnIds.has(trimmed)) return null;
+    return allUsers.find(u => u.id === trimmed || u._docId === trimmed) || null;
+  }, [isAdmin, selectedUserId, adminOwnIds, allUsers]);
+  const isPreparingForOtherUser = Boolean(
+    isAdmin && selectedUserId && selectedUserId.trim() && !adminOwnIds.has(selectedUserId.trim())
   );
 
   // Form State
@@ -435,10 +455,25 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   }, []);
 
   useEffect(() => {
-    const uidToTrack = selectedUserId || currentUser?.uid;
-    const pfToTrack = employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber;
+    const uidToTrack = isPreparingForOtherUser
+      ? (selectedOtherUserProfile?.id || selectedUserId)
+      : (selectedUserId || userProfile?.id || currentUser?.uid);
+    const pfToTrack = isPreparingForOtherUser
+      ? (employeeNumber || selectedOtherUserProfile?.employeeNumber || selectedOtherUserProfile?.pfNumber || '')
+      : (employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber || '');
     return subscribeToUserClaims(uidToTrack, pfToTrack, setUserClaimsHistory);
-  }, [selectedUserId, currentUser?.uid, employeeNumber, userProfile?.employeeNumber, userProfile?.pfNumber]);
+  }, [
+    isPreparingForOtherUser,
+    selectedOtherUserProfile?.id,
+    selectedOtherUserProfile?.employeeNumber,
+    selectedOtherUserProfile?.pfNumber,
+    selectedUserId,
+    userProfile?.id,
+    currentUser?.uid,
+    employeeNumber,
+    userProfile?.employeeNumber,
+    userProfile?.pfNumber,
+  ]);
 
   const handleOpenDefaultReasonsModal = () => {
     setTempWeekdayReason(toSafeStr(defaultWeekdayReason));
@@ -457,17 +492,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     setDefaultSaturdayReason(finalSaturday);
     setDefaultHolidayReason(finalHoliday);
 
-    // 1. Save AppSettings to local storage
-    const updatedSettings = {
-      ...settings,
-      defaultWeekdayReason: finalWeekday,
-      defaultSaturdayReason: finalSaturday,
-      defaultHolidayReason: finalHoliday,
-    };
-    saveSettings(updatedSettings);
+    // 1. Save AppSettings to local storage only for the signed-in user's own profile
+    if (!isPreparingForOtherUser) {
+      const updatedSettings = {
+        ...settings,
+        defaultWeekdayReason: finalWeekday,
+        defaultSaturdayReason: finalSaturday,
+        defaultHolidayReason: finalHoliday,
+      };
+      saveSettings(updatedSettings);
+    }
 
     // 2. Save to Firestore user profile if authenticated
-    const targetUid = selectedUserId || userProfile?.id || currentUser?.uid;
+    const targetUid = isPreparingForOtherUser
+      ? (selectedOtherUserProfile?.id || selectedUserId)
+      : (selectedUserId || userProfile?.id || currentUser?.uid);
     if (targetUid) {
       try {
         await updateDoc(doc(db, 'users', targetUid), {
@@ -1148,21 +1187,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     if (isUnapprovedLate) {
       issues.push('Late (Approval Required)');
       if (!friendlyMessage) {
-        friendlyMessage = 'Late arrival (08:16–08:30 AM) requires Manager Approval before claiming OT. Tick "Approved by Manager" to continue.';
+        friendlyMessage = `Late arrival (08:16–08:30 AM) requires Manager Approval before claiming ${isOpClaim ? 'OP' : 'OT'}. Tick "Approved by Manager" to continue.`;
         focusTarget = 'startTime';
       }
     }
     if (isUnapprovedEarlyDep) {
       issues.push('Early Dep. (Approval Required)');
       if (!friendlyMessage) {
-        friendlyMessage = 'Early departure (03:16–04:44 PM) requires Manager Approval before claiming OT. Tick "Approved by Manager" to continue.';
+        friendlyMessage = `Early departure (03:16–04:44 PM) requires Manager Approval before claiming ${isOpClaim ? 'OP' : 'OT'}. Tick "Approved by Manager" to continue.`;
         focusTarget = 'endTime';
       }
     }
     if (isMissingReason) {
       issues.push('Duties Required');
       if (!friendlyMessage) {
-        friendlyMessage = 'Please describe the duties / nature of work for this OT claim.';
+        friendlyMessage = `Please describe the duties / nature of work for this ${isOpClaim ? 'OP' : 'OT'} claim.`;
         focusTarget = 'reason';
       }
     }
@@ -1174,9 +1213,9 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
     }
     if (isHolidayNotOverridden) {
-      issues.push('Holiday OT Disabled');
+      issues.push(isOpClaim ? 'Holiday OP Disabled' : 'Holiday OT Disabled');
       if (!friendlyMessage) {
-        friendlyMessage = 'Enable "I worked on this holiday" to claim Holiday OT, or clear the times.';
+        friendlyMessage = `Enable "I worked on this holiday" to claim Holiday ${isOpClaim ? 'OP' : 'OT'}, or clear the times.`;
         focusTarget = 'holidayOverride';
       }
     }
@@ -1249,12 +1288,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const list: any[] = [];
         snap.forEach((d) => {
           const data = d.data();
-          list.push({ ...data, id: data.id || d.id });
+          list.push({ ...data, id: data.id || d.id, _docId: d.id });
         });
         const filtered = isSuperAdmin
           ? list
           : list.filter((u) => {
-              if (u.id === currentUser?.uid) return true;
+              if (u.id === currentUser?.uid || u.id === userProfile?.id) return true;
               const adminBranch = (userProfile?.branch || '').toLowerCase().trim();
               const userBranch = (u.branch || '').toLowerCase().trim();
               return adminBranch && userBranch && adminBranch === userBranch;
@@ -1266,27 +1305,30 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
     );
     return () => unsub();
-  }, [isAdmin, isSuperAdmin, userProfile?.branch, currentUser?.uid]);
+  }, [isAdmin, isSuperAdmin, userProfile?.branch, userProfile?.id, currentUser?.uid]);
 
   // Check if admin is attempting to view or prepare a claim from another branch
   const isBranchForbidden = useMemo(() => {
     if (!initialClaim) return false;
     if (isSuperAdmin) return false;
     if (!isAdmin) {
-      return initialClaim.userId !== currentUser?.uid;
+      return initialClaim.userId !== currentUser?.uid && initialClaim.userId !== userProfile?.id;
     }
     // For regular admins: can view/edit own claims OR claims of staff from same branch
-    if (initialClaim.userId === currentUser?.uid) return false;
+    if (initialClaim.userId === currentUser?.uid || initialClaim.userId === userProfile?.id) return false;
     const adminBranch = (userProfile?.branch || '').toLowerCase().trim();
     const claimBranch = (initialClaim.branch || '').toLowerCase().trim();
     if (!adminBranch || !claimBranch) return false;
     return adminBranch !== claimBranch;
-  }, [initialClaim, isSuperAdmin, isAdmin, currentUser?.uid, userProfile?.branch]);
+  }, [initialClaim, isSuperAdmin, isAdmin, currentUser?.uid, userProfile?.id, userProfile?.branch]);
 
-  // Target profile being edited (admin can choose other user, or defaults to current logged-in user profile)
+  // Target profile being edited (never fall back to admin's own profile when another user is selected)
   const targetProfile = useMemo(() => {
-    return allUsers.find(u => u.id === selectedUserId) || userProfile;
-  }, [allUsers, selectedUserId, userProfile]);
+    if (isPreparingForOtherUser) {
+      return selectedOtherUserProfile || null;
+    }
+    return allUsers.find(u => u.id === selectedUserId || u._docId === selectedUserId) || userProfile;
+  }, [isPreparingForOtherUser, selectedOtherUserProfile, allUsers, selectedUserId, userProfile]);
 
   // Find the corporate RoleRate definition matching the user's role/designation
   const userRelevantRole = useMemo(() => {
@@ -1774,12 +1816,21 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Sync profile details into form without wiping user-entered rows on async roleRates/allUsers updates
   useEffect(() => {
-    const claimKey = initialClaim
-      ? `edit:${initialClaim.id || 'unknown'}`
-      : `new:${selectedUserId || userProfile?.id || ''}`;
+    const initialUid = toSafeStr(initialClaim?.userId).trim();
+    const hasAdminSwitchedUser = Boolean(
+      initialClaim &&
+        isAdmin &&
+        selectedUserId &&
+        initialUid &&
+        selectedUserId.trim() !== initialUid
+    );
+    const claimKey =
+      initialClaim && !hasAdminSwitchedUser
+        ? `edit:${initialClaim.id || 'unknown'}`
+        : `new:${selectedUserId || userProfile?.id || ''}`;
     const isNewContext = initializedClaimKeyRef.current !== claimKey;
 
-    if (initialClaim) {
+    if (initialClaim && !hasAdminSwitchedUser) {
       if (!isNewContext) return;
       initializedClaimKeyRef.current = claimKey;
 
@@ -1863,7 +1914,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
     if (targetProfile) {
       setEmployeeName(toSafeStr(targetProfile.name));
-      setEmployeeNumber(toSafeStr(targetProfile.employeeNumber));
+      setEmployeeNumber(
+        toSafeStr(targetProfile.employeeNumber || targetProfile.pfNumber)
+          .trim()
+          .toUpperCase()
+      );
       setDesignation(toSafeStr(targetProfile.designation));
       setBranch(toSafeStr(targetProfile.branch, 'Head Office'));
       setDepartment(toSafeStr(targetProfile.department, 'IT & Infrastructure Operations'));
@@ -2180,19 +2235,32 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     customPf?: string
   ): Promise<boolean> => {
     if (initialClaim) return false;
-    const effectiveUid = customUid || selectedUserId || currentUser?.uid || userProfile?.id || '';
-    const effectivePf = customPf || employeeNumber || userProfile?.employeeNumber || '';
+    const effectiveUid =
+      customUid ||
+      (isPreparingForOtherUser
+        ? selectedOtherUserProfile?.id || selectedUserId
+        : selectedUserId || userProfile?.id || currentUser?.uid) ||
+      '';
+    const effectivePf = toSafeStr(
+      customPf ||
+        (isPreparingForOtherUser
+          ? employeeNumber || selectedOtherUserProfile?.employeeNumber || selectedOtherUserProfile?.pfNumber || ''
+          : employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber || '')
+    )
+      .trim()
+      .toUpperCase();
     const cleanUid = (effectiveUid || 'usr').replace(/[^a-zA-Z0-9_-]/g, '_');
     const deterministicDraftId = 'clm_draft_' + cleanUid + '_' + targetYear + '_' + targetMonth.toLowerCase();
 
-    // 1. Check local storage first (instant response)
-    const localClaims = getClaims(effectiveUid);
+    // 1. Check local storage first (only for the signed-in user's own sheets)
+    const localClaims = isPreparingForOtherUser ? [] : getClaims(effectiveUid);
     const localDrafts = localClaims.filter(
       c =>
         c.status === 'draft' &&
         c.month === targetMonth &&
         c.year === targetYear &&
-        (c.userId === effectiveUid || (effectivePf && c.employeeNumber === effectivePf))
+        (c.userId === effectiveUid ||
+          (effectivePf && toSafeStr(c.employeeNumber).trim().toUpperCase() === effectivePf))
     );
 
     // 2. Check Firestore for latest drafts
@@ -2284,17 +2352,29 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Never locks a fresh New Claim sheet — instead prompts a replacement confirmation upon Submit / Download.
   const existingSameMonthSubmittedClaim = useMemo(() => {
     if (isSubmittedClaim) return null;
-    const effectiveUid = toSafeStr(selectedUserId || currentUser?.uid || userProfile?.id);
-    const effectivePf = toSafeStr(employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber).trim();
+    const effectiveUid = toSafeStr(
+      isPreparingForOtherUser
+        ? selectedOtherUserProfile?.id || selectedUserId
+        : selectedUserId || userProfile?.id || currentUser?.uid
+    ).trim();
+    const effectivePf = toSafeStr(
+      isPreparingForOtherUser
+        ? employeeNumber || selectedOtherUserProfile?.employeeNumber || selectedOtherUserProfile?.pfNumber || ''
+        : employeeNumber || userProfile?.employeeNumber || userProfile?.pfNumber || ''
+    )
+      .trim()
+      .toUpperCase();
     if (!effectiveUid && !effectivePf) return null;
 
     const combined = new Map<string, ClaimRecord>();
     userClaimsHistory.forEach(c => {
       if (c?.id) combined.set(c.id, c);
     });
-    getClaims(effectiveUid).forEach(c => {
-      if (c?.id && !combined.has(c.id)) combined.set(c.id, c);
-    });
+    if (!isPreparingForOtherUser) {
+      getClaims(effectiveUid).forEach(c => {
+        if (c?.id && !combined.has(c.id)) combined.set(c.id, c);
+      });
+    }
 
     const matches = Array.from(combined.values())
       .filter(
@@ -2305,7 +2385,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           Number(c.year) === Number(claimYear) &&
           c.id !== activeClaimId &&
           (c.userId === effectiveUid ||
-            (effectivePf && toSafeStr(c.employeeNumber).trim() === effectivePf))
+            (effectivePf && toSafeStr(c.employeeNumber).trim().toUpperCase() === effectivePf))
       )
       .sort(
         (a, b) =>
@@ -2316,6 +2396,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return matches[0] || null;
   }, [
     isSubmittedClaim,
+    isPreparingForOtherUser,
+    selectedOtherUserProfile?.id,
+    selectedOtherUserProfile?.employeeNumber,
+    selectedOtherUserProfile?.pfNumber,
     selectedUserId,
     currentUser?.uid,
     userProfile?.id,
@@ -4157,17 +4241,42 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     );
     const activeRows = status === 'draft' ? sourceRows : persistedSubmittedRows;
 
+    const adminPfUpper = toSafeStr(userProfile?.employeeNumber || userProfile?.pfNumber)
+      .trim()
+      .toUpperCase();
+    const targetOtherPfUpper = toSafeStr(
+      selectedOtherUserProfile?.employeeNumber || selectedOtherUserProfile?.pfNumber
+    )
+      .trim()
+      .toUpperCase();
+    const resolvedUserId = isPreparingForOtherUser
+      ? toSafeStr(selectedOtherUserProfile?.id || selectedUserId).trim()
+      : toSafeStr(selectedUserId || userProfile?.id || currentUser?.uid, 'user_1').trim();
+    const formEmpNoUpper = toSafeStr(employeeNumber).trim().toUpperCase();
+    const resolvedEmployeeNumber = isPreparingForOtherUser
+      ? targetOtherPfUpper || (formEmpNoUpper && formEmpNoUpper !== adminPfUpper ? formEmpNoUpper : '')
+      : formEmpNoUpper || adminPfUpper;
+    const resolvedEmployeeName = isPreparingForOtherUser
+      ? toSafeStr(employeeName || selectedOtherUserProfile?.name).trim()
+      : toSafeStr(employeeName).trim();
+    const resolvedBranchCode = toSafeStr(
+      isPreparingForOtherUser
+        ? selectedOtherUserProfile?.branchCode
+        : targetProfile?.branchCode || userProfile?.branchCode
+    ).trim();
+
     const commonBase = {
       id: claimId,
-      userId: selectedUserId || currentUser?.uid || 'user_1',
+      userId: resolvedUserId,
       claimNumber:
         activeClaimNumber ||
         initialClaim?.claimNumber ||
         `CLM-${claimYear}-${String(MONTH_NAMES.indexOf(claimMonth) + 1).padStart(2, '0')}-${Math.floor(100 + Math.random() * 900)}`,
-      employeeName,
-      employeeNumber,
+      employeeName: resolvedEmployeeName,
+      employeeNumber: resolvedEmployeeNumber,
       designation,
       branch,
+      ...(resolvedBranchCode ? { branchCode: resolvedBranchCode } : {}),
       department,
       claimType: effectiveClaimType,
       month: claimMonth,
@@ -4411,11 +4520,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
       lastSavedHashRef.current = currentHash;
 
-      // Save to localStorage
-      saveClaim(draftClaim);
-      saveDraftClaim(draftClaim, draftClaim.userId);
+      // Save to localStorage ONLY for the signed-in user's own sheets (never store another user's draft in admin browser cache)
+      const isOtherUserDraft = Boolean(draftClaim.userId && !adminOwnIds.has(draftClaim.userId));
+      if (!isOtherUserDraft) {
+        saveClaim(draftClaim);
+        saveDraftClaim(draftClaim, draftClaim.userId);
+      }
 
-      // Save to Cloud Firestore
+      // Save to Cloud Firestore under the target user's userId
       await setDoc(doc(db, 'claims', draftClaim.id), sanitizeFirestoreData(draftClaim));
 
       const timeFormatted = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -4474,6 +4586,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     buildClaimRecord,
     autoSaveDraftEnabled,
     isSubmittedClaim,
+    isPreparingForOtherUser,
     selectedUserId,
     claimYear,
     claimMonth,
@@ -4486,6 +4599,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       buildClaimRecord,
       autoSaveDraftEnabled,
       isSubmittedClaim,
+      isPreparingForOtherUser,
       selectedUserId,
       claimYear,
       claimMonth,
@@ -4495,12 +4609,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   });
 
   // Window unload / unmount fallback save: ONLY runs on actual unmount or window close,
-  // and ONLY if the user actively modified a non-submitted claim
+  // and ONLY if the user actively modified their own non-submitted claim
   useEffect(() => {
     const handleBeforeUnload = () => {
       const data = latestDraftDataRef.current;
-      if (data.autoSaveDraftEnabled && !data.isSubmittedClaim && !isSubmittedRef.current && hasUserModifiedRef.current) {
-        const effectiveUid = toSafeStr(data.selectedUserId || currentUser?.uid || userProfile?.id, 'usr');
+      if (
+        data.autoSaveDraftEnabled &&
+        !data.isSubmittedClaim &&
+        !data.isPreparingForOtherUser &&
+        !isSubmittedRef.current &&
+        hasUserModifiedRef.current
+      ) {
+        const effectiveUid = toSafeStr(data.selectedUserId || userProfile?.id || currentUser?.uid, 'usr');
         const cleanUid = effectiveUid.replace(/[^a-zA-Z0-9_-]/g, '_');
         const deterministicDraftId = 'clm_draft_' + cleanUid + '_' + data.claimYear + '_' + toSafeStr(data.claimMonth).toLowerCase();
         const draft = data.buildClaimRecord('draft');
@@ -4515,8 +4635,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       const data = latestDraftDataRef.current;
-      if (data.autoSaveDraftEnabled && !data.isSubmittedClaim && !isSubmittedRef.current && hasUserModifiedRef.current) {
-        const effectiveUid = toSafeStr(data.selectedUserId || currentUser?.uid || userProfile?.id, 'usr');
+      if (
+        data.autoSaveDraftEnabled &&
+        !data.isSubmittedClaim &&
+        !data.isPreparingForOtherUser &&
+        !isSubmittedRef.current &&
+        hasUserModifiedRef.current
+      ) {
+        const effectiveUid = toSafeStr(data.selectedUserId || userProfile?.id || currentUser?.uid, 'usr');
         const cleanUid = effectiveUid.replace(/[^a-zA-Z0-9_-]/g, '_');
         const deterministicDraftId = 'clm_draft_' + cleanUid + '_' + data.claimYear + '_' + toSafeStr(data.claimMonth).toLowerCase();
         const draft = data.buildClaimRecord('draft');
@@ -4593,8 +4719,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       claim.id = finalClaimId;
     }
 
-    // If replacing an existing same-month submitted claim, overwrite it cleanly in place
-    if (replaceTarget?.id) {
+    // If replacing an existing same-month submitted claim, verify same owner and overwrite cleanly in place
+    const canOverwriteTarget =
+      Boolean(replaceTarget?.id) &&
+      (replaceTarget!.userId === claim.userId ||
+        (Boolean(claim.employeeNumber) &&
+          toSafeStr(replaceTarget!.employeeNumber).trim().toUpperCase() ===
+            claim.employeeNumber.trim().toUpperCase()));
+    if (canOverwriteTarget && replaceTarget) {
       claim.id = replaceTarget.id;
       if (replaceTarget.claimNumber) {
         claim.claimNumber = replaceTarget.claimNumber;
@@ -4604,30 +4736,41 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
     }
 
+    const isOtherUserClaim = Boolean(claim.userId && !adminOwnIds.has(claim.userId));
+
     try {
-      saveClaim(claim);
-      clearDraftClaim(claim.userId);
+      if (isOtherUserClaim) {
+        // Ensure another user's claim is NEVER cached inside the admin's own localStorage history
+        if (currentUser?.uid) deleteClaim(claim.id, currentUser.uid);
+        if (userProfile?.id && userProfile.id !== currentUser?.uid) deleteClaim(claim.id, userProfile.id);
+      } else {
+        saveClaim(claim);
+        clearDraftClaim(claim.userId);
+      }
       if (draftIdToDelete && draftIdToDelete !== claim.id) {
         deleteClaim(draftIdToDelete, claim.userId);
+        if (currentUser?.uid) deleteClaim(draftIdToDelete, currentUser.uid);
+        if (userProfile?.id) deleteClaim(draftIdToDelete, userProfile.id);
         try {
           await deleteDoc(doc(db, 'claims', draftIdToDelete));
         } catch (_) {}
       }
       await setDoc(doc(db, 'claims', claim.id), sanitizeFirestoreData(claim));
 
-      const previousSnapshot = replaceTarget || lastSubmittedSnapshot || initialClaim;
+      const previousSnapshot = (canOverwriteTarget ? replaceTarget : null) || lastSubmittedSnapshot || initialClaim;
       const isUpdateAction = Boolean(
-        replaceTarget || (initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted'
+        canOverwriteTarget || (initialClaim && initialClaim.status !== 'draft') || loadedClaimStatus === 'submitted'
       );
+      const claimKindWord = claim.claimType === 'OP' ? 'Out of Pocket' : 'Overtime';
 
       // Record administrative audit log with comprehensive before vs after state comparison
       await recordAuditLog({
         action: isUpdateAction ? 'CLAIM_UPDATE' : 'CLAIM_CREATE',
-        actionLabel: replaceTarget
-          ? 'Replaced Existing Monthly Claim Timesheet'
+        actionLabel: canOverwriteTarget
+          ? `Replaced Existing Monthly ${claimKindWord} Claim Timesheet`
           : isUpdateAction
-          ? 'Updated Overtime Claim Timesheet'
-          : 'Submitted Overtime Claim Timesheet',
+          ? `Updated ${claimKindWord} Claim Timesheet`
+          : `Submitted ${claimKindWord} Claim Timesheet`,
         targetType: 'claim',
         targetId: claim.id,
         targetDescription: `${claim.claimNumber} (${claim.employeeName} - ${claim.month}/${claim.year})`,
@@ -4761,10 +4904,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         })().catch(() => {});
       }
 
-      if (claim.userId !== (userProfile?.id || currentUser?.uid)) {
+      if (isOtherUserClaim) {
         showIslandSuccess(
-          `${claimTypeLabel} claim #${claim.claimNumber} ${isClaimUpdate ? 'updated' : 'submitted'} for ${claim.employeeName}.`,
-          'Claim Saved'
+          `${claimTypeLabel} claim #${claim.claimNumber} ${isClaimUpdate ? 'updated' : 'submitted'} and saved to ${claim.employeeName}'s account.`,
+          'Saved to User'
         );
       }
 
@@ -4787,7 +4930,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setClaimToReplace(null);
       setIsPreviewOpen(false);
       if (onClaimSaved) onClaimSaved(claim);
-      setTimeout(() => setClaimSavedSuccess(false), 4000);
+      if (onNavigateToHistory) {
+        onNavigateToHistory();
+      } else {
+        setTimeout(() => setClaimSavedSuccess(false), 4000);
+      }
     } catch (err) {
       isSubmittedRef.current = false;
       handleFirestoreError(err, OperationType.WRITE, `claims/${claim.id}`);
@@ -4923,8 +5070,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         claim.id = finalClaimId;
       }
 
-      // If replacing an existing same-month submitted claim, reuse its ID & claimNumber before PDF generation
-      if (replaceTarget?.id) {
+      // If replacing an existing same-month submitted claim, verify same owner & reuse its ID/claimNumber before PDF generation
+      const canOverwriteTarget =
+        Boolean(replaceTarget?.id) &&
+        (replaceTarget!.userId === claim.userId ||
+          (Boolean(claim.employeeNumber) &&
+            toSafeStr(replaceTarget!.employeeNumber).trim().toUpperCase() ===
+              claim.employeeNumber.trim().toUpperCase()));
+      if (canOverwriteTarget && replaceTarget) {
         claim.id = replaceTarget.id;
         if (replaceTarget.claimNumber) {
           claim.claimNumber = replaceTarget.claimNumber;
@@ -4953,25 +5106,35 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         } catch {}
       }, 10000);
 
-      // Save finalized submitted claim and remove draft
-      saveClaim(claim);
-      clearDraftClaim(claim.userId);
+      const isOtherUserClaim = Boolean(claim.userId && !adminOwnIds.has(claim.userId));
+      const claimTypeLabel = claim.claimType === 'OP' ? 'OP' : 'OT';
+
+      // Save finalized submitted claim (skip localStorage write when admin submits on behalf of another user)
+      if (isOtherUserClaim) {
+        if (currentUser?.uid) deleteClaim(claim.id, currentUser.uid);
+        if (userProfile?.id && userProfile.id !== currentUser?.uid) deleteClaim(claim.id, userProfile.id);
+      } else {
+        saveClaim(claim);
+        clearDraftClaim(claim.userId);
+      }
       if (draftIdToDelete && draftIdToDelete !== claim.id) {
         deleteClaim(draftIdToDelete, claim.userId);
+        if (currentUser?.uid) deleteClaim(draftIdToDelete, currentUser.uid);
+        if (userProfile?.id) deleteClaim(draftIdToDelete, userProfile.id);
         try {
           await deleteDoc(doc(db, 'claims', draftIdToDelete));
         } catch (_) {}
       }
 
-      // Also save to Firestore database
+      // Save strictly to Firestore under the relevant user's account
       await setDoc(doc(db, 'claims', claim.id), sanitizeFirestoreData(claim));
 
       // Record administrative audit log for PDF generation/export
       await recordAuditLog({
         action: 'CLAIM_EXPORT_PDF',
-        actionLabel: replaceTarget
-          ? 'Exported & Replaced Existing Monthly Claim PDF'
-          : 'Exported & Submitted Official Claim Timesheet PDF',
+        actionLabel: canOverwriteTarget
+          ? `Exported & Replaced Existing Monthly ${claim.claimType === 'OP' ? 'Out of Pocket' : 'Overtime'} Claim PDF`
+          : `Exported & Submitted Official ${claim.claimType === 'OP' ? 'Out of Pocket' : 'Overtime'} Claim Timesheet PDF`,
         targetType: 'claim',
         targetId: claim.id,
         targetDescription: `${claim.claimNumber} (${claim.employeeName} - ${claim.month}/${claim.year})`,
@@ -4984,6 +5147,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           status: claim.status,
         },
       });
+
+      if (isOtherUserClaim) {
+        showIslandSuccess(
+          `${claimTypeLabel} PDF downloaded & claim #${claim.claimNumber} saved to ${claim.employeeName}'s account.`,
+          'Saved to User'
+        );
+      } else {
+        showIslandSuccess(
+          `${claimTypeLabel} PDF downloaded & claim #${claim.claimNumber} submitted.`,
+          'Claim Saved'
+        );
+      }
 
       // Lock submitted claim in place & preserve full month rows sorted chronologically
       setActiveClaimId(claim.id);
@@ -5001,7 +5176,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setClaimSavedSuccess(true);
       setIsPreviewOpen(false);
       if (onClaimSaved) onClaimSaved(claim);
-      setTimeout(() => setClaimSavedSuccess(false), 4000);
+      if (onNavigateToHistory) {
+        setTimeout(() => onNavigateToHistory(), 220);
+      } else {
+        setTimeout(() => setClaimSavedSuccess(false), 4000);
+      }
     } catch (err: any) {
       isSubmittedRef.current = false;
       setValidationError('Failed to generate PDF download: ' + err.message);
@@ -5019,7 +5198,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           </div>
           <h2 className="text-xl font-bold text-amber-950 dark:text-amber-200 hc-amber:text-amber-100">Branch Access Restricted</h2>
           <p className="text-sm text-amber-900/80 dark:text-amber-200/80 max-w-lg mx-auto leading-relaxed">
-            Administrators can only prepare and view overtime sheets for users belonging to their own branch (<span className="font-bold text-amber-950 dark:text-amber-100">{userProfile?.branch || 'Unassigned'}</span>). This claim belongs to the <span className="font-bold text-amber-950 dark:text-amber-100">{initialClaim?.branch || 'another'}</span> branch.
+            Administrators can only prepare and view {initialClaim?.claimType === 'OP' || isOpClaim ? 'out of pocket' : 'overtime'} sheets for users belonging to their own branch (<span className="font-bold text-amber-950 dark:text-amber-100">{userProfile?.branch || 'Unassigned'}</span>). This claim belongs to the <span className="font-bold text-amber-950 dark:text-amber-100">{initialClaim?.branch || 'another'}</span> branch.
           </p>
         </div>
       </div>
@@ -5327,7 +5506,20 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               searchable
               icon={<Users className="w-4 h-4" />}
               value={selectedUserId}
-              onChange={val => setSelectedUserId(val)}
+              disabled={isSubmittedLocked}
+              onChange={val => {
+                if (isSubmittedLocked) return;
+                hasUserModifiedRef.current = false;
+                setHasUserModified(false);
+                setHasUnsavedChanges(false);
+                lastSavedHashRef.current = '';
+                isSubmittedRef.current = false;
+                setActiveClaimId('');
+                setActiveClaimNumber('');
+                setReplaceConfirmMode(null);
+                setClaimToReplace(null);
+                setSelectedUserId(val);
+              }}
               options={allUsers.map(u => {
                 const pf = u.employeeNumber || u.pfNumber || '';
                 return {
@@ -5342,6 +5534,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 };
               })}
             />
+            {isPreparingForOtherUser && (
+              <p className="mt-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-200">
+                Submitting this sheet will save it only to{' '}
+                <strong>{selectedOtherUserProfile?.name || employeeName || 'the selected user'}</strong>&apos;s login history — not your admin history.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -7307,7 +7505,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             onClick={handlePreviewPdf}
             disabled={isGeneratingPdf || isSavingClaim}
             className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-indigo-50 dark:bg-indigo-950/50 hc-dark:bg-black hc-amber:bg-black hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-            title="Preview print-ready A4 Overtime Sheet"
+            title={isOpClaim ? 'Preview print-ready A4 Out of Pocket Sheet' : 'Preview print-ready A4 Overtime Sheet'}
           >
             <Eye className="w-4 h-4 shrink-0" />
             <span>{isGeneratingPdf ? 'Rendering...' : 'Preview'}</span>
@@ -7384,6 +7582,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         submitLabel={isSubmittedClaim ? 'Update & Lock' : 'Submit Claim'}
         onRefresh={executePreviewPdf}
         isRefreshing={isGeneratingPdf}
+        claimType={effectiveClaimType}
       />
 
       {/* Replace Existing Same-Month Submitted Claim Confirmation Modal */}
@@ -7454,7 +7653,11 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       <ConfirmationModal
         isOpen={isConfirmResetOpen}
         title="Reset Timesheet Entries?"
-        message="This will clear all daily overtime entries on this timesheet and start fresh with blank rows. Any unsaved hours will be discarded."
+        message={
+          isOpClaim
+            ? 'This will clear all daily out of pocket entries on this timesheet and start fresh with blank rows. Any unsaved hours will be discarded.'
+            : 'This will clear all daily overtime entries on this timesheet and start fresh with blank rows. Any unsaved hours will be discarded.'
+        }
         confirmText="Yes, Reset"
         cancelText="Keep My Entries"
         variant="warning"
@@ -7642,7 +7845,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black">
-                    Default Overtime Reasons
+                    {isOpClaim ? 'Default Out of Pocket Reasons' : 'Default Overtime Reasons'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
                     Set default reasons for Weekdays (Mon - Fri), Saturdays, and Holidays.
@@ -7681,14 +7884,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                   type="text"
                   value={tempWeekdayReason}
                   onChange={e => setTempWeekdayReason(e.target.value)}
-                  placeholder="e.g. Regular Overtime"
+                  placeholder={isOpClaim ? 'e.g. Regular Out of Pocket Duty' : 'e.g. Regular Overtime'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-xs font-medium focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                 />
                 {/* Quick suggestions */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">Suggestions:</span>
                   {[
-                    'Regular Overtime',
+                    isOpClaim ? 'Regular Out of Pocket Duty' : 'Regular Overtime',
                     'System Maintenance',
                     'End of Day Processing',
                     'Project Support',

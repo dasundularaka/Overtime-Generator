@@ -53,6 +53,7 @@ interface PDFPreviewModalProps {
   submitLabel?: string;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  claimType?: 'OT' | 'OP';
 }
 
 export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
@@ -69,6 +70,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
   submitLabel,
   onRefresh,
   isRefreshing = false,
+  claimType = 'OT',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -456,7 +458,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({
               onClick={handleDownload}
               disabled={isDownloading || isSubmitting}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title={onDownload ? 'Download PDF & submit OT claim' : 'Download official PDF to device'}
+              title={onDownload ? `Download PDF & submit ${claimType === 'OP' ? 'OP' : 'OT'} claim` : 'Download official PDF to device'}
             >
               {isDownloading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

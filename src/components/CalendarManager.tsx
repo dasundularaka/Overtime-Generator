@@ -34,6 +34,7 @@ import { ModernDatePicker } from './ModernDatePicker';
 
 export const CalendarManager: React.FC = () => {
   const { currentUser, userProfile, isSuperAdmin } = useAuth();
+  const isOpUser = userProfile?.claimType === 'OP';
   // Only Super Admins may create, update, or delete calendar entries
   const canEditCalendar = isSuperAdmin;
 
@@ -948,7 +949,7 @@ export const CalendarManager: React.FC = () => {
               <p className="text-[11px] text-slate-400 dark:text-slate-400 hc-amber:text-amber-300/80 hc-light:text-black mt-0.5">
                 {canEditCalendar
                   ? 'Click any date square to register a holiday on that date.'
-                  : 'Saturdays and Sundays follow standard non-working day overtime calculation policies.'}
+                  : `Saturdays and Sundays follow standard non-working day ${isOpUser ? 'out of pocket (1.5×)' : 'overtime'} calculation policies.`}
               </p>
             </div>
           ) : (
@@ -1067,16 +1068,18 @@ export const CalendarManager: React.FC = () => {
                     Weekly Non-Working Day (Sunday)
                   </span>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 hc-dark:text-white/85 hc-amber:text-amber-300/90 hc-light:text-black mt-1">
-                    Sunday shifts qualify for Non-Working Day Payment &amp; overtime calculation.
+                    {isOpUser
+                      ? 'Sunday shifts qualify for 1.5× Out of Pocket calculation (no manager approval required).'
+                      : 'Sunday shifts qualify for Non-Working Day Payment & overtime calculation.'}
                   </p>
                 </div>
               ) : inspectedDay.isSat ? (
                 <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-slate-50 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black">
                   <span className="text-xs font-bold text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black block">
-                    Saturday Duty &amp; Overtime
+                    Saturday Duty &amp; {isOpUser ? 'Out of Pocket' : 'Overtime'}
                   </span>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 hc-dark:text-white/85 hc-amber:text-amber-300/90 hc-light:text-black mt-1">
-                    Overtime calculation starts from 8:00 AM and is calculated in 15-minute increments.
+                    {isOpUser ? 'Out of pocket' : 'Overtime'} calculation starts from 8:00 AM and is calculated in 15-minute increments.
                   </p>
                 </div>
               ) : (
@@ -1085,7 +1088,7 @@ export const CalendarManager: React.FC = () => {
                     Standard Working Day
                   </span>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-white/85 hc-amber:text-amber-300/90 hc-light:text-black mt-1">
-                    General shift schedule (08:00 - 16:45). Weekday overtime applies after shift end.
+                    General shift schedule ({userProfile?.shiftStartTime || '08:00'} - {userProfile?.shiftEndTime || '16:45'}). Weekday {isOpUser ? 'out of pocket applies 1 hour after shift end.' : 'overtime applies after shift end.'}
                   </p>
                 </div>
               )}

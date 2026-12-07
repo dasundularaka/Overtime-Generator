@@ -54,6 +54,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
   onNavigateToNewClaim,
 }) => {
   const { currentUser, userProfile, isAdmin, isSuperAdmin } = useAuth();
+  const isOpUser = userProfile?.claimType === 'OP';
   const [claims, setClaims] = useState<ClaimRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<TemplateConfig[]>([getActiveTemplate()]);
@@ -101,6 +102,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewPdfBlob, setPreviewPdfBlob] = useState<Blob | null>(null);
   const [previewFilename, setPreviewFilename] = useState<string>('');
+  const [previewClaimType, setPreviewClaimType] = useState<'OT' | 'OP'>('OT');
   const [viewingClaim, setViewingClaim] = useState<ClaimRecord | null>(null);
   const [selectedMobileClaim, setSelectedMobileClaim] = useState<ClaimRecord | null>(null);
 
@@ -377,6 +379,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
       setPreviewPdfUrl(url);
       setPreviewPdfBlob(blob);
       setPreviewFilename(filename);
+      setPreviewClaimType(claim.claimType === 'OP' ? 'OP' : 'OT');
       setIsPreviewOpen(true);
     } catch (err: any) {
       setToastMessage('Failed to generate preview PDF: ' + err.message);
@@ -446,7 +449,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       await recordAuditLog({
         action: 'CLAIM_DUPLICATE',
-        actionLabel: 'Duplicated Overtime Claim Timesheet',
+        actionLabel: duplicated.claimType === 'OP' ? 'Duplicated Out of Pocket Claim Sheet' : 'Duplicated Overtime Claim Timesheet',
         targetType: 'claim',
         targetId: newId,
         targetDescription: `${duplicated.claimNumber} (${duplicated.employeeName} - ${duplicated.month}/${duplicated.year})`,
@@ -495,7 +498,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       await recordAuditLog({
         action: 'CLAIM_DELETE',
-        actionLabel: 'Deleted Overtime Claim Timesheet',
+        actionLabel: claimToDelete.claimType === 'OP' ? 'Deleted Out of Pocket Claim Sheet' : 'Deleted Overtime Claim Timesheet',
         targetType: 'claim',
         targetId: claimToDelete.id,
         targetDescription: `${claimToDelete.claimNumber} (${claimToDelete.employeeName} - ${claimToDelete.month}/${claimToDelete.year})`,
@@ -534,12 +537,22 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
   // Helper to determine if a claim belongs to the logged-in user
   const isOwnClaim = (c: ClaimRecord) => {
-    const myUid = currentUser?.uid;
-    const myProfileId = userProfile?.id;
+    const myUid = (currentUser?.uid || '').trim();
+    const myProfileId = (userProfile?.id || '').trim();
     const myPf = (userProfile?.employeeNumber || userProfile?.pfNumber || '').toUpperCase().trim();
-    if (myUid && c.userId === myUid) return true;
-    if (myProfileId && c.userId === myProfileId) return true;
-    if (myPf && c.employeeNumber?.toUpperCase().trim() === myPf) return true;
+    const claimUid = (c.userId || '').trim();
+    const claimPf = (c.employeeNumber || '').toUpperCase().trim();
+    if (myUid && claimUid && claimUid === myUid) return true;
+    if (myProfileId && claimUid && claimUid === myProfileId) return true;
+    if (myPf && claimPf && claimPf === myPf) {
+      // Prevent admin cross-user claims carrying another user's UID from matching on a legacy shared PF number
+      if (isAdmin && claimUid && claimUid !== myUid && claimUid !== myProfileId) {
+        const myName = (userProfile?.name || '').trim().toLowerCase();
+        const claimName = (c.employeeName || '').trim().toLowerCase();
+        if (myName && claimName && claimName !== myName) return false;
+      }
+      return true;
+    }
     return false;
   };
 
@@ -714,10 +727,10 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
 
       await recordAuditLog({
         action: 'CLAIM_BULK_DELETE',
-        actionLabel: `Bulk Deleted ${count} Overtime Claims`,
+        actionLabel: `Bulk Deleted ${count} ${isOpUser ? 'Out of Pocket' : 'Overtime'} Claims`,
         targetType: 'claim',
         targetId: `bulk_${Date.now()}`,
-        targetDescription: `${count} selected overtime claims`,
+        targetDescription: `${count} selected ${isOpUser ? 'out of pocket' : 'overtime'} claims`,
         beforeState: {
           claimsSelected: count,
           claimIds: selectedClaimIds,
@@ -752,7 +765,13 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
                 <span className="md:hidden">History</span>
-                <span className="hidden md:inline">{isAdmin ? 'Claims & Drafts History' : 'My Overtime Claims & Drafts'}</span>
+                <span className="hidden md:inline">
+                  {isAdmin
+                    ? 'Claims & Drafts History'
+                    : isOpUser
+                    ? 'My Out of Pocket Claims & Drafts'
+                    : 'My Overtime Claims & Drafts'}
+                </span>
               </h1>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400">
                 <span>{accessibleClaims.length}</span>
@@ -1206,7 +1225,13 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                   <th className="py-3 px-4 text-center">Status</th>
                   <th className="py-3 px-4 text-center">Type</th>
                   <th className="py-3 px-4 text-center">Days</th>
-                  <th className="py-3 px-4 text-center">Total OT Hours</th>
+                  <th className="py-3 px-4 text-center">
+                    {isOpUser && (!isAdmin || historyScope === 'MY_CLAIMS')
+                      ? 'Total OP Hours'
+                      : isAdmin && historyScope === 'BRANCH_CLAIMS'
+                      ? 'Total Hours'
+                      : 'Total OT Hours'}
+                  </th>
                   <th className="py-3 px-4 text-right">Payment Due</th>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4 text-right">Actions</th>
@@ -1283,7 +1308,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                       ) : (
                         <span
                           className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 shadow-2xs"
-                          title="Submitted overtime claim"
+                          title={claim.claimType === 'OP' ? 'Submitted out of pocket claim' : 'Submitted overtime claim'}
                         >
                           <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-300" />
                           <span>Submitted</span>
@@ -1505,7 +1530,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
                   <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 hc-amber:text-amber-300" />
-                    Total OT Hours
+                    {selectedMobileClaim.claimType === 'OP' ? 'Total OP Hours' : 'Total OT Hours'}
                   </span>
                   <div className="text-base font-black font-mono text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-100">
                     {selectedMobileClaim.totalHoursFormatted}
@@ -1524,20 +1549,24 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     {selectedMobileClaim.otDaysCount} Days
                   </div>
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                    Overtime sheet entries
+                    {selectedMobileClaim.claimType === 'OP' ? 'Out of Pocket sheet entries' : 'Overtime sheet entries'}
                   </span>
                 </div>
 
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black p-3 space-y-1 shadow-2xs">
                   <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
                     <Banknote className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 hc-amber:text-amber-300" />
-                    Hourly Rate
+                    {selectedMobileClaim.claimType === 'OP' ? 'OP Rate (1×)' : 'Hourly Rate'}
                   </span>
                   <div className="text-sm font-bold font-mono text-slate-900 dark:text-white hc-amber:text-amber-100">
-                    Rs. {selectedMobileClaim.hourlyRate ? Number(selectedMobileClaim.hourlyRate).toFixed(2) : '0.00'}
+                    {selectedMobileClaim.claimType === 'OP'
+                      ? `Rs. ${Number(selectedMobileClaim.opRate ?? selectedMobileClaim.hourlyRate ?? 0).toFixed(2)}`
+                      : `Rs. ${selectedMobileClaim.hourlyRate ? Number(selectedMobileClaim.hourlyRate).toFixed(2) : '0.00'}`}
                   </div>
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate">
-                    Day's: Rs. {selectedMobileClaim.daysPay ? Number(selectedMobileClaim.daysPay).toFixed(2) : '0.00'}
+                    {selectedMobileClaim.claimType === 'OP'
+                      ? `1.5×: Rs. ${(Number(selectedMobileClaim.opRate ?? selectedMobileClaim.hourlyRate ?? 0) * 1.5).toFixed(2)}`
+                      : `Day's: Rs. ${selectedMobileClaim.daysPay ? Number(selectedMobileClaim.daysPay).toFixed(2) : '0.00'}`}
                   </span>
                 </div>
 
@@ -1560,32 +1589,55 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                 <span className="text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 text-[11px] font-bold uppercase tracking-wider block border-b border-slate-100 dark:border-slate-700 pb-1.5">
                   Calculation Breakdown
                 </span>
-                <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 hc-amber:text-amber-200/80">
-                  <div className="flex justify-between items-center">
-                    <span>Column A (Weekday Regular OT):</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                      Rs. {Number(selectedMobileClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
+                {selectedMobileClaim.claimType === 'OP' ? (
+                  <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 hc-amber:text-amber-200/80">
+                    <div className="flex justify-between items-center">
+                      <span>Weekday OP (1×):</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Rs. {Number(selectedMobileClaim.opWeekdayPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span>Weekend / Holiday OP (1.5×):</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Rs. {Number(selectedMobileClaim.opNonWorkingPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-700 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                      <span>Net Total Out of Pocket Payout:</span>
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-200 text-sm">
+                        Rs. {(selectedMobileClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span>Column B (Special OT / Holiday Hourly):</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                      Rs. {Number(selectedMobileClaim.otPaymentDueB || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
+                ) : (
+                  <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 hc-amber:text-amber-200/80">
+                    <div className="flex justify-between items-center">
+                      <span>Column A (Weekday Regular OT):</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Rs. {Number(selectedMobileClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span>Column B (Special OT / Holiday Hourly):</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Rs. {Number(selectedMobileClaim.otPaymentDueB || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span>Days Pay ({selectedMobileClaim.daysPayCount || 0} days):</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                        Rs. {Number(selectedMobileClaim.daysPayTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-700 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                      <span>Net Total Overtime Payout:</span>
+                      <span className="font-mono text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-200 text-sm">
+                        Rs. {(selectedMobileClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span>Days Pay ({selectedMobileClaim.daysPayCount || 0} days):</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                      Rs. {Number(selectedMobileClaim.daysPayTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-700 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                    <span>Net Total Overtime Payout:</span>
-                    <span className="font-mono text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-200 text-sm">
-                      Rs. {(selectedMobileClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Claim Metadata & Template */}
@@ -1802,40 +1854,83 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               </div>
             )}
 
-            {/* Overtime Rates & Payment Due Summary Cards */}
+            {/* Claim Rates & Payment Due Summary Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-3">
-              <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
-                  Hourly OT Rate
-                </span>
-                <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
-                  {viewingClaim.hourlyRate ? `Rs. ${Number(viewingClaim.hourlyRate).toFixed(2)}` : 'N/A'}
-                </span>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
-                  Day&apos;s Pay
-                </span>
-                <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
-                  {viewingClaim.daysPay ? `Rs. ${Number(viewingClaim.daysPay).toFixed(2)}` : 'N/A'}
-                </span>
-              </div>
-              <div className="bg-emerald-50 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 hc-dark:border-white hc-amber:border-amber-400">
-                <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 hc-amber:text-amber-300 uppercase tracking-wider block">
-                  Payment Due &apos;A&apos;
-                </span>
-                <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-100">
-                  Rs. {(viewingClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="bg-indigo-50 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
-                <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 hc-amber:text-amber-300 uppercase tracking-wider block">
-                  Total Payment Due
-                </span>
-                <span className="text-sm font-black font-mono text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-100">
-                  Rs. {(viewingClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
+              {viewingClaim.claimType === 'OP' ? (
+                <>
+                  <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      OP Rate (1×)
+                    </span>
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
+                      {(viewingClaim.opRate ?? viewingClaim.hourlyRate)
+                        ? `Rs. ${Number(viewingClaim.opRate ?? viewingClaim.hourlyRate).toFixed(2)}`
+                        : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Wknd/Hol Rate (1.5×)
+                    </span>
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
+                      {(viewingClaim.opRate ?? viewingClaim.hourlyRate)
+                        ? `Rs. ${(Number(viewingClaim.opRate ?? viewingClaim.hourlyRate) * 1.5).toFixed(2)}`
+                        : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="bg-emerald-50 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Weekday OP (1×)
+                    </span>
+                    <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-100">
+                      Rs. {(viewingClaim.opWeekdayPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="bg-indigo-50 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Total OP Allowance
+                    </span>
+                    <span className="text-sm font-black font-mono text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-100">
+                      Rs. {(viewingClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Hourly OT Rate
+                    </span>
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
+                      {viewingClaim.hourlyRate ? `Rs. ${Number(viewingClaim.hourlyRate).toFixed(2)}` : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Day&apos;s Pay
+                    </span>
+                    <span className="text-sm font-bold font-mono text-slate-800 dark:text-white hc-amber:text-amber-100">
+                      {viewingClaim.daysPay ? `Rs. ${Number(viewingClaim.daysPay).toFixed(2)}` : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="bg-emerald-50 dark:bg-emerald-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Payment Due &apos;A&apos;
+                    </span>
+                    <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-200 hc-amber:text-amber-100">
+                      Rs. {(viewingClaim.otPaymentDueA || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="bg-indigo-50 dark:bg-indigo-950/40 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/20 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 hc-dark:border-white hc-amber:border-amber-400">
+                    <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 hc-amber:text-amber-300 uppercase tracking-wider block">
+                      Total Payment Due
+                    </span>
+                    <span className="text-sm font-black font-mono text-indigo-700 dark:text-indigo-200 hc-amber:text-amber-100">
+                      Rs. {(viewingClaim.totalOtPayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="flex-1 overflow-auto pr-1">
@@ -2018,6 +2113,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         pdfUrl={previewPdfUrl}
         filename={previewFilename}
         pdfBlob={previewPdfBlob}
+        claimType={previewClaimType}
       />
 
       {/* Delete Confirmation Modal */}
@@ -2025,11 +2121,19 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         isOpen={!!claimToDelete}
         onClose={() => setClaimToDelete(null)}
         onConfirm={confirmDeleteClaim}
-        title={claimToDelete?.status === 'draft' ? 'Discard Draft Timesheet' : 'Delete Overtime Timesheet'}
+        title={
+          claimToDelete?.status === 'draft'
+            ? 'Discard Draft Timesheet'
+            : claimToDelete?.claimType === 'OP' || isOpUser
+            ? 'Delete Out of Pocket Sheet'
+            : 'Delete Overtime Timesheet'
+        }
         message={
           claimToDelete?.status === 'draft'
             ? `Are you sure you want to discard draft claim #${claimToDelete?.claimNumber}? All uncompleted entries will be permanently removed.`
-            : `Are you sure you want to permanently delete claim #${claimToDelete?.claimNumber}? All overtime calculations will be lost.`
+            : `Are you sure you want to permanently delete claim #${claimToDelete?.claimNumber}? All ${
+                claimToDelete?.claimType === 'OP' || isOpUser ? 'out of pocket' : 'overtime'
+              } calculations will be lost.`
         }
         confirmText={claimToDelete?.status === 'draft' ? 'Discard Draft' : 'Delete Claim'}
         cancelText={claimToDelete?.status === 'draft' ? 'Keep Draft' : 'Keep Claim'}
@@ -2049,7 +2153,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         onClose={() => setIsBulkDeleteModalOpen(false)}
         onConfirm={confirmBulkDelete}
         title={`Delete ${selectedClaimIds.length} Selected Claims`}
-        message={`Are you sure you want to permanently delete the ${selectedClaimIds.length} selected overtime claims? This action cannot be undone.`}
+        message={`Are you sure you want to permanently delete the ${selectedClaimIds.length} selected ${isOpUser ? 'out of pocket' : 'overtime'} claims? This action cannot be undone.`}
         confirmText={`Delete ${selectedClaimIds.length} Claims`}
         cancelText="Cancel"
         variant="danger"
@@ -2065,7 +2169,7 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
         isOpen={!!claimToDuplicate}
         onClose={() => setClaimToDuplicate(null)}
         onConfirm={confirmCommitDuplicate}
-        title="Duplicate Overtime Claim"
+        title={claimToDuplicate?.claimType === 'OP' || isOpUser ? 'Duplicate Out of Pocket Claim' : 'Duplicate Overtime Claim'}
         message={`Are you sure you want to duplicate claim #${claimToDuplicate?.claimNumber}? A copy with today's date will be created.`}
         confirmText="Duplicate Claim"
         cancelText="Cancel"

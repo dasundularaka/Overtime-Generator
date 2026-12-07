@@ -327,6 +327,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigate,
 }) => {
   const { currentUser, userProfile, isSuperAdmin, isAdmin } = useAuth();
+  const isOpUser = userProfile?.claimType === 'OP';
+  const claimWord = isOpUser ? 'Out of Pocket' : 'Overtime';
+  const claimShort = isOpUser ? 'OP' : 'OT';
+  const opShiftStart = userProfile?.shiftStartTime || '08:00';
+  const opShiftEnd = userProfile?.shiftEndTime || '16:45';
 
   const lastMonthPeriod = useMemo(() => getPreviousCalendarMonth(), []);
 
@@ -933,7 +938,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     if (!isAdmin) {
       return {
         scopeTag: 'My Claims',
-        chartTitle: 'My Monthly Overtime Progress',
+        chartTitle: `My Monthly ${claimWord} Progress`,
         chartSubtitle: `Monthly claimed amount progression across ${chartYear} (X: Month, Y: Amount in Rs.)`,
         isMultiUser: false,
       };
@@ -944,7 +949,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       if (superAdminUserKey === 'ALL') {
         return {
           scopeTag: `${branchLabel} · All Users`,
-          chartTitle: `Overtime Progress — ${branchLabel} (All Users)`,
+          chartTitle: `${claimWord} Progress — ${branchLabel} (All Users)`,
           chartSubtitle: `Monthly claimed amount progression across ${chartYear} for all staff in ${branchLabel.toLowerCase()}`,
           isMultiUser: true,
         };
@@ -955,7 +960,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         : 'Selected User';
       return {
         scopeTag: `${branchLabel} · ${userLabel}`,
-        chartTitle: `Overtime Progress — ${userLabel}`,
+        chartTitle: `${claimWord} Progress — ${userLabel}`,
         chartSubtitle: `${branchLabel} monthly claimed amount progression across ${chartYear}`,
         isMultiUser: false,
       };
@@ -966,7 +971,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     if (userFilterMode === 'all') {
       return {
         scopeTag: `${ownBranch} · All Users`,
-        chartTitle: `Branch Overtime Progress — ${ownBranch}`,
+        chartTitle: `Branch ${claimWord} Progress — ${ownBranch}`,
         chartSubtitle: `Monthly claimed amount across ${chartYear} for all users in ${ownBranch}`,
         isMultiUser: true,
       };
@@ -981,7 +986,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         : `${count} Selected Users`;
     return {
       scopeTag: `${ownBranch} · ${userLabel}`,
-      chartTitle: `Overtime Progress — ${userLabel}`,
+      chartTitle: `${claimWord} Progress — ${userLabel}`,
       chartSubtitle: `${ownBranch} branch · Monthly claimed amount across ${chartYear}`,
       isMultiUser: count !== 1,
     };
@@ -995,6 +1000,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     selectableUsers,
     userProfile?.branch,
     chartYear,
+    claimWord,
   ]);
 
   const userCap = userProfile?.maxOtHoursPerDay !== undefined ? userProfile.maxOtHoursPerDay : 2.0;
@@ -1008,27 +1014,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="max-w-2xl min-w-0">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 hc-amber:bg-amber-400/20 text-indigo-300 hc-amber:text-amber-300 text-xs font-semibold mb-3 border border-indigo-500/30 hc-amber:border-amber-400/50">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Shift: 8:00 AM – 4:45 PM &bull; 15-Min Step Engine</span>
+              <span>
+                {isOpUser
+                  ? `Shift: ${opShiftStart} – ${opShiftEnd} • 15-Min Step Engine`
+                  : 'Shift: 8:00 AM – 4:45 PM • 15-Min Step Engine'}
+              </span>
             </div>
             <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white hc-amber:text-amber-300">
               Welcome, {getCallingName(userProfile, 'User')}!
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 hc-amber:text-amber-100 leading-relaxed">
-              General shift is 8:00 AM to 4:45 PM. Overtime is automatically generated in 15-minute intervals only for time worked after 4:45 PM, capped at your assigned limit ({userCap} hrs max/day).
+              {isOpUser
+                ? `Assigned shift is ${opShiftStart} to ${opShiftEnd}. Weekday Out of Pocket starts 1 hour after shift end at 1× rate, and weekends & holidays are calculated at 1.5× in 15-minute intervals with no daily cap.`
+                : `General shift is 8:00 AM to 4:45 PM. Overtime is automatically generated in 15-minute intervals only for time worked after 4:45 PM, capped at your assigned limit (${userCap} hrs max/day).`}
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300 hc-amber:text-amber-200">
               <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
-                Shift: 08:00 - 16:45
+                {isOpUser ? `Shift: ${opShiftStart} - ${opShiftEnd}` : 'Shift: 08:00 - 16:45'}
               </span>
               <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
-                OT Starts After 4:45 PM
+                {isOpUser ? 'OP Starts +1h After Shift' : 'OT Starts After 4:45 PM'}
               </span>
               <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 Claim Period: {lastMonthHeading}
               </span>
               <span className="bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-500/40">
-                Daily Cap: {userCap}h
+                {isOpUser ? '1× Wkdy • 1.5× Wknd/Hol' : `Daily Cap: ${userCap}h`}
               </span>
             </div>
           </div>
@@ -1040,7 +1052,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 hc-dark:bg-sky-500 hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white px-5 py-2.5 text-xs font-bold shadow-md transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>Claim {lastMonthPeriod.month} OT</span>
+              <span>Claim {lastMonthPeriod.month} {claimShort}</span>
             </button>
             <button
               type="button"
@@ -1203,7 +1215,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-0.5 truncate">
-                  Inspect overtime progress for staff in {userProfile?.branch || 'your branch'} only.
+                  Inspect {isOpUser ? 'out of pocket' : 'overtime'} progress for staff in {userProfile?.branch || 'your branch'} only.
                 </p>
               </div>
             </div>
@@ -1403,7 +1415,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
-                {isSuperAdmin ? `${activePeriod.shortTitle} Claimed OT` : 'Last Month Claimed OT'}
+                {isSuperAdmin ? `${activePeriod.shortTitle} Claimed ${claimShort}` : `Last Month Claimed ${claimShort}`}
               </span>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-500/20 hc-light:bg-zinc-100 text-indigo-600 dark:text-indigo-300 hc-dark:text-sky-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Clock className="w-5 h-5" />
@@ -1491,11 +1503,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Card 4: Assigned Overtime Limit */}
+          {/* Card 4: Assigned Limit / OP Policy */}
           <div className="min-w-0 rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 sm:p-5 shadow-xs border border-slate-200 dark:border-slate-800 hc-light:border-black hc-dark:border-white/40 hc-amber:border-amber-400/50">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black truncate">
-                Assigned Daily Cap
+                {isOpUser ? 'Daily OP Cap' : 'Assigned Daily Cap'}
               </span>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/20 hc-light:bg-zinc-100 text-emerald-600 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black shrink-0">
                 <Clock className="w-5 h-5" />
@@ -1503,12 +1515,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
             <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
               <span className="text-xl sm:text-2xl xl:text-[26px] 2xl:text-3xl font-black text-emerald-700 dark:text-emerald-300 hc-amber:text-amber-300 hc-light:text-black tracking-tight">
-                {userCap}h
+                {isOpUser ? 'No Cap' : `${userCap}h`}
               </span>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">max/day</span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200 hc-light:text-black">
+                {isOpUser ? '15-min steps' : 'max/day'}
+              </span>
             </div>
             <p className="mt-1 text-xs text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 truncate">
-              {isAdmin ? 'Admins can edit in User Admin' : 'Configured by Administrator'}
+              {isOpUser
+                ? '1× weekday • 1.5× wknd/hol'
+                : isAdmin
+                ? 'Admins can edit in User Admin'
+                : 'Configured by Administrator'}
             </p>
           </div>
 
@@ -1553,6 +1571,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         focusedMonthIndex={
           isSuperAdmin && selectedMonthKey !== 'ALL' ? Number(selectedMonthKey) : null
         }
+        hoursLabel={isOpUser ? 'OP Hours:' : 'OT Hours:'}
+        chartKindLabel={claimWord}
       />
     </div>
   );

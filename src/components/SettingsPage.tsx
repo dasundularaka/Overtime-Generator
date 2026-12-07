@@ -272,6 +272,7 @@ const EMAIL_TEMPLATE_OPTIONS: Array<{
 
 export const SettingsPage: React.FC = () => {
   const { currentUser, userProfile, isAdmin, isSuperAdmin, refreshUserProfile } = useAuth();
+  const isOpUser = userProfile?.claimType === 'OP';
   const {
     preferences: themePreferences,
     systemPrefersDark,
@@ -1354,7 +1355,9 @@ export const SettingsPage: React.FC = () => {
 
       recordAuditLog({
         action: 'DATA_PERSONAL_EXPORT',
-        actionLabel: 'Exported Personal Overtime Claim Records',
+        actionLabel: isOpUser
+          ? 'Exported Personal Out of Pocket Claim Records'
+          : 'Exported Personal Overtime Claim Records',
         targetType: 'claim',
         targetDescription: `${userProfile?.name} personal claims (${myClaims.length} records)`,
         afterState: {
@@ -1373,9 +1376,10 @@ export const SettingsPage: React.FC = () => {
         id: 'defaults',
         group: 'claim',
         title: 'Form Defaults',
-        subtitle: 'Employee, template & default OT reasons',
-        description:
-          'Configure default claimant profiles, branch, PDF typography, cloud template, and overtime reasons.',
+        subtitle: isOpUser ? 'Employee, template & default OP reasons' : 'Employee, template & default OT reasons',
+        description: isOpUser
+          ? 'Configure default claimant profiles, branch, PDF typography, cloud template, and out of pocket reasons.'
+          : 'Configure default claimant profiles, branch, PDF typography, cloud template, and overtime reasons.',
         icon: SlidersHorizontal,
         iconAccentClass: 'text-indigo-600',
         metaText: `${settings.defaultBranch || 'Headquarters'} · ${settings.defaultFont}`,
@@ -1392,7 +1396,7 @@ export const SettingsPage: React.FC = () => {
           },
           {
             id: 'defaults_reasons',
-            title: 'Default OT Reasons',
+            title: isOpUser ? 'Default OP Reasons' : 'Default OT Reasons',
             description: 'Automatic reason text for weekdays, Saturdays, and public holidays.',
           },
         ],
@@ -1425,8 +1429,9 @@ export const SettingsPage: React.FC = () => {
         group: 'claim',
         title: 'Formatting & Output',
         subtitle: 'Time rules & PDF filename pattern',
-        description:
-          'Choose 24-hour vs 12-hour input style, overtime duration units, and PDF export naming.',
+        description: isOpUser
+          ? 'Choose 24-hour vs 12-hour input style, out of pocket duration units, and PDF export naming.'
+          : 'Choose 24-hour vs 12-hour input style, overtime duration units, and PDF export naming.',
         icon: FileText,
         iconAccentClass: 'text-sky-600',
         metaText: `${settings.timeFormat === '24h' ? '24-Hour' : '12-Hour'} · ${
@@ -1436,7 +1441,9 @@ export const SettingsPage: React.FC = () => {
           {
             id: 'formatting_time',
             title: 'Time & Duration Rules',
-            description: 'Clock display notation and overtime duration unit format.',
+            description: isOpUser
+              ? 'Clock display notation and out of pocket duration unit format.'
+              : 'Clock display notation and overtime duration unit format.',
           },
           {
             id: 'formatting_filename',
@@ -1686,6 +1693,7 @@ export const SettingsPage: React.FC = () => {
       systemPrefersDark,
       leaveCategories.length,
       leaveBalanceYear,
+      isOpUser,
     ]
   );
 
@@ -1763,7 +1771,9 @@ export const SettingsPage: React.FC = () => {
           {
             id: 'protection_policy',
             title: 'Access Isolation Policy',
-            description: 'How your overtime timesheets and claim history stay private.',
+            description: isOpUser
+              ? 'How your out of pocket timesheets and claim history stay private.'
+              : 'How your overtime timesheets and claim history stay private.',
           },
           {
             id: 'protection_profile',
@@ -1777,8 +1787,9 @@ export const SettingsPage: React.FC = () => {
         group: 'account',
         title: 'Account Security & Password',
         subtitle: 'Login password management',
-        description:
-          'Keep your overtime claim account secure by updating your personal sign-in password.',
+        description: isOpUser
+          ? 'Keep your out of pocket claim account secure by updating your personal sign-in password.'
+          : 'Keep your overtime claim account secure by updating your personal sign-in password.',
         icon: KeyRound,
         iconAccentClass: 'text-indigo-600 dark:text-indigo-400',
         metaText: 'Account Credentials',
@@ -1795,8 +1806,9 @@ export const SettingsPage: React.FC = () => {
         group: 'account',
         title: 'My Personal Data Export',
         subtitle: 'Download personal records',
-        description:
-          'Export a private JSON archive containing exclusively your personal overtime claims and profile.',
+        description: isOpUser
+          ? 'Export a private JSON archive containing exclusively your personal out of pocket claims and profile.'
+          : 'Export a private JSON archive containing exclusively your personal overtime claims and profile.',
         icon: HardDrive,
         iconAccentClass: 'text-blue-600 dark:text-blue-400',
         metaText: 'JSON Personal Archive',
@@ -1804,7 +1816,9 @@ export const SettingsPage: React.FC = () => {
           {
             id: 'export_archive',
             title: 'Personal Claims Archive',
-            description: 'Download a JSON copy of your own submitted overtime records.',
+            description: isOpUser
+              ? 'Download a JSON copy of your own submitted out of pocket records.'
+              : 'Download a JSON copy of your own submitted overtime records.',
           },
         ],
       },
@@ -2403,7 +2417,7 @@ export const SettingsPage: React.FC = () => {
                   <div className="p-4 rounded-xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-light:border-black flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1 min-w-0">
                       <div className="text-sm font-bold text-slate-900 dark:text-white hc-light:text-black">
-                        Monthly Overtime Claim Summary
+                        {isOpUser ? 'Monthly Out of Pocket Claim Summary' : 'Monthly Overtime Claim Summary'}
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black font-mono tabular-nums break-words">
                         Total Approved: 18.50 hrs &middot; Payable: Rs. 14,800.00
@@ -2795,7 +2809,7 @@ export const SettingsPage: React.FC = () => {
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       In compliance with corporate data protection standards, all timesheet
-                      submissions and overtime calculations are strictly private to your account.
+                      submissions and {isOpUser ? 'out of pocket' : 'overtime'} calculations are strictly private to your account.
                       Regular staff members cannot access, view, or search other employees&apos;
                       claims or records.
                     </p>
@@ -2878,7 +2892,7 @@ export const SettingsPage: React.FC = () => {
                       Personal Password Management
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
-                      Update your personal sign-in password at any time to keep your overtime claim
+                      Update your personal sign-in password at any time to keep your {isOpUser ? 'out of pocket' : 'overtime'} claim
                       submissions protected.
                     </p>
                   </div>
@@ -2903,7 +2917,7 @@ export const SettingsPage: React.FC = () => {
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
                       Downloads a JSON archive containing exclusively your personal profile and
-                      overtime claims created by {getCallingName(userProfile, 'you')}. No other
+                      {isOpUser ? 'out of pocket' : 'overtime'} claims created by {getCallingName(userProfile, 'you')}. No other
                       staff records are included.
                     </p>
                   </div>
@@ -3567,7 +3581,7 @@ export const SettingsPage: React.FC = () => {
                       <span>Organization Unit &amp; Branch</span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
-                      Default department and branch header printed on generated overtime forms.
+                      Default department and branch header printed on generated {isOpUser ? 'out of pocket' : 'overtime'} forms.
                     </p>
                   </div>
                   <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3677,7 +3691,7 @@ export const SettingsPage: React.FC = () => {
                       Default Form Template (Cloud)
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
-                      Select the organization template loaded by default on new overtime claims.
+                      Select the organization template loaded by default on new {isOpUser ? 'out of pocket' : 'overtime'} claims.
                     </p>
                   </div>
 
@@ -3760,7 +3774,7 @@ export const SettingsPage: React.FC = () => {
                       onChange={(e) =>
                         setSettings({ ...settings, defaultWeekdayReason: e.target.value })
                       }
-                      placeholder="e.g. Regular Overtime"
+                      placeholder={isOpUser ? 'e.g. Regular Out of Pocket Duty' : 'e.g. Regular Overtime'}
                       className="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
                     />
                   </div>
@@ -3889,10 +3903,10 @@ export const SettingsPage: React.FC = () => {
                 <div className="px-5 py-5 sm:px-6 space-y-3">
                   <div>
                     <h3 className="text-xs font-semibold text-slate-900 dark:text-white hc-light:text-black">
-                      Overtime Duration Display
+                      {isOpUser ? 'Out of Pocket Duration Display' : 'Overtime Duration Display'}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
-                      Choose how calculated overtime hours are summarized across totals and PDFs.
+                      Choose how calculated {isOpUser ? 'out of pocket' : 'overtime'} hours are summarized across totals and PDFs.
                     </p>
                   </div>
 
@@ -3967,7 +3981,7 @@ export const SettingsPage: React.FC = () => {
                       PDF Generated Filename Pattern
                     </label>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
-                      Customize automatic file naming when downloading or exporting overtime claim
+                      Customize automatic file naming when downloading or exporting {isOpUser ? 'out of pocket' : 'overtime'} claim
                       PDFs.
                     </p>
                   </div>
@@ -6281,7 +6295,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setIsResetConfirmOpen(false)}
         onConfirm={confirmFactoryReset}
         title="Factory Reset Application"
-        message="WARNING: This will wipe all local overtime claims, employee profiles, and template customizations, returning the application to first-run state. Are you sure you want to proceed?"
+        message={`WARNING: This will wipe all local ${isOpUser ? 'out of pocket' : 'overtime'} claims, employee profiles, and template customizations, returning the application to first-run state. Are you sure you want to proceed?`}
         confirmText="Confirm Reset"
         cancelText="Cancel"
         variant="danger"

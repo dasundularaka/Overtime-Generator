@@ -53,6 +53,11 @@ const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }>
 function AppContent() {
   const { currentUser, userProfile, isSuperAdmin, isAdmin, loading, isLoggingOut, refreshUserProfile } = useAuth();
   const { bindUserSyncTarget } = useTheme();
+  const isOpUser = userProfile?.claimType === 'OP';
+
+  useEffect(() => {
+    document.title = isOpUser ? 'Out of Pocket Claim Manager' : 'Overtime Claim Manager';
+  }, [isOpUser]);
 
   useEffect(() => {
     bindUserSyncTarget(userProfile?.id || currentUser?.uid || null, userProfile?.themePreference);
@@ -195,10 +200,22 @@ function AppContent() {
       switchTimerRef.current = null;
     }
 
-    const info = TAB_TITLES[targetTab] || {
+    const rawInfo = TAB_TITLES[targetTab] || {
       message: 'Loading Page...',
       subMessage: 'Switching view...',
     };
+    const info =
+      isOpUser && targetTab === 'new-claim'
+        ? {
+            message: 'Preparing Out of Pocket Claim...',
+            subMessage: 'Loading timesheet calibrator & OP rates...',
+          }
+        : isOpUser && targetTab === 'roles'
+        ? {
+            message: 'Loading Role Policies...',
+            subMessage: 'Syncing out of pocket policies and hourly rates...',
+          }
+        : rawInfo;
 
     setPageTransition({
       isVisible: true,
@@ -298,7 +315,7 @@ function AppContent() {
     screenContent = (
       <>
         <LoadingScreen
-          message="Loading Overtime Claim Engine..."
+          message={isOpUser ? 'Loading Out of Pocket Claim Engine...' : 'Loading Overtime Claim Engine...'}
           subMessage="Authenticating session & verifying roles..."
           isFadingOut={isInitialFadingOut}
         />
@@ -370,7 +387,7 @@ function AppContent() {
                 key={editingClaim?.id ? `claim-${editingClaim.id}` : `fresh-${freshClaimNonce}`}
                 initialClaim={editingClaim}
                 onClaimSaved={() => {}}
-                onNavigateToHistory={() => transitionToTab('history')}
+                onNavigateToHistory={() => transitionToTab('history', () => setEditingClaim(null))}
                 onNavigateToDesigner={isSuperAdmin ? () => transitionToTab('designer') : undefined}
               />
             )}
@@ -413,7 +430,10 @@ function AppContent() {
         <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
           <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
             <div>
-              <strong className="text-slate-900 dark:text-white hc-light:text-black">OT Claim</strong> &bull; Official A4 Timesheet &amp; Claim System
+              <strong className="text-slate-900 dark:text-white hc-light:text-black">
+                {isOpUser ? 'OP Claim' : 'OT Claim'}
+              </strong>{' '}
+              &bull; Official A4 {isOpUser ? 'Out of Pocket' : 'Timesheet'} &amp; Claim System
             </div>
             <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-slate-400 hc-dark:text-zinc-300 hc-light:text-black">
               <span>Signed in as: <strong className="text-slate-700 dark:text-slate-200 hc-dark:text-white hc-light:text-black">{getCallingName(userProfile, currentUser.email || 'User')}</strong> ({isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User'})</span>
