@@ -681,3 +681,108 @@ export function computeUserLeaveBalances(
     };
   });
 }
+
+export interface UsedLeaveDetailEntry {
+  date: string;
+  dayOfWeek: string;
+  categoryId: string;
+  categoryName: string;
+  rawLeaveType: string;
+  kind: 'full' | 'half_day_category' | 'half_first' | 'half_second';
+  kindLabel: string;
+  deduction: number;
+  halfDayTrigger?: 'time' | 'quota_exceeded';
+  startTime: string;
+  endTime: string;
+  note: string;
+  claimId: string;
+  claimNumber: string;
+  claimMonth: string;
+  claimYear: number;
+  claimStatus: ClaimRecord['status'];
+  claimType: ClaimRecord['claimType'];
+  updatedAt: string;
+}
+
+/**
+ * Returns every working-day used leave record for a user in a given year,
+ * using the exact same authoritative date resolution and category matching
+ * rules as computeUserLeaveBalances so detail totals always equal balance.used.
+ */
+export function getUserUsedLeaveEntries(
+  claims: ClaimRecord[],
+  categories: LeaveCategory[],
+  year: number,
+  holidayDates?: Set<string>
+): UsedLeaveDetailEntry[] {
+  const dateMap = buildAuthoritativeDateMap(claims, year);
+  const entries: UsedLeaveDetailEntry[] = [];
+
+  dateMap.forEach(({ claim, row }, dateStr) => {
+    if (!row) return;
+    if (!isWorkingDayForLeave(dateStr, row, holidayDates)) return;
+
+    const dow = (row.dayOfWeek || getDayOfWeek(dateStr)).trim();
+
+    if (row.isLeave) {
+      const rawType = (row.leaveType || '').trim();
+      if (!rawType) return;
+      const matched = matchLeaveCategory(rawType, categories);
+      if (!matched) return;
+      const isHalfCat = matched.id === 'half_day' || rawType.toLowerCase().includes('half');
+      entries.push({
+        date: dateStr,
+        dayOfWeek: dow,
+        categoryId: matched.id,
+        categoryName: matched.name,
+        rawLeaveType: rawType,
+        kind: isHalfCat ? 'half_day_category' : 'full',
+        kindLabel: isHalfCat ? 'Half Day' : 'Full Day',
+        deduction: isHalfCat ? 0.5 : 1,
+        startTime: '',
+        endTime: '',
+        note: (row.reason || '').trim(),
+        claimId: claim.id,
+        claimNumber: claim.claimNumber || '',
+        claimMonth: claim.month || '',
+        claimYear: claim.year || year,
+        claimStatus: claim.status,
+        claimType: claim.claimType || 'OT',
+        updatedAt: claim.updatedAt || claim.createdAt || '',
+      });
+      return;
+    }
+
+    if (row.halfDaySession && row.halfDayLeaveType) {
+      const rawType = row.halfDayLeaveType.trim();
+      if (!rawType) return;
+      const matched = matchLeaveCategory(rawType, categories);
+      if (!matched) return;
+      const isFirst = row.halfDaySession === 'first';
+      entries.push({
+        date: dateStr,
+        dayOfWeek: dow,
+        categoryId: matched.id,
+        categoryName: matched.name,
+        rawLeaveType: rawType,
+        kind: isFirst ? 'half_first' : 'half_second',
+        kindLabel: isFirst ? '1st Half Day' : '2nd Half Day',
+        deduction: 0.5,
+        halfDayTrigger: row.halfDayReason,
+        startTime: (row.startTime || '').trim(),
+        endTime: (row.endTime || '').trim(),
+        note: (row.reason || '').trim(),
+        claimId: claim.id,
+        claimNumber: claim.claimNumber || '',
+        claimMonth: claim.month || '',
+        claimYear: claim.year || year,
+        claimStatus: claim.status,
+        claimType: claim.claimType || 'OT',
+        updatedAt: claim.updatedAt || claim.createdAt || '',
+      });
+    }
+  });
+
+  return entries.sort((a, b) => b.date.localeCompare(a.date));
+}
+

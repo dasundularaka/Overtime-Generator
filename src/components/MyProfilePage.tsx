@@ -1,12 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowUpDown,
   ArrowUpRight,
+  Calendar,
+  CalendarCheck2,
+  CalendarOff,
+  ChevronRight,
+  Clock,
   Download,
   FileText,
   History,
   Loader2,
+  MessageSquareText,
   Settings,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -27,8 +35,10 @@ import {
 import {
   buildAuthoritativeDateMap,
   computeUserLeaveBalances,
+  getUserUsedLeaveEntries,
   subscribeToLeaveCategories,
   subscribeToUserClaims,
+  UsedLeaveDetailEntry,
 } from '../services/leaveService';
 import { DEFAULT_ANNUAL_HOLIDAYS, subscribeToHolidays } from '../services/holidayService';
 import {
@@ -82,6 +92,54 @@ function formatRs(amount: number): string {
   })}`;
 }
 
+function formatLeaveDays(value: number): string {
+  const rounded = Math.round(Number(value || 0) * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toString();
+}
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseLeaveDateBadge(dateStr: string): { dayNum: string; monthShort: string; shortLabel: string } {
+  const parts = (dateStr || '').split('-');
+  if (parts.length === 3) {
+    const mIdx = Number(parts[1]) - 1;
+    const dayNum = parts[2].padStart(2, '0');
+    const monthShort = SHORT_MONTHS[mIdx] || parts[1];
+    return { dayNum, monthShort, shortLabel: `${Number(parts[2])} ${monthShort}` };
+  }
+  return { dayNum: '--', monthShort: '---', shortLabel: dateStr || '—' };
+}
+
+function getClaimStatusBadge(status: ClaimRecord['status']): { label: string; className: string } {
+  switch (status) {
+    case 'completed':
+      return {
+        label: 'Completed',
+        className:
+          'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+      };
+    case 'approved':
+      return {
+        label: 'Approved',
+        className:
+          'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/70 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+      };
+    case 'submitted':
+      return {
+        label: 'Submitted',
+        className:
+          'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/70 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+      };
+    case 'draft':
+    default:
+      return {
+        label: 'Draft',
+        className:
+          'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70 hc-dark:bg-black hc-dark:text-white hc-dark:border-white hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+      };
+  }
+}
+
 const LIQUID_ISLAND_CLASS =
   'relative overflow-hidden rounded-3xl bg-white/65 dark:bg-slate-900/55 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white backdrop-blur-xl backdrop-saturate-150 border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_38px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.14)] hc-dark:shadow-none hc-amber:shadow-none hc-light:shadow-none';
 
@@ -119,6 +177,21 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
   const [templates, setTemplates] = useState<TemplateConfig[]>(() => [getActiveTemplate()]);
   const [downloadingClaimId, setDownloadingClaimId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [selectedLeaveYear, setSelectedLeaveYear] = useState<number>(() => new Date().getFullYear());
+  const [selectedLeaveCategoryId, setSelectedLeaveCategoryId] = useState<string | null>(null);
+  const [leaveDetailFilter, setLeaveDetailFilter] = useState<'all' | 'full' | 'half'>('all');
+  const [leaveDetailSort, setLeaveDetailSort] = useState<'desc' | 'asc'>('desc');
+
+  useEffect(() => {
+    if (!selectedLeaveCategoryId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedLeaveCategoryId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedLeaveCategoryId]);
 
   useEffect(() => {
     const unsubClaims = subscribeToUserClaims(
@@ -299,6 +372,115 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
       totalBalance,
     };
   }, [leaveBalances]);
+
+  const availableLeaveYears = useMemo(() => {
+    const yearSet = new Set<number>([currentYear]);
+    userClaims.forEach((c) => {
+      if (c && c.status !== 'rejected' && typeof c.year === 'number' && Number.isFinite(c.year)) {
+        yearSet.add(c.year);
+      }
+    });
+    return Array.from(yearSet).sort((a, b) => b - a);
+  }, [userClaims, currentYear]);
+
+  const leaveCategoryMap = useMemo(() => {
+    const m = new Map<string, LeaveCategory>();
+    leaveCategories.forEach((cat) => m.set(cat.id, cat));
+    return m;
+  }, [leaveCategories]);
+
+  const displayedLeaveBalances = useMemo(
+    () =>
+      selectedLeaveYear === currentYear
+        ? leaveBalances
+        : computeUserLeaveBalances(
+            userClaims,
+            leaveCategories,
+            selectedLeaveYear,
+            undefined,
+            matchedRole,
+            holidayDateSet
+          ),
+    [selectedLeaveYear, currentYear, leaveBalances, userClaims, leaveCategories, matchedRole, holidayDateSet]
+  );
+
+  const usedLeaveEntriesByCategory = useMemo(() => {
+    const allEntries = getUserUsedLeaveEntries(
+      userClaims,
+      leaveCategories,
+      selectedLeaveYear,
+      holidayDateSet
+    );
+    const grouped = new Map<string, UsedLeaveDetailEntry[]>();
+    allEntries.forEach((entry) => {
+      const list = grouped.get(entry.categoryId) || [];
+      list.push(entry);
+      grouped.set(entry.categoryId, list);
+    });
+    return grouped;
+  }, [userClaims, leaveCategories, selectedLeaveYear, holidayDateSet]);
+
+  const defaultWorkReasonSet = useMemo(() => {
+    const values = [
+      userProfile?.defaultWeekdayReason,
+      userProfile?.defaultSaturdayReason,
+      userProfile?.defaultHolidayReason,
+      settings.defaultWeekdayReason,
+      settings.defaultSaturdayReason,
+      settings.defaultHolidayReason,
+      'Saturday Duty',
+      "Saturday Duty (Day's Pay)",
+      'Sunday',
+      'Holiday',
+      'Public Holiday',
+    ];
+    const s = new Set<string>();
+    values.forEach((v) => {
+      const clean = (v || '').trim().toLowerCase();
+      if (clean) s.add(clean);
+    });
+    return s;
+  }, [
+    userProfile?.defaultWeekdayReason,
+    userProfile?.defaultSaturdayReason,
+    userProfile?.defaultHolidayReason,
+    settings.defaultWeekdayReason,
+    settings.defaultSaturdayReason,
+    settings.defaultHolidayReason,
+  ]);
+
+  const selectedLeaveBalance = useMemo(
+    () =>
+      selectedLeaveCategoryId
+        ? displayedLeaveBalances.find((b) => b.categoryId === selectedLeaveCategoryId) || null
+        : null,
+    [selectedLeaveCategoryId, displayedLeaveBalances]
+  );
+
+  const selectedLeaveCategoryMeta = useMemo(
+    () => (selectedLeaveCategoryId ? leaveCategoryMap.get(selectedLeaveCategoryId) || null : null),
+    [selectedLeaveCategoryId, leaveCategoryMap]
+  );
+
+  const selectedLeaveEntries = useMemo(() => {
+    if (!selectedLeaveCategoryId) return [];
+    const base = usedLeaveEntriesByCategory.get(selectedLeaveCategoryId) || [];
+    const filtered =
+      leaveDetailFilter === 'full'
+        ? base.filter((e) => e.kind === 'full')
+        : leaveDetailFilter === 'half'
+        ? base.filter((e) => e.kind !== 'full')
+        : base;
+    return [...filtered].sort((a, b) =>
+      leaveDetailSort === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
+    );
+  }, [selectedLeaveCategoryId, usedLeaveEntriesByCategory, leaveDetailFilter, leaveDetailSort]);
+
+  const openLeaveCategoryDetail = (categoryId: string) => {
+    setLeaveDetailFilter('all');
+    setLeaveDetailSort('desc');
+    setSelectedLeaveCategoryId(categoryId);
+  };
 
   const lastMonthLateEarly = useMemo(
     () =>
@@ -1017,164 +1199,610 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
             </div>
           </section>
 
-          {/* Island 11: Current Year Leave Summary */}
-          <section className={LIQUID_ISLAND_CLASS}>
-            <LiquidSpecularSheen />
-            <div className="relative z-10">
-              <div className="px-5 py-4 border-b border-slate-200/60 dark:border-white/10 hc-dark:border-white/25 hc-amber:border-amber-400/30 flex items-center justify-between gap-2 flex-wrap">
-                <div>
+          {/* Island 11: Leave Categories — Separate Card View */}
+          <section className="space-y-3.5">
+            <div className={LIQUID_ISLAND_CLASS}>
+              <LiquidSpecularSheen />
+              <div className="relative z-10 px-4 sm:px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
-                    Leave Summary &amp; Balances &mdash; {currentYear}
+                    Leave Categories &amp; Balances &mdash; {selectedLeaveYear}
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Working days only &bull; Includes full leave entries and 0.5 Half Day deductions (A&ndash;Z)
+                    Working days only &bull; Select any category card to view used leave dates &amp; details
                   </p>
                 </div>
-              </div>
 
-              {leaveBalances.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                  No leave categories configured yet.
-                </div>
-              ) : (
-                <>
-                  {/* Mobile Cards (< sm) */}
-                  <div className="sm:hidden divide-y divide-slate-200/50 dark:divide-white/10 text-xs">
-                    {leaveBalances.map((item) => {
-                      const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
-                      const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
-                      const isLow =
-                        !item.isUnlimited &&
-                        safeBalance !== null &&
-                        safeBalance > 0 &&
-                        safeBalance <= 2;
-                      const pct =
-                        !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
-                          ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
-                          : 0;
+                {availableLeaveYears.length > 1 && (
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/60 dark:bg-white/10 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-slate-100 hc-light:border hc-light:border-black">
+                    {availableLeaveYears.slice(0, 4).map((yr) => {
+                      const active = yr === selectedLeaveYear;
                       return (
-                        <div key={`lm-${item.categoryId}`} className="p-4 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-slate-900 dark:text-white truncate">
-                              {item.categoryName}
-                            </span>
-                            <span className="font-mono font-bold tabular-nums shrink-0">
-                              {item.isUnlimited ? (
-                                <span className="text-indigo-700 dark:text-indigo-300">Unlimited</span>
-                              ) : (
-                                <span
-                                  className={
-                                    isEmpty
-                                      ? 'text-slate-400 dark:text-slate-500'
-                                      : isLow
-                                      ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-emerald-700 dark:text-emerald-400'
-                                  }
-                                >
-                                  {safeBalance} d left
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                          {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
-                            <div className="w-full h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
-                                }`}
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                            <span>Allowed: {item.isUnlimited ? 'Unlimited' : `${item.totalAllowed} d`}</span>
-                            <span className="text-rose-700 dark:text-rose-300">Used: {item.used} d</span>
-                          </div>
-                        </div>
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => setSelectedLeaveYear(yr)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold tabular-nums transition cursor-pointer ${
+                            active
+                              ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-xs hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {yr}
+                        </button>
                       );
                     })}
                   </div>
-
-                  {/* Desktop / Tablet Table (>= sm) */}
-                  <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200/60 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                          <th className="py-3 px-4 sm:px-5">Category</th>
-                          <th className="py-3 px-4 sm:px-5 text-right">Allowed</th>
-                          <th className="py-3 px-4 sm:px-5 text-right">Used</th>
-                          <th className="py-3 px-4 sm:px-5 text-right">Balance</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200/50 dark:divide-white/10">
-                        {leaveBalances.map((item) => {
-                          const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
-                          const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
-                          const isLow =
-                            !item.isUnlimited &&
-                            safeBalance !== null &&
-                            safeBalance > 0 &&
-                            safeBalance <= 2;
-                          const pct =
-                            !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
-                              ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
-                              : 0;
-
-                          return (
-                            <tr
-                              key={item.categoryId}
-                              className="hover:bg-white/45 dark:hover:bg-white/[0.05] transition-colors"
-                            >
-                              <td className="py-3.5 px-4 sm:px-5">
-                                <span className="font-semibold text-slate-900 dark:text-white block">
-                                  {item.categoryName}
-                                </span>
-                                {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
-                                  <div className="mt-1.5 w-full max-w-[180px] h-1.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
-                                    <div
-                                      className={`h-full rounded-full transition-all ${
-                                        isEmpty ? 'bg-slate-400' : isLow ? 'bg-amber-500' : 'bg-emerald-500'
-                                      }`}
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                                {item.isUnlimited ? 'Unlimited' : `${item.totalAllowed} d`}
-                              </td>
-                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-semibold text-rose-700 dark:text-rose-300 tabular-nums whitespace-nowrap">
-                                {item.used} d
-                              </td>
-                              <td className="py-3.5 px-4 sm:px-5 text-right font-mono font-bold tabular-nums whitespace-nowrap">
-                                {item.isUnlimited ? (
-                                  <span className="text-indigo-700 dark:text-indigo-300">Unlimited</span>
-                                ) : (
-                                  <span
-                                    className={
-                                      isEmpty
-                                        ? 'text-slate-400 dark:text-slate-500'
-                                        : isLow
-                                        ? 'text-amber-600 dark:text-amber-400'
-                                        : 'text-emerald-700 dark:text-emerald-400'
-                                    }
-                                  >
-                                    {safeBalance} d
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
+                )}
+              </div>
             </div>
+
+            {displayedLeaveBalances.length === 0 ? (
+              <div className={`${LIQUID_ISLAND_CLASS} p-8 text-center`}>
+                <LiquidSpecularSheen />
+                <div className="relative z-10 space-y-2">
+                  <CalendarOff className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    No leave categories configured yet.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                {displayedLeaveBalances.map((item) => {
+                  const catMeta = leaveCategoryMap.get(item.categoryId);
+                  const catEntries = usedLeaveEntriesByCategory.get(item.categoryId) || [];
+                  const fullCount = catEntries.filter((e) => e.kind === 'full').length;
+                  const halfCount = catEntries.filter((e) => e.kind !== 'full').length;
+                  const latestEntry = catEntries[0] || null;
+                  const latestBadge = latestEntry ? parseLeaveDateBadge(latestEntry.date) : null;
+
+                  const safeBalance = item.balance === null ? null : Math.max(0, item.balance);
+                  const isEmpty = !item.isUnlimited && safeBalance !== null && safeBalance <= 0;
+                  const isLow =
+                    !item.isUnlimited &&
+                    safeBalance !== null &&
+                    safeBalance > 0 &&
+                    safeBalance <= 2;
+                  const pct =
+                    !item.isUnlimited && item.totalAllowed && item.totalAllowed > 0
+                      ? Math.min(100, Math.round((item.used / item.totalAllowed) * 100))
+                      : 0;
+
+                  const iconWrapClass = item.isUnlimited
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60'
+                    : isEmpty
+                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                    : isLow
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60'
+                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+
+                  const balanceTextClass = item.isUnlimited
+                    ? 'text-indigo-700 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black'
+                    : isEmpty
+                    ? 'text-slate-500 dark:text-slate-400'
+                    : isLow
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-emerald-700 dark:text-emerald-400';
+
+                  const barFillClass = isEmpty
+                    ? 'fill-slate-400 dark:fill-slate-500'
+                    : isLow
+                    ? 'fill-amber-500'
+                    : 'fill-emerald-500';
+
+                  const breakdownParts: string[] = [];
+                  if (fullCount > 0) breakdownParts.push(`${fullCount} full`);
+                  if (halfCount > 0) breakdownParts.push(`${halfCount} half`);
+                  const breakdownText =
+                    breakdownParts.length > 0 ? breakdownParts.join(' • ') : 'No leaves used';
+
+                  return (
+                    <button
+                      key={item.categoryId}
+                      type="button"
+                      onClick={() => openLeaveCategoryDetail(item.categoryId)}
+                      className={`${LIQUID_ISLAND_CLASS} group text-left w-full p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300/90 dark:hover:border-indigo-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer`}
+                      aria-label={`View used ${item.categoryName} details for ${selectedLeaveYear}`}
+                    >
+                      <LiquidSpecularSheen />
+
+                      {/* Top: Icon + Name + Description + Chevron */}
+                      <div className="relative z-10 flex items-start justify-between gap-3 w-full">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300 hc-light:bg-white hc-light:border-black hc-light:text-black ${iconWrapClass}`}
+                          >
+                            <CalendarOff className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
+                                {item.categoryName}
+                              </h3>
+                              {item.isRoleCustom && (
+                                <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 px-1.5 py-0.5 rounded-md">
+                                  Role quota
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2 leading-snug">
+                              {catMeta?.description ||
+                                (item.isUnlimited
+                                  ? 'No annual cap on approved working-day requests'
+                                  : 'Annual working-day leave entitlement')}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 group-hover:translate-x-0.5 transition shrink-0 mt-1" />
+                      </div>
+
+                      {/* Middle: Remaining Headline + Progress */}
+                      <div className="relative z-10 space-y-2 w-full">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex items-baseline gap-1.5 min-w-0">
+                            {item.isUnlimited ? (
+                              <span className={`text-lg sm:text-xl font-bold tracking-tight ${balanceTextClass}`}>
+                                Unlimited
+                              </span>
+                            ) : (
+                              <>
+                                <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${balanceTextClass}`}>
+                                  {formatLeaveDays(safeBalance ?? 0)}
+                                </span>
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                  {(safeBalance ?? 0) === 1 ? 'day left' : 'days left'}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-mono font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                            {item.isUnlimited
+                              ? `${catEntries.length} ${catEntries.length === 1 ? 'record' : 'records'}`
+                              : `${pct}% used`}
+                          </span>
+                        </div>
+
+                        {!item.isUnlimited && item.totalAllowed !== null && item.totalAllowed > 0 && (
+                          <svg
+                            viewBox="0 0 100 6"
+                            preserveAspectRatio="none"
+                            className="w-full h-1.5 rounded-full overflow-hidden block"
+                            aria-hidden="true"
+                          >
+                            <rect
+                              x="0"
+                              y="0"
+                              width="100"
+                              height="6"
+                              className="fill-slate-200/80 dark:fill-white/10 hc-dark:fill-white/25 hc-amber:fill-amber-400/25 hc-light:fill-slate-300"
+                            />
+                            {pct > 0 && (
+                              <rect x="0" y="0" width={pct} height="6" rx="3" className={barFillClass} />
+                            )}
+                          </svg>
+                        )}
+                      </div>
+
+                      {/* Stats Strip: Allowed / Used / Balance */}
+                      <div className="relative z-10 grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/10 hc-dark:bg-black hc-dark:border-white/40 hc-amber:bg-black hc-amber:border-amber-400/40 hc-light:bg-slate-50 hc-light:border-black/40 w-full">
+                        <div className="min-w-0">
+                          <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+                            Allowed
+                          </span>
+                          <span className="block mt-0.5 font-mono text-xs font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate">
+                            {item.isUnlimited ? '∞' : `${formatLeaveDays(item.totalAllowed ?? 0)} d`}
+                          </span>
+                        </div>
+                        <div className="min-w-0 border-x border-slate-200/70 dark:border-white/10 px-2">
+                          <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+                            Used
+                          </span>
+                          <span className="block mt-0.5 font-mono text-xs font-bold text-rose-700 dark:text-rose-300 tabular-nums truncate">
+                            {formatLeaveDays(item.used)} d
+                          </span>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">
+                            Balance
+                          </span>
+                          <span className={`block mt-0.5 font-mono text-xs font-bold tabular-nums truncate ${balanceTextClass}`}>
+                            {item.isUnlimited ? '∞' : `${formatLeaveDays(safeBalance ?? 0)} d`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Bottom Footer: Breakdown + Latest Date + View cue */}
+                      <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5 text-[11px] w-full">
+                        <span className="text-slate-500 dark:text-slate-400 truncate">
+                          {breakdownText}
+                          {latestBadge ? ` • Last: ${latestBadge.shortLabel}` : ''}
+                        </span>
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-300 hc-dark:text-white hc-amber:text-amber-300 hc-light:text-black shrink-0 group-hover:underline">
+                          {catEntries.length > 0 ? 'View leaves' : 'Details'}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       </div>
+
+      {/* Used Leave Details Modal */}
+      {selectedLeaveBalance && (() => {
+        const allCatEntries = usedLeaveEntriesByCategory.get(selectedLeaveBalance.categoryId) || [];
+        const fullEntriesCount = allCatEntries.filter((e) => e.kind === 'full').length;
+        const halfEntriesCount = allCatEntries.filter((e) => e.kind !== 'full').length;
+        const safeBal =
+          selectedLeaveBalance.balance === null ? null : Math.max(0, selectedLeaveBalance.balance);
+        const modalPct =
+          !selectedLeaveBalance.isUnlimited &&
+          selectedLeaveBalance.totalAllowed &&
+          selectedLeaveBalance.totalAllowed > 0
+            ? Math.min(100, Math.round((selectedLeaveBalance.used / selectedLeaveBalance.totalAllowed) * 100))
+            : 0;
+        const isModalEmpty = !selectedLeaveBalance.isUnlimited && safeBal !== null && safeBal <= 0;
+        const isModalLow =
+          !selectedLeaveBalance.isUnlimited && safeBal !== null && safeBal > 0 && safeBal <= 2;
+
+        return (
+          <div
+            className="fixed inset-0 z-[60] modal-backdrop-safe flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-fade-in"
+            onClick={() => setSelectedLeaveCategoryId(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-detail-modal-title"
+          >
+            <div
+              className="w-full max-w-2xl modal-panel-safe bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white rounded-3xl shadow-2xl border border-slate-200/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black overflow-hidden flex flex-col max-h-[90dvh]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-slate-200/70 dark:border-white/10 hc-dark:border-white/30 hc-amber:border-amber-400/30 flex items-start justify-between gap-3 shrink-0">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-600 dark:text-indigo-300 hc-dark:bg-black hc-dark:border-white hc-dark:text-white hc-amber:bg-black hc-amber:border-amber-400 hc-amber:text-amber-300 hc-light:bg-white hc-light:border-black hc-light:text-black flex items-center justify-center shrink-0">
+                    <CalendarOff className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3
+                        id="leave-detail-modal-title"
+                        className="text-base font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate"
+                      >
+                        {selectedLeaveBalance.categoryName}
+                      </h3>
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 tabular-nums">
+                        {selectedLeaveYear}
+                      </span>
+                      {selectedLeaveBalance.isRoleCustom && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                          Role Custom Quota
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {selectedLeaveCategoryMeta?.description ||
+                        'Used leave entries across submitted and draft claim sheets (working days only).'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeaveCategoryId(null)}
+                  className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+                  aria-label="Close leave details"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Summary Metrics */}
+              <div className="px-5 py-4 bg-slate-50/80 dark:bg-white/[0.03] border-b border-slate-200/70 dark:border-white/10 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-50 space-y-3 shrink-0">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/70 dark:border-white/10 hc-dark:bg-black hc-dark:border-white/50 hc-amber:bg-black hc-amber:border-amber-400/50 hc-light:border-black/50">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 block">
+                      Allowed
+                    </span>
+                    <span className="font-mono text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {selectedLeaveBalance.isUnlimited
+                        ? 'Unlimited'
+                        : `${formatLeaveDays(selectedLeaveBalance.totalAllowed ?? 0)} d`}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/70 dark:border-white/10 hc-dark:bg-black hc-dark:border-white/50 hc-amber:bg-black hc-amber:border-amber-400/50 hc-light:border-black/50">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 block">
+                      Used
+                    </span>
+                    <span className="font-mono text-sm sm:text-base font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5 block">
+                      {formatLeaveDays(selectedLeaveBalance.used)} d
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/70 dark:border-white/10 hc-dark:bg-black hc-dark:border-white/50 hc-amber:bg-black hc-amber:border-amber-400/50 hc-light:border-black/50">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 block">
+                      Balance
+                    </span>
+                    <span
+                      className={`font-mono text-sm sm:text-base font-bold tabular-nums mt-0.5 block ${
+                        selectedLeaveBalance.isUnlimited
+                          ? 'text-indigo-700 dark:text-indigo-300'
+                          : isModalEmpty
+                          ? 'text-slate-500 dark:text-slate-400'
+                          : isModalLow
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {selectedLeaveBalance.isUnlimited
+                        ? 'Unlimited'
+                        : `${formatLeaveDays(safeBal ?? 0)} d`}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/70 dark:border-white/10 hc-dark:bg-black hc-dark:border-white/50 hc-amber:bg-black hc-amber:border-amber-400/50 hc-light:border-black/50">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 block">
+                      Entries
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 tabular-nums mt-0.5 block">
+                      {allCatEntries.length === 0
+                        ? '0'
+                        : `${fullEntriesCount}F / ${halfEntriesCount}H`}
+                    </span>
+                  </div>
+                </div>
+
+                {!selectedLeaveBalance.isUnlimited &&
+                  selectedLeaveBalance.totalAllowed !== null &&
+                  selectedLeaveBalance.totalAllowed > 0 && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span>Quota utilization</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          {formatLeaveDays(selectedLeaveBalance.used)} /{' '}
+                          {formatLeaveDays(selectedLeaveBalance.totalAllowed)} days ({modalPct}%)
+                        </span>
+                      </div>
+                      <svg
+                        viewBox="0 0 100 6"
+                        preserveAspectRatio="none"
+                        className="w-full h-2 rounded-full overflow-hidden block"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="0"
+                          y="0"
+                          width="100"
+                          height="6"
+                          className="fill-slate-200 dark:fill-white/10"
+                        />
+                        {modalPct > 0 && (
+                          <rect
+                            x="0"
+                            y="0"
+                            width={modalPct}
+                            height="6"
+                            rx="3"
+                            className={
+                              isModalEmpty
+                                ? 'fill-slate-400'
+                                : isModalLow
+                                ? 'fill-amber-500'
+                                : 'fill-emerald-500'
+                            }
+                          />
+                        )}
+                      </svg>
+                    </div>
+                  )}
+              </div>
+
+              {/* Filter & Sort Controls (shown when there are entries) */}
+              {allCatEntries.length > 0 && (
+                <div className="px-5 py-2.5 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap shrink-0 text-xs">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                      {selectedLeaveEntries.length}{' '}
+                      {selectedLeaveEntries.length === 1 ? 'record' : 'records'}
+                    </span>
+                    {fullEntriesCount > 0 && halfEntriesCount > 0 && (
+                      <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-white/10">
+                        {(
+                          [
+                            { id: 'all', label: `All (${allCatEntries.length})` },
+                            { id: 'full', label: `Full (${fullEntriesCount})` },
+                            { id: 'half', label: `Half (${halfEntriesCount})` },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setLeaveDetailFilter(opt.id)}
+                            className={`px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                              leaveDetailFilter === opt.id
+                                ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setLeaveDetailSort((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+                  >
+                    <ArrowUpDown className="w-3 h-3" />
+                    <span>{leaveDetailSort === 'desc' ? 'Newest first' : 'Oldest first'}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Body: Used Leave Entries */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+                {selectedLeaveEntries.length === 0 ? (
+                  <div className="py-10 px-4 text-center space-y-2.5">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mx-auto">
+                      <CalendarCheck2 className="w-6 h-6" />
+                    </div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      No {selectedLeaveBalance.categoryName} used in {selectedLeaveYear}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+                      Working-day full leaves and 0.5 half-day deductions recorded in your claim sheets will appear here with dates and full details.
+                    </p>
+                  </div>
+                ) : (
+                  selectedLeaveEntries.map((entry) => {
+                    const badge = parseLeaveDateBadge(entry.date);
+                    const statusBadge = getClaimStatusBadge(entry.claimStatus);
+                    const isHalf = entry.kind !== 'full';
+                    const cleanedNote = entry.note.trim();
+                    const isAutoDefaultNote =
+                      cleanedNote !== '' && defaultWorkReasonSet.has(cleanedNote.toLowerCase());
+                    const visibleNote = isHalf
+                      ? cleanedNote
+                      : isAutoDefaultNote
+                      ? ''
+                      : cleanedNote;
+                    const showRawLabel =
+                      entry.rawLeaveType.toLowerCase() !== entry.categoryName.toLowerCase();
+
+                    return (
+                      <div
+                        key={`${entry.date}-${entry.claimId}-${entry.kind}`}
+                        className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] hc-dark:bg-black hc-dark:border-white/60 hc-amber:bg-black hc-amber:border-amber-400/60 hc-light:bg-white hc-light:border-black flex flex-col sm:flex-row sm:items-start gap-3"
+                      >
+                        {/* Date Tile */}
+                        <div className="flex sm:flex-col items-center sm:justify-center gap-2 sm:gap-0.5 sm:w-14 sm:min-w-[3.5rem] px-3 py-1.5 sm:px-2 sm:py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-white/10 text-center shrink-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                            {badge.monthShort}
+                          </span>
+                          <span className="font-mono text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-none tabular-nums">
+                            {badge.dayNum}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                            {entry.dayOfWeek}
+                          </span>
+                        </div>
+
+                        {/* Details */}
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="flex items-start justify-between gap-2 flex-wrap">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                  {formatDisplayDate(entry.date)}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                                    isHalf
+                                      ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70'
+                                  }`}
+                                >
+                                  {entry.kindLabel}
+                                </span>
+                                {showRawLabel && (
+                                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                    ({entry.rawLeaveType})
+                                  </span>
+                                )}
+                              </div>
+
+                              {entry.halfDayTrigger === 'quota_exceeded' && (
+                                <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 mt-0.5">
+                                  Auto-deducted due to monthly Late / Early Departure limit exceeded
+                                </p>
+                              )}
+                            </div>
+
+                            <span className="font-mono text-xs font-bold tabular-nums text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 px-2 py-0.5 rounded-lg shrink-0">
+                              -{formatLeaveDays(entry.deduction)} d
+                            </span>
+                          </div>
+
+                          {/* Meta grid: claim sheet, times, status */}
+                          <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap text-[11px] text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="font-medium">
+                                {entry.claimMonth ? `${entry.claimMonth} ${entry.claimYear}` : `${entry.claimYear}`}
+                              </span>
+                            </span>
+
+                            {entry.claimNumber && (
+                              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                <FileText className="w-3 h-3 shrink-0" />
+                                <span>{entry.claimNumber}</span>
+                              </span>
+                            )}
+
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${statusBadge.className}`}
+                            >
+                              {statusBadge.label}
+                            </span>
+
+                            <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400">
+                              {entry.claimType === 'OP' ? 'OP Sheet' : 'OT Sheet'}
+                            </span>
+
+                            {(entry.startTime || entry.endTime) && (
+                              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                                <span>
+                                  Worked {entry.startTime || '--:--'} &ndash; {entry.endTime || '--:--'}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Note / Reason */}
+                          {visibleNote && (
+                            <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-700 dark:text-slate-200 flex items-start gap-1.5">
+                              <MessageSquareText className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <span className="min-w-0 break-words">
+                                <span className="font-semibold text-slate-500 dark:text-slate-400 mr-1">
+                                  {isHalf ? 'Duty note:' : 'Leave note:'}
+                                </span>
+                                {visibleNote}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="px-5 py-3 border-t border-slate-200/70 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Total deducted:{' '}
+                  <strong className="font-mono text-slate-800 dark:text-slate-100 tabular-nums">
+                    {formatLeaveDays(selectedLeaveBalance.used)}{' '}
+                    {selectedLeaveBalance.used === 1 ? 'day' : 'days'}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeaveCategoryId(null)}
+                  className="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black hc-light:bg-black hc-light:text-white text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

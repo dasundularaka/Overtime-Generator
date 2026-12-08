@@ -504,7 +504,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-bold text-sm sm:text-base lg:text-lg tracking-tight text-white hc-light:text-black truncate block">
-                  {isOpUser ? 'Out of Pocket Claim Manager' : 'Overtime Claim Manager'}
+                  Overtime Claim Manager
                 </span>
               </div>
               <p className="text-xs text-slate-400 hc-light:text-slate-700 hidden xl:block truncate">

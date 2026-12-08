@@ -528,10 +528,32 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       }
     }
 
-    // 3. Apply to current sheet rows
+    // 3. Apply to current sheet rows (never populate default reasons onto Leave rows)
     if (applyScope) {
+      const prevWeek = toSafeStr(defaultWeekdayReason).trim();
+      const prevSat = toSafeStr(defaultSaturdayReason).trim();
+      const prevHol = toSafeStr(defaultHolidayReason).trim();
       setRows(prevRows =>
         prevRows.map(r => {
+          if (r.isLeave) {
+            const trimmed = toSafeStr(r.reason).trim();
+            const isDefaultAutoText =
+              trimmed !== '' &&
+              (trimmed === toSafeStr(r.holidayName).trim() ||
+                trimmed === 'Sunday' ||
+                trimmed === 'Holiday' ||
+                trimmed === 'Public Holiday' ||
+                trimmed === 'Saturday Duty' ||
+                trimmed === "Saturday Duty (Day's Pay)" ||
+                (prevWeek && trimmed === prevWeek) ||
+                (prevSat && trimmed === prevSat) ||
+                (prevHol && trimmed === prevHol) ||
+                (finalWeekday && trimmed === finalWeekday) ||
+                (finalSaturday && trimmed === finalSaturday) ||
+                (finalHoliday && trimmed === finalHoliday));
+            return isDefaultAutoText ? { ...r, reason: '' } : r;
+          }
+
           const isHol = r.isHoliday === false ? false : (!!r.isHoliday || holidayMap.has(r.date) || r.dayOfWeek === 'Sun');
           const isSat = r.dayOfWeek === 'Sat';
 
@@ -2604,13 +2626,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.halfDaySession = null;
         target.halfDayLeaveType = undefined;
         target.halfDayReason = undefined;
-        if (
-          target.reason === current.holidayName ||
-          target.reason === 'Saturday Duty' ||
-          target.reason === "Saturday Duty (Day's Pay)" ||
-          target.reason === defaultHolidayReason.trim() ||
-          target.reason === defaultSaturdayReason.trim()
-        ) {
+        if (!current.isLeave) {
+          // Leave note starts blank — never carry over default workday/Saturday/holiday reasons
           target.reason = '';
         }
       } else if (status === 'holiday') {
@@ -2655,6 +2672,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           target.startTime = defaultStart;
         }
         if (
+          (current.isLeave && !toSafeStr(target.reason).trim()) ||
           target.reason === current.holidayName ||
           target.reason === 'Sunday' ||
           target.reason === 'Holiday' ||
@@ -3258,6 +3276,18 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       prevRows.map(rawRow => {
         let row = rawRow;
         if (row.isLeave) {
+          const trimmedReason = toSafeStr(row.reason).trim();
+          const isAutoDefaultReason =
+            trimmedReason !== '' &&
+            (trimmedReason === toSafeStr(row.holidayName).trim() ||
+              trimmedReason === 'Sunday' ||
+              trimmedReason === 'Holiday' ||
+              trimmedReason === 'Public Holiday' ||
+              trimmedReason === 'Saturday Duty' ||
+              trimmedReason === "Saturday Duty (Day's Pay)" ||
+              (safeWeekReason && trimmedReason === safeWeekReason) ||
+              (safeSatReason && trimmedReason === safeSatReason) ||
+              (safeHolReason && trimmedReason === safeHolReason));
           return {
             ...row,
             startTime: '',
@@ -3271,6 +3301,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             halfDaySession: null,
             halfDayLeaveType: undefined,
             halfDayReason: undefined,
+            ...(isAutoDefaultReason ? { reason: '' } : {}),
           };
         }
 

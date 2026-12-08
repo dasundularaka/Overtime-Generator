@@ -59,8 +59,8 @@ function AppContent() {
   const isOpUser = userProfile?.claimType === 'OP';
 
   useEffect(() => {
-    document.title = isOpUser ? 'Out of Pocket Claim Manager' : 'Overtime Claim Manager';
-  }, [isOpUser]);
+    document.title = 'Overtime Claim Manager';
+  }, []);
 
   useEffect(() => {
     bindUserSyncTarget(userProfile?.id || currentUser?.uid || null, userProfile?.themePreference);
@@ -409,7 +409,7 @@ function AppContent() {
     screenContent = (
       <>
         <LoadingScreen
-          message={isOpUser ? 'Loading Out of Pocket Claim Engine...' : 'Loading Overtime Claim Engine...'}
+          message="Loading Overtime Claim Engine..."
           subMessage="Authenticating session & verifying roles..."
           isFadingOut={isInitialFadingOut}
         />
@@ -525,7 +525,7 @@ function AppContent() {
           <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
             <div>
               <strong className="text-slate-900 dark:text-white hc-light:text-black">
-                {isOpUser ? 'OP Claim' : 'OT Claim'}
+                OT Claim
               </strong>{' '}
               &bull; Official A4 {isOpUser ? 'Out of Pocket' : 'Timesheet'} &amp; Claim System
             </div>
