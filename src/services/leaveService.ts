@@ -455,7 +455,7 @@ export function buildAuthoritativeDateMap(
     const ts = new Date(claim.updatedAt || claim.createdAt || 0).getTime() || 0;
 
     const isRowClaimable = (r: OvertimeRow): boolean => {
-      if (!r || r.isLeave) return false;
+      if (!r || r.isLeave || r.halfDaySession) return false;
       const mins = r.totalMinutes || 0;
       if (claim.claimType === 'OP') {
         const isLegacyOp =

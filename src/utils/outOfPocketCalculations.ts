@@ -1,9 +1,10 @@
 import { OvertimeRow } from '../types';
 import {
-  GENERAL_SHIFT_END,
   GENERAL_SHIFT_START,
   HALF_DAY_FIRST_END_MINUTES,
   HALF_DAY_FIRST_START_MINUTES,
+  HALF_DAY_SECOND_END_MINUTES,
+  HALF_DAY_SECOND_START_MINUTES,
   formatMinutesToTime,
   getDayOfWeek,
   timeStringToMinutes,
@@ -37,6 +38,8 @@ export interface OutOfPocketRowCalculationInput {
   halfDayShiftEndTime?: string;
   /** True when Late Arrival exceeds the monthly combined Late/Early Dep. limit and auto-applies 01st-session Half Day. */
   forceHalfDayFirstSession?: boolean;
+  /** True when Early Departure exceeds the monthly combined Late/Early Dep. limit and auto-applies 02nd-session Half Day. */
+  forceHalfDaySecondSession?: boolean;
   /** Role OP hourly rate in Rs. */
   opRate?: number;
   displayFormat?: 'hhmm' | 'decimal';
@@ -134,7 +137,7 @@ export function calculateOutOfPocketDuration(
  * - Weekday morning attendance deductions (matching OT):
  *   - 01–15 mins after shift start: -15 min OP
  *   - 16–30 mins after shift start (Late window): -30 min OP (unless converted to 01st-session Half Day by monthly quota)
- *   - 08:31–12:30 (Half Day 01st Session) or quota-exceeded Half Day: no extra late penalty; requires Out >= shift end
+ *   - Half Day (01st or 02nd Session, time- or quota-triggered): Strictly 0 OP (users cannot claim OP on half days)
  *   - > 30 mins after shift start outside Half Day 01st Session window: disqualified (0 OP)
  * - Weekend / Holiday: Full worked duration counts toward OP at 1.5x OP rate (no morning deduction).
  * - Always stepped in completed 15-minute blocks (`Math.floor(raw / 15) * 15`) after deductions.
@@ -148,8 +151,8 @@ export function calculateOutOfPocketRow({
   isOtherDay,
   shiftStartTime,
   shiftEndTime,
-  halfDayShiftEndTime,
   forceHalfDayFirstSession = false,
+  forceHalfDaySecondSession = false,
   opRate = 0,
   displayFormat = 'hhmm',
 }: OutOfPocketRowCalculationInput): OutOfPocketRowCalculationResult {
@@ -212,28 +215,29 @@ export function calculateOutOfPocketRow({
         ? cleanShiftStart
         : GENERAL_SHIFT_START
     );
-    const cleanHalfDayShiftEnd = (halfDayShiftEndTime || '').trim();
-    const halfDayShiftEndMin = timeStringToMinutes(
-      hasAssignedShift
-        ? cleanShiftEnd
-        : cleanHalfDayShiftEnd && /^\d{1,2}:\d{2}$/.test(cleanHalfDayShiftEnd)
-        ? cleanHalfDayShiftEnd
-        : GENERAL_SHIFT_END
-    );
     const isTimeTriggeredFirstHalfDay =
       startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+    const isTimeTriggeredSecondHalfDay =
+      !isOvernight &&
+      endMin >= HALF_DAY_SECOND_START_MINUTES &&
+      endMin <= HALF_DAY_SECOND_END_MINUTES;
     const isHalfDayFirstSession = isTimeTriggeredFirstHalfDay || forceHalfDayFirstSession;
+    const isHalfDaySecondSession = isTimeTriggeredSecondHalfDay || forceHalfDaySecondSession;
 
     if (isHalfDayFirstSession) {
-      // 01st Session Half Day (08:31 AM - 12:30 PM, or Late Arrival exceeding monthly quota):
-      // requires Out >= shift end time; post-shift OP remains eligible without extra late minute penalty
-      if (!isOvernight && endMin < halfDayShiftEndMin) {
-        rawOpMinutes = 0;
-      }
+      // Policy: Users cannot claim OP on a Half Day (01st Session — time- or quota-triggered)
+      rawOpMinutes = 0;
       lateNote =
         forceHalfDayFirstSession && !isTimeTriggeredFirstHalfDay
-          ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded'
-          : 'Half Day (01ˢᵗ Session)';
+          ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded (No OP allowed)'
+          : 'Half Day (01ˢᵗ Session) — No OP allowed';
+    } else if (isHalfDaySecondSession) {
+      // Policy: Users cannot claim OP on a Half Day (02nd Session — time- or quota-triggered)
+      rawOpMinutes = 0;
+      lateNote =
+        forceHalfDaySecondSession && !isTimeTriggeredSecondHalfDay
+          ? 'Half Day (02ⁿᵈ Session) — Late/Early limit exceeded (No OP allowed)'
+          : 'Half Day (02ⁿᵈ Session) — No OP allowed';
     } else if (startMin > morningShiftStartMin + 30) {
       isLateDisqualified = true;
       rawOpMinutes = 0;
@@ -293,7 +297,7 @@ export function getOpRowAmount(row: OvertimeRow): number {
 }
 
 export function isOpRowClaimable(row: OvertimeRow): boolean {
-  if (!row || row.isLeave) return false;
+  if (!row || row.isLeave || row.halfDaySession) return false;
   if (isOpRowHolidayOrSunday(row) && !row.isHolidayOverride) return false;
   const isLegacy =
     row.opAmount === undefined &&

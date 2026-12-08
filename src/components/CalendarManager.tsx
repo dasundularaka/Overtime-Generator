@@ -69,7 +69,7 @@ function resolveCalendarSubmissionKind(
     (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
 
   const isClaimableMin15 = (() => {
-    if (row.isLeave) return false;
+    if (row.isLeave || row.halfDaySession) return false;
     if (claim.claimType === 'OP') {
       const isLegacyOp =
         row.opAmount === undefined &&
@@ -929,11 +929,7 @@ export const CalendarManager: React.FC = () => {
                       : submissionKind === 'attended_no_claim'
                       ? `Attended (${isOpUser ? 'No OP' : 'No OT'} < 15m)`
                       : submissionKind === 'half_day' && halfDaySession
-                      ? `${halfDaySession === 'first' ? 'First Half Day' : 'Second Half Day'} • -0.5 ${subEntry?.row.halfDayLeaveType || 'Leave'}${
-                          (subEntry?.row.totalMinutes || 0) >= 15
-                            ? ` • ${formatMinutesToTime(subEntry?.row.totalMinutes || 0, 'hhmm')} ${subEntry?.claim.claimType === 'OP' ? 'OP' : 'OT'}`
-                            : ''
-                        }`
+                      ? `${halfDaySession === 'first' ? 'First Half Day' : 'Second Half Day'} • -0.5 ${subEntry?.row.halfDayLeaveType || 'Leave'} • No ${subEntry?.claim.claimType === 'OP' ? 'OP' : 'OT'} Claim`
                       : submissionKind === 'leave'
                       ? `Leave (${subEntry?.row.leaveType || 'Leave'})`
                       : null;
@@ -1253,7 +1249,9 @@ export const CalendarManager: React.FC = () => {
                         </span>
                         <span className="font-bold text-slate-900 dark:text-white">
                           {formatMinutesToTime(inspectedDay.submission.row.totalWorkMinutes || 0, 'hhmm')}
-                          {inspectedDay.submission.claim.claimType === 'OP'
+                          {inspectedDay.submission.row.halfDaySession
+                            ? ` • No ${inspectedDay.submission.claim.claimType === 'OP' ? 'OP' : 'OT'} Claim (Half Day)`
+                            : inspectedDay.submission.claim.claimType === 'OP'
                             ? (() => {
                                 const opMins = inspectedDay.submission.row.totalMinutes || 0;
                                 const opAmt =

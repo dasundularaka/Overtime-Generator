@@ -194,7 +194,8 @@ export function calculateShiftOvertime(
   isSpecialAssignment: boolean = false,
   isHolidayOverride: boolean = false,
   daysPayOnlyOnOtherDays: boolean = false,
-  forceHalfDayFirstSession: boolean = false
+  forceHalfDayFirstSession: boolean = false,
+  forceHalfDaySecondSession: boolean = false
 ): ShiftOvertimeResult {
   if (!startTime || !endTime) {
     return {
@@ -301,21 +302,29 @@ export function calculateShiftOvertime(
   let lateNote = '';
 
   const morningShiftStartMin = timeStringToMinutes(shiftStartStr || GENERAL_SHIFT_START);
-  const isHalfDayFirstSession =
-    (startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES) ||
-    forceHalfDayFirstSession;
+  const isTimeFirstHalfDay =
+    startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES;
+  const isTimeSecondHalfDay =
+    !isOvernight &&
+    endMin >= HALF_DAY_SECOND_START_MINUTES &&
+    endMin <= HALF_DAY_SECOND_END_MINUTES;
+  const isHalfDayFirstSession = isTimeFirstHalfDay || forceHalfDayFirstSession;
+  const isHalfDaySecondSession = isTimeSecondHalfDay || forceHalfDaySecondSession;
 
   if (isHalfDayFirstSession) {
-    // 01st Session Half Day (08:31 AM - 12:30 PM, or Late Arrival exceeding monthly quota):
-    // requires Out >= shift end time; post-shift OT remains eligible without extra late minute penalty
-    if (!isOvernight && endMin < shiftEndMin) {
-      rawOtMinutes = 0;
-    }
+    // Policy: Users cannot claim OT on a Half Day (01st Session — time- or quota-triggered)
+    rawOtMinutes = 0;
     lateNote =
-      forceHalfDayFirstSession &&
-      !(startMin >= HALF_DAY_FIRST_START_MINUTES && startMin <= HALF_DAY_FIRST_END_MINUTES)
-        ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded'
-        : 'Half Day (01ˢᵗ Session)';
+      forceHalfDayFirstSession && !isTimeFirstHalfDay
+        ? 'Half Day (01ˢᵗ Session) — Late/Early limit exceeded (No OT allowed)'
+        : 'Half Day (01ˢᵗ Session) — No OT allowed';
+  } else if (isHalfDaySecondSession) {
+    // Policy: Users cannot claim OT on a Half Day (02nd Session — time- or quota-triggered)
+    rawOtMinutes = 0;
+    lateNote =
+      forceHalfDaySecondSession && !isTimeSecondHalfDay
+        ? 'Half Day (02ⁿᵈ Session) — Late/Early limit exceeded (No OT allowed)'
+        : 'Half Day (02ⁿᵈ Session) — No OT allowed';
   } else if (startMin > morningShiftStartMin + 30) {
     isLateDisqualified = true;
     rawOtMinutes = 0;

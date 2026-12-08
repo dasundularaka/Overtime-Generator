@@ -1460,6 +1460,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           return Boolean(row.isLeave);
         }
         if (cardFilter === 'claimed') {
+          if (row.halfDaySession) return false;
           if (isOpClaim) {
             return !row.isLeave && !(isRowHoliday(row) && !row.isHolidayOverride) && isOpRowClaimable(row);
           }
@@ -3190,9 +3191,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         target.halfDayLeaveType = undefined;
       }
       const forceQuotaFirstHalfDay = isFirstQuotaHd && !hdDetection?.isFirstSessionTriggered;
+      const forceQuotaSecondHalfDay = isSecondQuotaHd && !hdDetection?.isSecondSessionTriggered;
 
       if (isOpClaim) {
-        // OP (Form 10610) rules: +1h after assigned shift end on weekdays (1x), full hours on wknd/hol (1.5x), 15-min steps, no limit, no Day's Pay, with OT-equivalent morning attendance deductions
+        // OP (Form 10610) rules: +1h after assigned shift end on weekdays (1x), full hours on wknd/hol (1.5x), 15-min steps, no limit, no Day's Pay, strictly 0 OP on Half Days
         const opCalc = calculateOutOfPocketRow({
           startTime: target.startTime,
           endTime: target.endTime,
@@ -3201,6 +3203,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           shiftEndTime: opAssignedShiftEnd || undefined,
           halfDayShiftEndTime: effectiveShiftEndRef,
           forceHalfDayFirstSession: forceQuotaFirstHalfDay,
+          forceHalfDaySecondSession: forceQuotaSecondHalfDay,
           opRate: effectiveOpRate,
           displayFormat: otDisplayFormat,
         });
@@ -3245,7 +3248,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         effectiveIsSpecial,
         isHolOverride,
         isDaysPayOnlyNonWorking,
-        forceQuotaFirstHalfDay
+        forceQuotaFirstHalfDay,
+        forceQuotaSecondHalfDay
       );
 
       target.totalWorkMinutes = calc.totalWorkMinutes;
@@ -3444,6 +3448,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         const syncedHalfDayLeaveType = syncedHalfDaySession ? row.halfDayLeaveType : undefined;
         const forceQuotaFirst =
           syncedHalfDayReason === 'quota_exceeded' && syncedHalfDaySession === 'first';
+        const forceQuotaSecond =
+          syncedHalfDayReason === 'quota_exceeded' && syncedHalfDaySession === 'second';
 
         if (!row.startTime || !row.endTime) {
           if (
@@ -3470,6 +3476,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             shiftEndTime: opAssignedShiftEnd || undefined,
             halfDayShiftEndTime: userShiftEndTime || GENERAL_SHIFT_END,
             forceHalfDayFirstSession: forceQuotaFirst,
+            forceHalfDaySecondSession: forceQuotaSecond,
             opRate: effectiveOpRate,
             displayFormat: otDisplayFormat,
           });
@@ -3509,7 +3516,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           effectiveIsSpecial,
           isHolOverride,
           isDaysPayOnlyNonWorking,
-          forceQuotaFirst
+          forceQuotaFirst,
+          forceQuotaSecond
         );
         return {
           ...row,
@@ -3602,6 +3610,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         if (!isOpClaim && safeStart && safeEnd) {
           const isSpecial = isSpecialAssignedOt || !!row.isSpecialAssignment;
           const forceQuotaFirst = isFirstByQuota && !baseHd?.isFirstSessionTriggered;
+          const forceQuotaSecond = isSecondByQuota && !baseHd?.isSecondSessionTriggered;
           const calc = calculateShiftOvertime(
             safeStart,
             safeEnd,
@@ -3613,7 +3622,8 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             isSpecial,
             false,
             isDaysPayOnlyNonWorking,
-            forceQuotaFirst
+            forceQuotaFirst,
+            forceQuotaSecond
           );
           const expectedFormatted = formatMinutesToTime(calc.totalMinutes, otDisplayFormat);
           if (
@@ -3630,6 +3640,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
           }
         } else if (isOpClaim && safeStart && safeEnd) {
           const forceQuotaFirst = isFirstByQuota && !baseHd?.isFirstSessionTriggered;
+          const forceQuotaSecond = isSecondByQuota && !baseHd?.isSecondSessionTriggered;
           const opCalc = calculateOutOfPocketRow({
             startTime: safeStart,
             endTime: safeEnd,
@@ -3638,6 +3649,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             shiftEndTime: opAssignedShiftEnd || undefined,
             halfDayShiftEndTime: effectiveShiftEnd,
             forceHalfDayFirstSession: forceQuotaFirst,
+            forceHalfDaySecondSession: forceQuotaSecond,
             opRate: effectiveOpRate,
             displayFormat: otDisplayFormat,
           });
@@ -3835,11 +3847,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     showIslandSuccess('Edits discarded and claim re-locked.', 'Claim Locked');
   };
 
-  // Column A: Regular Overtime (Mon-Fri, plus Saturdays/non-working days ONLY for unlocked-rate designations; NOT Special OT, NOT Holiday Override, NOT Leave)
+  // Column A: Regular Overtime (Mon-Fri, plus Saturdays/non-working days ONLY for unlocked-rate designations; NOT Special OT, NOT Holiday Override, NOT Leave, NOT Half Day)
   const columnA_Rows = useMemo(() => {
     return rows.filter(
       r =>
         !r.isLeave &&
+        !r.halfDaySession &&
         !(isRowHoliday(r) && !r.isHolidayOverride) &&
         !(isDaysPayOnlyNonWorking && isOtherDayRow(r)) &&
         !(r.isSpecialAssignment ?? isSpecialAssignedOt) &&
@@ -3861,11 +3874,12 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     return Math.round(colADecimalHours * Number(hourlyRate) * 100) / 100;
   }, [colADecimalHours, hourlyRate]);
 
-  // Column B: Special Assigned OT (no limit) OR Holiday Overridden Overtime (never non-working days for locked-rate designations)
+  // Column B: Special Assigned OT (no limit) OR Holiday Overridden Overtime (never non-working days for locked-rate designations, never Half Day)
   const columnB_Rows = useMemo(() => {
     return rows.filter(
       r =>
         !r.isLeave &&
+        !r.halfDaySession &&
         !(isRowHoliday(r) && !r.isHolidayOverride) &&
         !(isDaysPayOnlyNonWorking && isOtherDayRow(r)) &&
         ((r.isSpecialAssignment ?? isSpecialAssignedOt) || r.isHolidayOverride) &&
@@ -3884,7 +3898,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // Special OT on weekdays
   const specialOtWeekdayMinutes = useMemo(() => {
     return rows
-      .filter(r => !r.isLeave && isWeekdayWorkingDay(r) && (r.isSpecialAssignment ?? isSpecialAssignedOt) && !r.isHolidayOverride)
+      .filter(r => !r.isLeave && !r.halfDaySession && isWeekdayWorkingDay(r) && (r.isSpecialAssignment ?? isSpecialAssignedOt) && !r.isHolidayOverride)
       .reduce((acc, r) => acc + (r.totalMinutes || 0), 0);
   }, [rows, holidayMap, isSpecialAssignedOt]);
 
@@ -3897,7 +3911,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   // for locked-rate designations, earns Day's Pay ONLY (0 OT hours).
   const holidayOverriddenRows = useMemo(() => {
     if (isDaysPayOnlyNonWorking) return [];
-    return rows.filter(r => !r.isLeave && r.isHolidayOverride && ((r.totalMinutes || 0) > 0 || (r.totalWorkMinutes || 0) > 0));
+    return rows.filter(r => !r.isLeave && !r.halfDaySession && r.isHolidayOverride && ((r.totalMinutes || 0) > 0 || (r.totalWorkMinutes || 0) > 0));
   }, [rows, isDaysPayOnlyNonWorking]);
 
   const holidayOtMinutes = useMemo(() => {
@@ -4231,7 +4245,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
 
   // Strictly identify claimed rows for submission & PDF print, isolated by Claim Type
   const isClaimedRow = (r: OvertimeRow): boolean => {
-    if (!r || r.isLeave) return false;
+    if (!r || r.isLeave || r.halfDaySession) return false;
     const isHol = isRowHoliday(r);
     if (isHol && !r.isHolidayOverride) return false;
 
@@ -4356,6 +4370,15 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         daysPayTotal: 0,
         rows: activeRows.map(r => ({
           ...r,
+          ...(r.halfDaySession
+            ? {
+                rawOtMinutes: 0,
+                totalMinutes: 0,
+                totalFormatted: formatMinutesToTime(0, otDisplayFormat),
+                opAmount: 0,
+                opApprovedByManager: false,
+              }
+            : {}),
           isSpecialAssignment: false,
           isDaysPayment: false,
           daysPaymentAmount: 0,
@@ -4370,6 +4393,19 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
 
     const normalizedActiveRows = activeRows.map(r => {
+      if (r.halfDaySession) {
+        return {
+          ...r,
+          isSpecialAssignment: false,
+          rawOtMinutes: 0,
+          totalMinutes: 0,
+          totalFormatted: formatMinutesToTime(0, otDisplayFormat),
+          isCapped: false,
+          uncappedMinutes: 0,
+          isDaysPayment: false,
+          daysPaymentAmount: 0,
+        };
+      }
       if (isRowHoliday(r) && !r.isHolidayOverride) {
         return {
           ...r,
@@ -4399,7 +4435,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     });
 
     const totalMinutes = normalizedActiveRows.reduce((acc, r) => acc + (r.totalMinutes || 0), 0);
-    const otDaysCount = normalizedActiveRows.filter(r => !r.isLeave && (r.totalMinutes || 0) > 0).length;
+    const otDaysCount = normalizedActiveRows.filter(r => !r.isLeave && !r.halfDaySession && (r.totalMinutes || 0) > 0).length;
     const totalDecimalHours = parseFloat((totalMinutes / 60).toFixed(2));
     const totalHoursFormatted = formatMinutesToTime(totalMinutes, otDisplayFormat);
 
@@ -6976,6 +7012,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                           : halfDayInfo.session === 'first'
                                           ? `Out ≥ ${userShiftEndTime || GENERAL_SHIFT_END}`
                                           : 'In ≤ 08:30 AM'}
+                                        {' • '}No {isOpClaim ? 'OP' : 'OT'} allowed
                                       </span>
                                     </div>
 
