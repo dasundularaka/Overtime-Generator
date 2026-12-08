@@ -311,16 +311,7 @@ export const AuthScreen: React.FC = () => {
       const acctLabel = `${verifiedInfo.name}${verifiedInfo.pfNumber ? ` (${verifiedInfo.pfNumber})` : ''}`;
       setVerifiedAccountLabel(acctLabel);
       setOtpCheckState('verified');
-      notifyOtpValidated(acctLabel, {
-        target: verifiedInfo.userId
-          ? {
-              userId: verifiedInfo.userId,
-              userName: verifiedInfo.name,
-              userBranch: verifiedInfo.branch || '',
-            }
-          : null,
-        persist: Boolean(verifiedInfo.userId),
-      });
+      notifyOtpValidated(acctLabel);
 
       if (transitionTimeoutRef.current) {
         window.clearTimeout(transitionTimeoutRef.current);

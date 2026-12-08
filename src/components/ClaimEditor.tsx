@@ -4548,18 +4548,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         claimType: draftClaim.claimType,
         timeFormatted,
         otherUserName: isOtherUserDraft ? draftClaim.employeeName : undefined,
-        target: draftClaim.userId
-          ? {
-              userId: draftClaim.userId,
-              extraUserIds: isOtherUserDraft
-                ? undefined
-                : [currentUser?.uid, userProfile?.id],
-              userName: draftClaim.employeeName || getCallingName(userProfile, 'Team Member'),
-              userBranch: draftClaim.branch || userProfile?.branch || '',
-            }
-          : null,
-        persist: Boolean(draftClaim.userId),
-        suppressTargetPopup: true,
       });
     } catch (err) {
       console.warn('Draft save notice:', err);
@@ -4895,7 +4883,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             : [claim.userId],
           userName: getCallingName(claimantProfile, claim.employeeName || 'Team Member'),
           userBranch: claim.branch || claimantProfile?.branch || '',
-          heading: `${claim.month} ${claim.year} Submitted Successfully✅`,
+          heading: `${claim.month} ${claim.year} Submitted Successfully`,
           body: `Claim #${claim.claimNumber} (${formMeta.formCode}) for ${claim.month} ${claim.year} has been ${
             isClaimUpdate ? 'updated' : 'submitted'
           }.\nClaimed Days: ${claimedDaysCount}\nTotal Hours: ${claim.totalHoursFormatted || '00:00'}\nTotal Amount: ${totalAmountFormatted}${
@@ -4943,7 +4931,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         totalAmount: totalAmountFormatted,
         isUpdate: isClaimUpdate,
         otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
-        persist: false,
         notificationId: savedSubmitNotifId,
       });
 
@@ -5205,7 +5192,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
             : [currentUser?.uid, userProfile?.id],
           userName: claim.employeeName || 'Team Member',
           userBranch: claim.branch || '',
-          heading: `${claim.month} ${claim.year} Submitted Successfully✅`,
+          heading: `${claim.month} ${claim.year} Submitted Successfully`,
           body: `Claim #${claim.claimNumber} (${exportFormMeta.formCode}) for ${claim.month} ${claim.year} has been ${
             canOverwriteTarget ? 'updated' : 'submitted'
           } and the official PDF (${filename}) was exported.\nTotal Hours: ${
@@ -5228,7 +5215,6 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         isUpdate: canOverwriteTarget,
         isPdfDownloaded: true,
         otherUserName: isOtherUserClaim ? claim.employeeName : undefined,
-        persist: false,
         notificationId: savedExportNotifId,
       });
 

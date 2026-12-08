@@ -486,7 +486,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-    <header className="sticky top-0 z-40 bg-slate-900 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md border-b border-slate-800 hc-dark:border-white/80 hc-light:border-black">
+    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)] bg-slate-900 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md border-b border-slate-800 hc-dark:border-white/80 hc-light:border-black">
       <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo & Branding */}

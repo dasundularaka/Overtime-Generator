@@ -832,20 +832,7 @@ export function subscribeToNotifications(onUpdate: NotificationSubscriber): () =
   };
 }
 
-export type SystemNotificationEventType =
-  | 'login'
-  | 'login_failed'
-  | 'password_change'
-  | 'claim_submission'
-  | 'draft_saved'
-  | 'otp_sent'
-  | 'otp_validated'
-  | 'otp_failed'
-  | 'network_offline'
-  | 'network_online'
-  | 'holiday_today'
-  | 'autosave_toggle'
-  | 'app_update';
+export type SystemNotificationEventType = 'login' | 'password_change' | 'claim_submission';
 
 export function generateSystemNotificationId(): string {
   const rand = Math.random().toString(36).slice(2, 7);

@@ -1188,7 +1188,7 @@ export const UserManagement: React.FC = () => {
           userId: passwordModalUser.id,
           userName: getCallingName(passwordModalUser, 'Team Member'),
           userBranch: passwordModalUser.branch || '',
-          heading: 'Password Reset Successfully✅',
+          heading: 'Password Reset Successfully',
           body:
             pendingPasswordTarget.type === 'employeeNumber'
               ? `An administrator reset your password to your default PF Number on ${adminResetTime}. You will be asked to choose a new password on your next sign-in.`

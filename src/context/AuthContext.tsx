@@ -404,7 +404,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         extraUserIds: [cred.user.uid],
         userName: googleCallingName,
         userBranch: profile.branch || '',
-        heading: 'Access Granted 🛡️ Loading Data...',
+        heading: 'Access Granted - Loading Data...',
         body: `Welcome back, ${googleCallingName}! You signed in via Google on ${googleLoginTime}.\nDevice: ${googleDeviceSummary}${
           profile.branch ? `\nBranch: ${profile.branch}` : ''
         }\n\nIf this wasn't you, change your password or notify your administrator immediately.`,
@@ -417,7 +417,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       notifyLoginSuccess({
         userName: googleCallingName,
         claimType: profile.claimType,
-        persist: false,
         notificationId: googleLoginNotifId,
       });
 
@@ -701,22 +700,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             candidateProfile.passwordHash !== cleanPass
           ) {
             await fbSignOut(auth).catch(() => {});
-            const failTime = new Date().toLocaleString('en-US', {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            });
-            void sendSystemNotification({
-              userId: candidateProfile.id,
-              userName: getCallingName(candidateProfile, 'Team Member'),
-              userBranch: candidateProfile.branch || '',
-              heading: 'Login Failed❌',
-              body: `An unsuccessful sign-in attempt used an outdated password on ${failTime}.\nMethod: ${
-                isEmailInput ? 'Email & Password' : 'PF Number'
-              }\nDevice: ${formatClientDeviceSummary()}\n\nIf this wasn't you, please review your password security or contact your administrator.`,
-              priority: 'high',
-              eventType: 'login_failed',
-              suppressIslandPopup: true,
-            });
             throw new Error(
               'Invalid password. Please sign in with your newly reset password.'
             );
@@ -757,22 +740,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           cleanPass === 'admin123';
 
         if (!isVerified) {
-          const failTime = new Date().toLocaleString('en-US', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          });
-          void sendSystemNotification({
-            userId: candidateProfile.id,
-            userName: getCallingName(candidateProfile, 'Team Member'),
-            userBranch: candidateProfile.branch || '',
-            heading: 'Login Failed❌',
-            body: `An unsuccessful sign-in attempt occurred on ${failTime} due to an incorrect password.\nMethod: ${
-              isEmailInput ? 'Email & Password' : 'PF Number'
-            }\nDevice: ${formatClientDeviceSummary()}\n\nIf this wasn't you, please change your password or notify your administrator.`,
-            priority: 'high',
-            eventType: 'login_failed',
-            suppressIslandPopup: true,
-          });
           throw new Error(
             'Invalid password. Note: Default first-time password is your PF Number. If you forgot your password, contact your administrator.'
           );
@@ -896,7 +863,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         extraUserIds: [auth.currentUser?.uid],
         userName: idCallingName,
         userBranch: finalProfile.branch || '',
-        heading: 'Access Granted 🛡️ Loading Data...',
+        heading: 'Access Granted - Loading Data...',
         body: `Welcome back, ${idCallingName}! You signed in with ${loginMethodLabel} on ${idLoginTime}.\nDevice: ${idDeviceSummary}${
           finalProfile.branch ? `\nBranch: ${finalProfile.branch}` : ''
         }\n\nIf this wasn't you, please update your password or contact your administrator.`,
@@ -909,7 +876,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       notifyLoginSuccess({
         userName: idCallingName,
         claimType: finalProfile.claimType,
-        persist: false,
         notificationId: idLoginNotifId,
       });
 
@@ -1135,27 +1101,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
-    if (resolved?.docId) {
-      const otpTime = new Date().toLocaleString('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-      const requestedLabel =
-        options?.requestedBy === 'admin'
-          ? `Requested by administrator${options?.senderName ? ` (${options.senderName})` : ''}.`
-          : 'Requested via Forgot Password self-service.';
-      void sendSystemNotification({
-        userId: resolved.docId,
-        userName: targetName || 'Team Member',
-        userBranch: targetBranch || '',
-        heading: 'OTP Sent✅',
-        body: `A 6-digit password reset verification code was dispatched to ${targetEmail} on ${otpTime}. Valid for ${expiresInMinutes} minutes.\n${requestedLabel}\nDevice: ${formatClientDeviceSummary()}\n\nIf you did not request this code, contact your administrator immediately.`,
-        priority: 'medium',
-        eventType: 'otp_sent',
-        suppressIslandPopup: true,
-      });
-    }
-
     return targetEmail;
   };
 
@@ -1206,28 +1151,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const p = resolved.profile;
     const targetRef = doc(db, isPfDirectoryFallback ? 'pfDirectory' : 'users', resolved.docId);
 
-    const logOtpValidationFailure = (reasonText: string) => {
-      if (!resolved?.docId || isPfDirectoryFallback) return;
-      const failTime = new Date().toLocaleString('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
-      void sendSystemNotification({
-        userId: resolved.docId,
-        userName: getCallingName(p, 'Team Member'),
-        userBranch: (p.branch || '').trim(),
-        heading: 'Validation Failed❌',
-        body: `OTP verification failed on ${failTime}.\nReason: ${reasonText}\nDevice: ${formatClientDeviceSummary()}\n\nIf you did not attempt a password reset, contact your administrator.`,
-        priority: 'high',
-        eventType: 'otp_failed',
-        suppressIslandPopup: true,
-      });
-    };
-
     if (!p.passwordResetCode || !p.passwordResetExpiresAt) {
-      const msg = 'No active verification code found. Please request a new code.';
-      logOtpValidationFailure(msg);
-      throw new Error(msg);
+      throw new Error('No active verification code found. Please request a new code.');
     }
 
     if (Date.now() > Date.parse(p.passwordResetExpiresAt)) {
@@ -1236,9 +1161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         passwordResetExpiresAt: deleteField(),
         passwordResetAttempts: deleteField(),
       }).catch(() => {});
-      const msg = 'This verification code has expired. Please request a new code.';
-      logOtpValidationFailure(msg);
-      throw new Error(msg);
+      throw new Error('This verification code has expired. Please request a new code.');
     }
 
     const currentAttempts = Number(p.passwordResetAttempts || 0);
@@ -1247,10 +1170,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         passwordResetCode: deleteField(),
         passwordResetExpiresAt: deleteField(),
       }).catch(() => {});
-      const msg =
-        'Too many incorrect attempts. For security, this code has been invalidated. Please request a new code.';
-      logOtpValidationFailure(msg);
-      throw new Error(msg);
+      throw new Error(
+        'Too many incorrect attempts. For security, this code has been invalidated. Please request a new code.'
+      );
     }
 
     if (p.passwordResetCode !== digitsOnly) {
@@ -1267,16 +1189,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }).catch(() => {});
 
       if (remaining === 0) {
-        const msg =
-          'Maximum verification attempts reached. This code has been invalidated—please request a new code.';
-        logOtpValidationFailure(msg);
-        throw new Error(msg);
+        throw new Error(
+          'Maximum verification attempts reached. This code has been invalidated—please request a new code.'
+        );
       }
-      const msg = `Incorrect verification code. ${remaining} attempt${
-        remaining === 1 ? '' : 's'
-      } remaining.`;
-      logOtpValidationFailure(msg);
-      throw new Error(msg);
+      throw new Error(
+        `Incorrect verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+      );
     }
 
     return {
@@ -1392,7 +1311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       userId: verified.userId,
       userName: verified.name,
       userBranch: verified.branch || '',
-      heading: 'Password Reset Successfully✅',
+      heading: 'Password Reset Successfully',
       body: `Your account password was successfully reset via verification code on ${resetTimeLabel}.\nDevice: ${resetDeviceSummary}\n\nIf you did not perform this change, contact your administrator immediately.`,
       priority: 'high',
       eventType: 'password_change',
@@ -1539,7 +1458,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         extraUserIds: [auth.currentUser?.uid],
         userName: getCallingName(updatedProfile, 'Team Member'),
         userBranch: updatedProfile.branch || '',
-        heading: 'Password Reset Successfully✅',
+        heading: 'Password Reset Successfully',
         body: `Your account password was ${wasFirstTimeSetup ? 'set up' : 'updated'} on ${pwTimeLabel}.\nDevice: ${pwDeviceSummary}\n\nIf you did not make this change, notify your administrator immediately.`,
         priority: 'high',
         eventType: 'password_change',

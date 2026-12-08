@@ -561,29 +561,29 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
             isDot ? 'animate-dynamic-island-dot' : ''
           } flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
             isSystem ? 'border-sky-500/60' : 'border-slate-700/80'
-          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isExpanded
-              ? 'h-10 sm:h-11 w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,30rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0'
+              ? 'h-8 sm:h-9 md:h-10 lg:h-11 w-fit min-w-[min(44vw,9.5rem)] sm:min-w-[11.5rem] md:min-w-[13rem] lg:min-w-[14.5rem] max-w-[calc(100vw-1rem)] sm:max-w-[min(86vw,28rem)] md:max-w-[min(78vw,32rem)] lg:max-w-[min(66vw,38rem)] xl:max-w-[min(56vw,44rem)] px-2.5 sm:px-3.5 md:px-4 lg:px-5 gap-1.5 sm:gap-2 lg:gap-2.5 opacity-100 scale-100 translate-y-0'
               : isClosing
-              ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
-              : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
+              ? 'h-7 sm:h-8 md:h-9 w-fit min-w-[1.75rem] sm:min-w-[2rem] md:min-w-[2.25rem] max-w-[1.75rem] sm:max-w-[2rem] md:max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
+              : 'h-7 sm:h-8 md:h-9 w-fit min-w-[1.75rem] sm:min-w-[2rem] md:min-w-[2.25rem] max-w-[1.75rem] sm:max-w-[2rem] md:max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
           }`}
         >
           <span
-            className={`w-2.5 h-2.5 rounded-full shrink-0 transition-transform duration-300 ${
+            className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 transition-transform duration-300 ${
               isSystem && notif.priority === 'low' ? 'bg-sky-400' : priorityMeta.dotColorClass
             } ${isExpanded ? 'scale-100' : 'scale-125'}`}
           />
 
           {isExpanded && isSystem && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-sky-500/20 text-sky-200 border border-sky-400/40 hc-light:bg-black hc-light:text-white shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-wide bg-sky-500/20 text-sky-200 border border-sky-400/40 hc-light:bg-black hc-light:text-white shrink-0">
               <ShieldCheck className="w-2.5 h-2.5" />
               System
             </span>
           )}
 
           <span
-            className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black truncate transition-opacity duration-200 ${
+            className={`text-[11px] sm:text-xs md:text-[13px] lg:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight truncate transition-opacity duration-200 ${
               isExpanded ? 'opacity-100 flex-1 min-w-0 delay-75' : 'opacity-0 w-0 overflow-hidden'
             }`}
           >
@@ -591,7 +591,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           </span>
 
           {isExpanded && queue.length > 1 && (
-            <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0 tabular-nums">
+            <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1 sm:px-1.5 py-0.5 shrink-0 tabular-nums">
               +{queue.length - 1}
             </span>
           )}
@@ -603,10 +603,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
                 e.stopPropagation();
                 dismissCurrent(activeEntry);
               }}
-              className="p-1 -mr-1 rounded-full text-slate-400 hc-light:text-black hc-amber:text-amber-300 hover:text-white hc-light:hover:text-black hover:bg-white/10 hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
+              className="p-0.5 sm:p-1 -mr-0.5 sm:-mr-1 rounded-full text-slate-400 hc-light:text-black hc-amber:text-amber-300 hover:text-white hc-light:hover:text-black hover:bg-white/10 hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
               aria-label="Dismiss notification"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
           )}
         </div>
@@ -622,7 +622,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
     const canOpenSavedDetails = Boolean(
       linkedNotification || (item.notificationId && onOpenNotifications)
     );
-    const hasLongTitle = item.title.length > 42;
+    const hasLongTitle = item.title.length > 22;
     const isInteractive = Boolean(canOpenSavedDetails || item.onClick || hasLongTitle);
 
     const handleBusClick = () => {
@@ -666,35 +666,39 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         className={`pointer-events-auto ${
           isDot ? 'animate-dynamic-island-dot' : ''
         } flex ${
-          isTextExpanded ? 'items-start rounded-2xl py-2.5' : 'items-center rounded-full'
+          isTextExpanded ? 'items-start rounded-2xl py-2 sm:py-2.5' : 'items-center rounded-full'
         } justify-center overflow-hidden bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
           visuals.borderClass
-        } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.52)] backdrop-blur-md ${
+        } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.48)] backdrop-blur-md ${
           isInteractive ? 'cursor-pointer' : ''
         } select-none focus:outline-hidden focus:ring-2 ${
           visuals.ringClass
         } transition-[min-width,max-width,height,padding,border-radius,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExpanded
             ? `${
-                isTextExpanded ? 'min-h-[2.75rem]' : 'h-10 sm:h-11'
-              } w-fit min-w-[min(70vw,16rem)] max-w-[min(94vw,32rem)] px-3 sm:px-4 gap-2 opacity-100 scale-100 translate-y-0`
+                isTextExpanded
+                  ? 'min-h-[2.25rem] sm:min-h-[2.5rem] md:min-h-[2.75rem]'
+                  : 'h-8 sm:h-9 md:h-10 lg:h-11'
+              } w-fit min-w-[min(44vw,9.5rem)] sm:min-w-[11.5rem] md:min-w-[13rem] lg:min-w-[14.5rem] max-w-[calc(100vw-1rem)] sm:max-w-[min(86vw,28rem)] md:max-w-[min(78vw,32rem)] lg:max-w-[min(66vw,38rem)] xl:max-w-[min(56vw,44rem)] px-2.5 sm:px-3.5 md:px-4 lg:px-5 gap-1.5 sm:gap-2 lg:gap-2.5 opacity-100 scale-100 translate-y-0`
             : isClosing
-            ? 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
-            : 'h-9 w-fit min-w-[2.25rem] max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
+            ? 'h-7 sm:h-8 md:h-9 w-fit min-w-[1.75rem] sm:min-w-[2rem] md:min-w-[2.25rem] max-w-[1.75rem] sm:max-w-[2rem] md:max-w-[2.25rem] px-0 gap-0 opacity-0 scale-75 -translate-y-2'
+            : 'h-7 sm:h-8 md:h-9 w-fit min-w-[1.75rem] sm:min-w-[2rem] md:min-w-[2.25rem] max-w-[1.75rem] sm:max-w-[2rem] md:max-w-[2.25rem] px-0 gap-0 opacity-100 scale-100 translate-y-0'
         }`}
       >
         {isExpanded ? (
           <ToneIcon
-            className={`w-4 h-4 shrink-0 ${visuals.iconClass} ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-[1.125rem] lg:h-[1.125rem] shrink-0 ${visuals.iconClass} ${
               isTextExpanded ? 'mt-0.5' : ''
             }`}
           />
         ) : (
-          <span className={`w-2.5 h-2.5 rounded-full shrink-0 scale-125 ${visuals.dotClass}`} />
+          <span
+            className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 scale-125 ${visuals.dotClass}`}
+          />
         )}
 
         <span
-          className={`text-xs sm:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight transition-opacity duration-200 ${
+          className={`text-[11px] sm:text-xs md:text-[13px] lg:text-sm font-semibold text-white hc-amber:text-amber-300 hc-light:text-black leading-tight transition-opacity duration-200 ${
             isExpanded
               ? `opacity-100 flex-1 min-w-0 delay-75 ${
                   isTextExpanded ? 'whitespace-normal break-words' : 'truncate'
@@ -713,14 +717,14 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
               item.onAction?.();
               dismissCurrent(activeEntry);
             }}
-            className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 hc-light:bg-black hc-light:text-white text-[11px] font-bold text-white shrink-0 transition cursor-pointer"
+            className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white/15 hover:bg-white/25 hc-light:bg-black hc-light:text-white text-[10px] sm:text-[11px] font-bold text-white shrink-0 transition cursor-pointer"
           >
             {item.actionLabel}
           </button>
         )}
 
         {isExpanded && queue.length > 1 && (
-          <span className="text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1.5 py-0.5 shrink-0 tabular-nums">
+          <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 hc-light:text-black bg-white/10 hc-light:bg-zinc-200 rounded-full px-1 sm:px-1.5 py-0.5 shrink-0 tabular-nums">
             +{queue.length - 1}
           </span>
         )}
@@ -732,19 +736,23 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
               e.stopPropagation();
               dismissCurrent(activeEntry);
             }}
-            className="p-1 -mr-1 rounded-full text-slate-400 hc-light:text-black hc-amber:text-amber-300 hover:text-white hc-light:hover:text-black hover:bg-white/10 hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
+            className="p-0.5 sm:p-1 -mr-0.5 sm:-mr-1 rounded-full text-slate-400 hc-light:text-black hc-amber:text-amber-300 hover:text-white hc-light:hover:text-black hover:bg-white/10 hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
             aria-label="Dismiss notification"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
           </button>
         )}
       </div>
     );
   };
 
+  const topOffsetClass = hasHeader
+    ? 'top-[calc(4.45rem+env(safe-area-inset-top,0px))] sm:top-[calc(4.6rem+env(safe-area-inset-top,0px))] lg:top-[calc(4.75rem+env(safe-area-inset-top,0px))]'
+    : 'top-[calc(0.65rem+env(safe-area-inset-top,0px))] sm:top-[calc(0.85rem+env(safe-area-inset-top,0px))] md:top-4';
+
   return (
     <>
-      {/* Transient Active Dynamic Island popup (top-center notch position) */}
+      {/* Active Dynamic Island popup — positioned cleanly beneath the sticky top bar */}
       {activeEntry && (
         <div
           aria-live={
@@ -752,21 +760,17 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
               ? 'assertive'
               : 'polite'
           }
-          className="fixed top-[calc(0.6rem+env(safe-area-inset-top,0px))] sm:top-3 left-1/2 -translate-x-1/2 z-[140] pointer-events-none flex justify-center w-full px-3"
+          className={`fixed ${topOffsetClass} left-0 right-0 z-[140] pointer-events-none flex justify-center px-2 sm:px-4 md:px-6`}
         >
           {renderActiveIsland()}
         </div>
       )}
 
-      {/* Persistent Idle Unread Capsule — docked cleanly BELOW sticky Navbar so it never blocks nav links */}
+      {/* Persistent Idle Unread Capsule — docked beneath the sticky top bar */}
       {showIdleUnreadIsland && (
         <div
           aria-live="polite"
-          className={`fixed ${
-            hasHeader
-              ? 'top-[calc(4.35rem+env(safe-area-inset-top,0px))] sm:top-[4.5rem]'
-              : 'top-[calc(0.6rem+env(safe-area-inset-top,0px))] sm:top-3'
-          } left-1/2 -translate-x-1/2 z-[115] pointer-events-none flex justify-center w-full px-3`}
+          className={`fixed ${topOffsetClass} left-0 right-0 z-[38] pointer-events-none flex justify-center px-2 sm:px-4 md:px-6`}
         >
           <div
             role="button"
@@ -781,14 +785,14 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
             aria-label={`You have ${unreadCount} ${
               unreadCount === 1 ? 'Notification' : 'Notifications'
             }. Click to open Notifications.`}
-            className="pointer-events-auto animate-fade-in inline-flex items-center gap-2 h-8 sm:h-9 w-fit max-w-[min(92vw,24rem)] pl-3 pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.38)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+            className="pointer-events-auto animate-fade-in inline-flex items-center gap-1.5 sm:gap-2 h-7 sm:h-8 md:h-9 w-fit max-w-[calc(100vw-1rem)] sm:max-w-[min(80vw,22rem)] md:max-w-[24rem] pl-2.5 sm:pl-3 pr-1.5 sm:pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.38)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
           >
-            <span className="relative flex h-2 w-2 shrink-0">
+            <span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-400 hc-amber:bg-amber-300 hc-light:bg-black" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-indigo-400 hc-amber:bg-amber-300 hc-light:bg-black" />
             </span>
-            <Bell className="w-3.5 h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
-            <span className="text-[11px] sm:text-xs font-semibold tracking-tight truncate tabular-nums">
+            <Bell className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
+            <span className="text-[10px] sm:text-[11px] md:text-xs font-semibold tracking-tight truncate tabular-nums">
               You have {unreadCount} {unreadCount === 1 ? 'Notification' : 'Notifications'}
             </span>
             <button
@@ -797,10 +801,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
                 e.stopPropagation();
                 setSnoozedUnreadCount(unreadCount);
               }}
-              className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/15 hc-amber:text-amber-300 hc-light:text-black hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
+              className="p-0.5 sm:p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/15 hc-amber:text-amber-300 hc-light:text-black hc-light:hover:bg-zinc-200 transition cursor-pointer shrink-0"
               aria-label="Hide unread notifications pill"
             >
-              <X className="w-3 h-3" />
+              <X className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
             </button>
           </div>
         </div>

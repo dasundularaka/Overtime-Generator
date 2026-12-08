@@ -31,11 +31,7 @@ import {
   registerOtaTabProvider,
 } from './services/otaUpdateService';
 import { subscribeToHolidays } from './services/holidayService';
-import {
-  bindNotificationUserContext,
-  notifyAppUpdateCompleted,
-  notifyTodayHoliday,
-} from './utils/appNotifications';
+import { notifyAppUpdateCompleted, notifyTodayHoliday } from './utils/appNotifications';
 import { getCallingName } from './utils/userNameHelper';
 import { ScreenAnimationsOverlay } from './components/ScreenAnimationsOverlay';
 import { testFirestoreAnimationConnection } from './services/animationSettingsService';
@@ -69,27 +65,6 @@ function AppContent() {
   useEffect(() => {
     bindUserSyncTarget(userProfile?.id || currentUser?.uid || null, userProfile?.themePreference);
   }, [userProfile?.id, currentUser?.uid, userProfile?.themePreference, bindUserSyncTarget]);
-
-  useEffect(() => {
-    const primaryId = userProfile?.id || currentUser?.uid || '';
-    if (!primaryId) {
-      bindNotificationUserContext(null);
-      return;
-    }
-    bindNotificationUserContext({
-      userId: primaryId,
-      extraUserIds: [currentUser?.uid, userProfile?.id],
-      userName: getCallingName(userProfile, currentUser?.email || 'Team Member'),
-      userBranch: userProfile?.branch || '',
-    });
-  }, [
-    userProfile?.id,
-    userProfile?.name,
-    userProfile?.callingName,
-    userProfile?.branch,
-    currentUser?.uid,
-    currentUser?.email,
-  ]);
   const [activeTab, setActiveTab] = useState<NavigationTab>(() => {
     const restored = consumeRestoredTabAfterOta();
     if (restored && restored in TAB_TITLES) {
@@ -379,8 +354,6 @@ function AppContent() {
           persistShownKey(entryKey);
           notifyTodayHoliday({
             holidayName: h.name,
-            holidayId: h.id,
-            holidayDate: todayStr,
             description: h.description,
             claimType: userProfile?.claimType,
             onOpenCalendar: () => transitionToTab('calendar'),
