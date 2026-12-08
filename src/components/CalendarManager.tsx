@@ -32,6 +32,78 @@ import { subscribeToUserClaims, buildAuthoritativeDateMap } from '../services/le
 import { ModernSelect } from './ModernSelect';
 import { ModernDatePicker } from './ModernDatePicker';
 
+type CalendarSubmissionKind = 'claimed' | 'attended_no_claim' | 'leave' | 'half_day' | null;
+
+/**
+ * Small crisp half-filled circle icon indicating 1st half (left filled)
+ * vs 2nd half (right filled) leave session.
+ */
+const HalfDaySessionIcon: React.FC<{ session: 'first' | 'second'; className?: string }> = ({
+  session,
+  className = 'w-2.5 h-2.5 sm:w-3 sm:h-3',
+}) => (
+  <svg
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+    className={`shrink-0 ${className}`}
+  >
+    <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.75" />
+    {session === 'first' ? (
+      <path d="M8 1.5 A6.5 6.5 0 0 0 8 14.5 Z" fill="currentColor" />
+    ) : (
+      <path d="M8 1.5 A6.5 6.5 0 0 1 8 14.5 Z" fill="currentColor" />
+    )}
+  </svg>
+);
+
+function resolveCalendarSubmissionKind(
+  submission: { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean } | null | undefined,
+  isWorkingDay: boolean
+): CalendarSubmissionKind {
+  if (!submission) return null;
+  const { claim, row } = submission;
+  const mins = row.totalMinutes || 0;
+  const isAttended =
+    (row.totalWorkMinutes || 0) > 0 ||
+    (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
+
+  const isClaimableMin15 = (() => {
+    if (row.isLeave) return false;
+    if (claim.claimType === 'OP') {
+      const isLegacyOp =
+        row.opAmount === undefined &&
+        mins === 0 &&
+        (row.daysPaymentAmount || 0) > 0;
+      return mins >= 15 || isLegacyOp;
+    }
+    const specialHoursStr = (row.specialAssignmentHours || '').trim();
+    const hasSpecialHours =
+      specialHoursStr !== '' &&
+      specialHoursStr !== '0' &&
+      specialHoursStr !== '00:00';
+    const hasQualifiedDaysPay =
+      Boolean(row.isDaysPayment && (row.totalWorkMinutes || 0) >= 360) ||
+      (row.daysPaymentAmount || 0) > 0;
+    const hasHolidayOverrideWork =
+      Boolean(row.isHolidayOverride && (row.totalWorkMinutes || 0) >= 15);
+    return mins >= 15 || hasSpecialHours || hasQualifiedDaysPay || hasHolidayOverrideWork;
+  })();
+
+  if (isWorkingDay) {
+    if (row.isLeave) return 'leave';
+    if (row.halfDaySession === 'first' || row.halfDaySession === 'second') return 'half_day';
+    if (isClaimableMin15) return 'claimed';
+    if (isAttended) return 'attended_no_claim';
+    return null;
+  }
+
+  // Non-working days (weekends / holidays)
+  if (isClaimableMin15) return 'claimed';
+  if (isAttended && !row.isLeave) return 'attended_no_claim';
+  return null;
+}
+
 export const CalendarManager: React.FC = () => {
   const { currentUser, userProfile, isSuperAdmin } = useAuth();
   const isOpUser = userProfile?.claimType === 'OP';
@@ -262,21 +334,7 @@ export const CalendarManager: React.FC = () => {
     const isWorkingDay = !isSun && !isSat && !holiday;
     const submission = submissionByDateMap.get(inspectedDateStr) || null;
 
-    let submissionKind: 'claimed' | 'attended_no_claim' | 'leave' | null = null;
-    if (submission) {
-      const { row, isClaimedRow } = submission;
-      const isAttended =
-        (row.totalWorkMinutes || 0) > 0 ||
-        (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
-      if (isWorkingDay) {
-        if (row.isLeave) submissionKind = 'leave';
-        else if (isClaimedRow) submissionKind = 'claimed';
-        else if (row.halfDaySession) submissionKind = 'leave';
-        else if (isAttended) submissionKind = 'attended_no_claim';
-      } else if (isClaimedRow) {
-        submissionKind = 'claimed';
-      }
-    }
+    const submissionKind = resolveCalendarSubmissionKind(submission, isWorkingDay);
 
     return {
       dateStr: inspectedDateStr,
@@ -476,16 +534,28 @@ export const CalendarManager: React.FC = () => {
                   <span>Today</span>
                 </span>
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-emerald-200 dark:bg-emerald-900/80 border border-emerald-400 dark:border-emerald-600 shrink-0" />
-                  <span>Claimed</span>
+                  <span className="w-3 h-3 rounded-xs bg-emerald-100 dark:bg-emerald-900/80 border border-emerald-400 dark:border-emerald-600 shrink-0" />
+                  <span>Claimed (&ge;15m)</span>
                 </span>
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-amber-200 dark:bg-amber-900/80 border border-amber-400 dark:border-amber-600 shrink-0" />
-                  <span>Attended (No Claim)</span>
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-yellow-800 dark:text-yellow-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-yellow-100 dark:bg-yellow-900/80 border border-yellow-400 dark:border-yellow-600 shrink-0" />
+                  <span>Attended (&lt;15m)</span>
                 </span>
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-rose-200 dark:bg-rose-900/80 border border-rose-400 dark:border-rose-600 shrink-0" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 shrink-0" />
                   <span>Leave</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 inline-flex items-center justify-center text-red-700 dark:text-red-200 shrink-0">
+                    <HalfDaySessionIcon session="first" className="w-2.5 h-2.5" />
+                  </span>
+                  <span>1st Half</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 inline-flex items-center justify-center text-red-700 dark:text-red-200 shrink-0">
+                    <HalfDaySessionIcon session="second" className="w-2.5 h-2.5" />
+                  </span>
+                  <span>2nd Half</span>
                 </span>
               </div>
             ))}
@@ -794,40 +864,28 @@ export const CalendarManager: React.FC = () => {
                   const resolvedCat = holiday ? resolveHolidayCategory(holiday, categories) : null;
                   const holidayTheme = resolvedCat ? getHolidayColorTheme(resolvedCat.color) : null;
 
-                  // Evaluate Past Submission Status Coloring
-                  // Rules:
-                  // - Claimed OK -> pale green (applies to working days AND non-working days)
-                  // - Working days only (excl. weekends & holidays): Attended but can't claim -> pale yellow; Leave -> pale red
+                  // Evaluate Past Submission Status Coloring:
+                  // - Claimable (>= 15 min) -> pale green
+                  // - Attended only (< 15 min, no claim) -> pale yellow
+                  // - Full Leave -> pale red
+                  // - Half Day (1st / 2nd session) -> pale red + small first/second half icon
                   const isWorkingDay = !item.isSunday && !item.isSaturday && !holiday;
                   const subEntry = submissionByDateMap.get(item.dateStr);
-                  let submissionKind: 'claimed' | 'attended_no_claim' | 'leave' | null = null;
-                  if (subEntry) {
-                    const { row, isClaimedRow } = subEntry;
-                    const isAttended =
-                      (row.totalWorkMinutes || 0) > 0 ||
-                      (Boolean(row.startTime?.trim()) && Boolean(row.endTime?.trim()));
-                    if (isWorkingDay) {
-                      if (row.isLeave) {
-                        submissionKind = 'leave';
-                      } else if (isClaimedRow) {
-                        submissionKind = 'claimed';
-                      } else if (row.halfDaySession) {
-                        submissionKind = 'leave';
-                      } else if (isAttended) {
-                        submissionKind = 'attended_no_claim';
-                      }
-                    } else if (isClaimedRow) {
-                      submissionKind = 'claimed';
-                    }
-                  }
+                  const submissionKind = resolveCalendarSubmissionKind(subEntry, isWorkingDay);
+                  const halfDaySession =
+                    submissionKind === 'half_day' &&
+                    (subEntry?.row.halfDaySession === 'first' || subEntry?.row.halfDaySession === 'second')
+                      ? subEntry.row.halfDaySession
+                      : null;
+                  const isRedStatus = submissionKind === 'leave' || submissionKind === 'half_day';
 
                   const cellSurfaceClass =
                     submissionKind === 'claimed'
                       ? 'bg-emerald-100/90 dark:bg-emerald-950/60 hc-dark:bg-emerald-950 hc-amber:bg-emerald-950/70 hc-light:bg-emerald-100 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60'
                       : submissionKind === 'attended_no_claim'
-                      ? 'bg-amber-100/90 dark:bg-amber-950/60 hc-dark:bg-amber-950 hc-amber:bg-amber-950/70 hc-light:bg-amber-100 hover:bg-amber-200/80 dark:hover:bg-amber-900/60'
-                      : submissionKind === 'leave'
-                      ? 'bg-rose-100/90 dark:bg-rose-950/60 hc-dark:bg-rose-950 hc-amber:bg-rose-950/70 hc-light:bg-rose-100 hover:bg-rose-200/80 dark:hover:bg-rose-900/60'
+                      ? 'bg-yellow-100/90 dark:bg-yellow-950/55 hc-dark:bg-yellow-950 hc-amber:bg-yellow-950/70 hc-light:bg-yellow-100 hover:bg-yellow-200/80 dark:hover:bg-yellow-900/55'
+                      : isRedStatus
+                      ? 'bg-red-100/90 dark:bg-red-950/60 hc-dark:bg-red-950 hc-amber:bg-red-950/70 hc-light:bg-red-100 hover:bg-red-200/80 dark:hover:bg-red-900/60'
                       : item.isSunday
                       ? 'bg-rose-50/80 dark:bg-rose-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-rose-100/75 dark:hover:bg-rose-900/40'
                       : item.isSaturday
@@ -839,9 +897,9 @@ export const CalendarManager: React.FC = () => {
                     : submissionKind === 'claimed'
                     ? 'border border-emerald-300 dark:border-emerald-700 hc-dark:border-emerald-400 hc-amber:border-emerald-400 hc-light:border-emerald-800 hover:border-emerald-400'
                     : submissionKind === 'attended_no_claim'
-                    ? 'border border-amber-300 dark:border-amber-700 hc-dark:border-amber-400 hc-amber:border-amber-400 hc-light:border-amber-800 hover:border-amber-400'
-                    : submissionKind === 'leave'
-                    ? 'border border-rose-300 dark:border-rose-700 hc-dark:border-rose-400 hc-amber:border-rose-400 hc-light:border-rose-800 hover:border-rose-400'
+                    ? 'border border-yellow-300 dark:border-yellow-700 hc-dark:border-yellow-400 hc-amber:border-yellow-400 hc-light:border-yellow-800 hover:border-yellow-400'
+                    : isRedStatus
+                    ? 'border border-red-300 dark:border-red-700 hc-dark:border-red-400 hc-amber:border-red-400 hc-light:border-red-800 hover:border-red-400'
                     : item.isSunday
                     ? 'border border-rose-200/90 dark:border-rose-800/80 hc-dark:border-rose-400 hc-amber:border-amber-400/80 hc-light:border-black hover:border-rose-300'
                     : item.isSaturday
@@ -852,9 +910,9 @@ export const CalendarManager: React.FC = () => {
                     submissionKind === 'claimed'
                       ? 'text-emerald-950 dark:text-emerald-100 hc-light:text-black font-bold'
                       : submissionKind === 'attended_no_claim'
-                      ? 'text-amber-950 dark:text-amber-100 hc-light:text-black font-bold'
-                      : submissionKind === 'leave'
-                      ? 'text-rose-950 dark:text-rose-100 hc-light:text-black font-bold'
+                      ? 'text-yellow-950 dark:text-yellow-100 hc-light:text-black font-bold'
+                      : isRedStatus
+                      ? 'text-red-950 dark:text-red-100 hc-light:text-black font-bold'
                       : isToday
                       ? item.isSunday
                         ? 'text-rose-900 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black font-extrabold'
@@ -867,13 +925,17 @@ export const CalendarManager: React.FC = () => {
 
                   const submissionTooltip =
                     submissionKind === 'claimed'
-                      ? `Claimed${subEntry?.row.halfDaySession ? ' (Half Day)' : ''} (${subEntry?.claim.claimNumber || 'Submission'})`
+                      ? `Claimed (${subEntry?.claim.claimNumber || 'Submission'})`
                       : submissionKind === 'attended_no_claim'
-                      ? 'Attended (No Claim)'
+                      ? `Attended (${isOpUser ? 'No OP' : 'No OT'} < 15m)`
+                      : submissionKind === 'half_day' && halfDaySession
+                      ? `${halfDaySession === 'first' ? 'First Half Day' : 'Second Half Day'} • -0.5 ${subEntry?.row.halfDayLeaveType || 'Leave'}${
+                          (subEntry?.row.totalMinutes || 0) >= 15
+                            ? ` • ${formatMinutesToTime(subEntry?.row.totalMinutes || 0, 'hhmm')} ${subEntry?.claim.claimType === 'OP' ? 'OP' : 'OT'}`
+                            : ''
+                        }`
                       : submissionKind === 'leave'
-                      ? subEntry?.row.halfDaySession
-                        ? `${subEntry.row.halfDaySession === 'first' ? 'Half Day (01ˢᵗ Session)' : 'Half Day (02ⁿᵈ Session)'} • -0.5 ${subEntry.row.halfDayLeaveType || 'Leave'}`
-                        : `Leave (${subEntry?.row.leaveType || 'Leave'})`
+                      ? `Leave (${subEntry?.row.leaveType || 'Leave'})`
                       : null;
 
                   const titleText = [
@@ -892,6 +954,21 @@ export const CalendarManager: React.FC = () => {
                       aria-label={titleText}
                       className={`aspect-square w-full rounded-lg sm:rounded-xl flex items-center justify-center transition cursor-pointer relative focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${cellSurfaceClass} ${cellBorderClass}`}
                     >
+                      {halfDaySession && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-0.5 right-0.5 sm:top-1 sm:right-1 inline-flex items-center gap-0.5 text-red-700 dark:text-red-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black pointer-events-none select-none"
+                        >
+                          <HalfDaySessionIcon
+                            session={halfDaySession}
+                            className="w-2.5 h-2.5 sm:w-3 sm:h-3"
+                          />
+                          <span className="hidden sm:inline text-[8px] md:text-[9px] font-extrabold leading-none tabular-nums">
+                            {halfDaySession === 'first' ? '1' : '2'}
+                          </span>
+                        </span>
+                      )}
+
                       {holidayTheme ? (
                         <span
                           className={`w-[78%] h-[78%] max-w-10 max-h-10 min-w-[20px] min-h-[20px] rounded-full flex items-center justify-center ${holidayTheme.swatchClass} text-white text-[11px] sm:text-sm md:text-base font-extrabold tabular-nums leading-none shadow-2xs select-none`}
@@ -1100,9 +1177,9 @@ export const CalendarManager: React.FC = () => {
                     inspectedDay.submissionKind === 'claimed'
                       ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
                       : inspectedDay.submissionKind === 'attended_no_claim'
-                      ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700'
-                      : inspectedDay.submissionKind === 'leave'
-                      ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700'
+                      ? 'bg-yellow-50/95 dark:bg-yellow-950/40 border-yellow-300 dark:border-yellow-700'
+                      : inspectedDay.submissionKind === 'leave' || inspectedDay.submissionKind === 'half_day'
+                      ? 'bg-red-50/95 dark:bg-red-950/40 border-red-300 dark:border-red-700'
                       : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -1116,24 +1193,34 @@ export const CalendarManager: React.FC = () => {
                       </span>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                         inspectedDay.submissionKind === 'claimed'
                           ? 'bg-emerald-600 text-white'
                           : inspectedDay.submissionKind === 'attended_no_claim'
-                          ? 'bg-amber-600 text-white'
-                          : inspectedDay.submissionKind === 'leave'
-                          ? 'bg-rose-600 text-white'
+                          ? 'bg-yellow-600 text-white'
+                          : inspectedDay.submissionKind === 'leave' || inspectedDay.submissionKind === 'half_day'
+                          ? 'bg-red-600 text-white'
                           : 'bg-slate-600 text-white'
                       }`}
                     >
+                      {inspectedDay.submissionKind === 'half_day' &&
+                        (inspectedDay.submission.row.halfDaySession === 'first' ||
+                          inspectedDay.submission.row.halfDaySession === 'second') && (
+                          <HalfDaySessionIcon
+                            session={inspectedDay.submission.row.halfDaySession}
+                            className="w-3 h-3"
+                          />
+                        )}
                       {inspectedDay.submissionKind === 'claimed'
                         ? `Claimed • ${inspectedDay.submission.claim.status}`
                         : inspectedDay.submissionKind === 'attended_no_claim'
-                        ? `Attended (No Claim) • ${inspectedDay.submission.claim.status}`
+                        ? `Attended (<15m) • ${inspectedDay.submission.claim.status}`
+                        : inspectedDay.submissionKind === 'half_day'
+                        ? inspectedDay.submission.row.halfDaySession === 'first'
+                          ? '1st Half Day'
+                          : '2nd Half Day'
                         : inspectedDay.submissionKind === 'leave'
-                        ? inspectedDay.submission.row.halfDaySession
-                          ? `${inspectedDay.submission.row.halfDaySession === 'first' ? 'Half Day (01ˢᵗ Session)' : 'Half Day (02ⁿᵈ Session)'}`
-                          : `On Leave • ${inspectedDay.submission.row.leaveType || 'Leave'}`
+                        ? `On Leave • ${inspectedDay.submission.row.leaveType || 'Leave'}`
                         : inspectedDay.submission.claim.status}
                     </span>
                   </div>
@@ -1187,19 +1274,30 @@ export const CalendarManager: React.FC = () => {
                                 }
                                 return parts.length > 0 ? ` • ${parts.join(' • ')}` : ' • No OP Claim';
                               })()
-                            : (inspectedDay.submission.row.totalMinutes || 0) > 0
+                            : (inspectedDay.submission.row.totalMinutes || 0) >= 15
                             ? ` • ${formatMinutesToTime(inspectedDay.submission.row.totalMinutes, 'hhmm')} OT`
-                            : inspectedDay.submission.row.isDaysPayment
+                            : inspectedDay.submission.row.isDaysPayment && (inspectedDay.submission.row.totalWorkMinutes || 0) >= 360
                             ? " • Day's Pay"
+                            : (inspectedDay.submission.row.totalMinutes || 0) > 0
+                            ? ` • ${inspectedDay.submission.row.totalMinutes}m (<15m, No OT Claim)`
                             : ' • No OT Claim'}
                         </span>
                       </div>
                       {inspectedDay.submission.row.halfDaySession && (
-                        <div className="sm:col-span-2 p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold">
-                            {inspectedDay.submission.row.halfDaySession === 'first'
-                              ? 'Half Day (01ˢᵗ Session)'
-                              : 'Half Day (02ⁿᵈ Session)'}
+                        <div className="sm:col-span-2 p-2 rounded-lg bg-red-100/75 dark:bg-red-950/55 border border-red-200 dark:border-red-800/70 text-red-900 dark:text-red-200 flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-bold">
+                            {(inspectedDay.submission.row.halfDaySession === 'first' ||
+                              inspectedDay.submission.row.halfDaySession === 'second') && (
+                              <HalfDaySessionIcon
+                                session={inspectedDay.submission.row.halfDaySession}
+                                className="w-3.5 h-3.5"
+                              />
+                            )}
+                            <span>
+                              {inspectedDay.submission.row.halfDaySession === 'first'
+                                ? 'Half Day (01ˢᵗ Session)'
+                                : 'Half Day (02ⁿᵈ Session)'}
+                            </span>
                           </span>
                           <span className="font-mono font-bold">
                             -0.5 {inspectedDay.submission.row.halfDayLeaveType || 'Leave'}

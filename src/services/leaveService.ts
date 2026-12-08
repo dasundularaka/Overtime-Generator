@@ -454,19 +454,35 @@ export function buildAuthoritativeDateMap(
     const weight = CLAIM_STATUS_WEIGHT[claim.status] ?? 1;
     const ts = new Date(claim.updatedAt || claim.createdAt || 0).getTime() || 0;
 
+    const isRowClaimable = (r: OvertimeRow): boolean => {
+      if (!r || r.isLeave) return false;
+      const mins = r.totalMinutes || 0;
+      if (claim.claimType === 'OP') {
+        const isLegacyOp =
+          r.opAmount === undefined &&
+          mins === 0 &&
+          (r.daysPaymentAmount || 0) > 0;
+        return mins >= 15 || isLegacyOp;
+      }
+      const specialHoursStr = (r.specialAssignmentHours || '').trim();
+      const hasSpecialHours =
+        specialHoursStr !== '' &&
+        specialHoursStr !== '0' &&
+        specialHoursStr !== '00:00';
+      const hasQualifiedDaysPay =
+        Boolean(r.isDaysPayment && (r.totalWorkMinutes || 0) >= 360) ||
+        (r.daysPaymentAmount || 0) > 0;
+      const hasHolidayOverrideWork =
+        Boolean(r.isHolidayOverride && (r.totalWorkMinutes || 0) >= 15);
+      return mins >= 15 || hasSpecialHours || hasQualifiedDaysPay || hasHolidayOverrideWork;
+    };
+
     const claimedDateSet = new Set<string>();
     if (Array.isArray(claim.rows)) {
       claim.rows.forEach((cr) => {
         const ds = (cr?.date || '').trim();
         if (!ds || cr.isLeave) return;
-        const hasClaimedValue =
-          claim.status !== 'draft' ||
-          (cr.totalMinutes || 0) > 0 ||
-          Boolean(cr.isHolidayOverride && (cr.totalWorkMinutes || 0) > 0) ||
-          Boolean(cr.isDaysPayment && (cr.totalWorkMinutes || 0) > 0) ||
-          (claim.claimType === 'OP' &&
-            ((cr.totalWorkMinutes || 0) > 0 || (cr.opAmount || 0) > 0 || (cr.daysPaymentAmount || 0) > 0));
-        if (hasClaimedValue) claimedDateSet.add(ds);
+        if (isRowClaimable(cr)) claimedDateSet.add(ds);
       });
     }
 
@@ -481,20 +497,8 @@ export function buildAuthoritativeDateMap(
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
       if (yearFilter !== undefined && Number(dateStr.slice(0, 4)) !== yearFilter) continue;
 
-      const isLegacyOpClaimed =
-        claim.claimType === 'OP' &&
-        row.opAmount === undefined &&
-        (row.totalMinutes || 0) === 0 &&
-        (row.daysPaymentAmount || 0) > 0;
-
       const rowIsClaimed =
-        claimedDateSet.has(dateStr) ||
-        (!row.isLeave &&
-          (claim.claimType === 'OP'
-            ? (row.totalMinutes || 0) >= 15 || (row.opAmount || 0) > 0 || isLegacyOpClaimed
-            : (row.totalMinutes || 0) > 0 ||
-              Boolean(row.isHolidayOverride && (row.totalWorkMinutes || 0) > 0) ||
-              Boolean(row.isDaysPayment && (row.totalWorkMinutes || 0) > 0)));
+        !row.isLeave && (claimedDateSet.has(dateStr) || isRowClaimable(row));
 
       const incomingHasData =
         rowIsClaimed ||
