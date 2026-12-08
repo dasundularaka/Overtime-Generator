@@ -191,7 +191,7 @@ export function applyThemePreferencesToDocument(
         : resolved === 'hc-light'
         ? '#FFFFFF'
         : resolved === 'dark'
-        ? '#020617'
+        ? '#0b0f16'
         : '#1e293b';
     themeColorMeta.setAttribute('content', metaColor);
   }

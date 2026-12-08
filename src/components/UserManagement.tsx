@@ -2118,7 +2118,7 @@ export const UserManagement: React.FC = () => {
                           type="checkbox"
                           checked={hasAssignedShift}
                           onChange={e => setHasAssignedShift(e.target.checked)}
-                          className="rounded border-sky-300 text-sky-700 focus:ring-sky-500 cursor-pointer"
+                          className="rounded border-sky-300 dark:border-sky-600 bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-400 focus:ring-sky-500 cursor-pointer"
                         />
                         <span>Assign Shift</span>
                       </label>

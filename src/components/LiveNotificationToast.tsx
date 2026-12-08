@@ -559,9 +559,9 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           aria-label={`New ${isSystem ? 'System ' : ''}notification: ${notif.heading}. Click to view full details.`}
           className={`pointer-events-auto ${
             isDot ? 'animate-dynamic-island-dot' : ''
-          } flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
-            isSystem ? 'border-sky-500/60' : 'border-slate-700/80'
-          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          } flex items-center justify-center overflow-hidden rounded-full bg-slate-950/95 dark:bg-[#171f2e]/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black border ${
+            isSystem ? 'border-sky-500/60 dark:border-sky-400/50' : 'border-slate-700/80 dark:border-slate-600/80'
+          } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md cursor-pointer select-none focus:outline-hidden focus:ring-2 focus:ring-indigo-400 transition-[min-width,max-width,height,padding,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isExpanded
               ? 'h-8 sm:h-9 md:h-10 lg:h-11 w-fit min-w-[min(44vw,9.5rem)] sm:min-w-[11.5rem] md:min-w-[13rem] lg:min-w-[14.5rem] max-w-[calc(100vw-1rem)] sm:max-w-[min(86vw,28rem)] md:max-w-[min(78vw,32rem)] lg:max-w-[min(66vw,38rem)] xl:max-w-[min(56vw,44rem)] px-2.5 sm:px-3.5 md:px-4 lg:px-5 gap-1.5 sm:gap-2 lg:gap-2.5 opacity-100 scale-100 translate-y-0'
               : isClosing
@@ -667,9 +667,9 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
           isDot ? 'animate-dynamic-island-dot' : ''
         } flex ${
           isTextExpanded ? 'items-start rounded-2xl py-2 sm:py-2.5' : 'items-center rounded-full'
-        } justify-center overflow-hidden bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border ${
+        } justify-center overflow-hidden bg-slate-950/95 dark:bg-[#171f2e]/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black border ${
           visuals.borderClass
-        } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.48)] backdrop-blur-md ${
+        } hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.48)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md ${
           isInteractive ? 'cursor-pointer' : ''
         } select-none focus:outline-hidden focus:ring-2 ${
           visuals.ringClass
@@ -785,7 +785,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
             aria-label={`You have ${unreadCount} ${
               unreadCount === 1 ? 'Notification' : 'Notifications'
             }. Click to open Notifications.`}
-            className="pointer-events-auto animate-fade-in inline-flex items-center gap-1.5 sm:gap-2 h-7 sm:h-8 md:h-9 w-fit max-w-[calc(100vw-1rem)] sm:max-w-[min(80vw,22rem)] md:max-w-[24rem] pl-2.5 sm:pl-3 pr-1.5 sm:pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.38)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+            className="pointer-events-auto animate-fade-in inline-flex items-center gap-1.5 sm:gap-2 h-7 sm:h-8 md:h-9 w-fit max-w-[calc(100vw-1rem)] sm:max-w-[min(80vw,22rem)] md:max-w-[24rem] pl-2.5 sm:pl-3 pr-1.5 sm:pr-2 rounded-full bg-slate-950/92 hover:bg-slate-900 dark:bg-[#171f2e]/95 dark:hover:bg-[#1e283b] hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/45 hover:border-indigo-400/80 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_10px_28px_rgba(2,6,23,0.38)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md cursor-pointer select-none transition-all duration-300 active:scale-[0.98] focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
           >
             <span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />

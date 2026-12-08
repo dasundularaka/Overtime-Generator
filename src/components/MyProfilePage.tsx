@@ -141,7 +141,7 @@ function getClaimStatusBadge(status: ClaimRecord['status']): { label: string; cl
 }
 
 const LIQUID_ISLAND_CLASS =
-  'relative overflow-hidden rounded-3xl bg-white/65 dark:bg-slate-900/55 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white backdrop-blur-xl backdrop-saturate-150 border border-white/80 dark:border-white/15 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_14px_38px_-14px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.14)] hc-dark:shadow-none hc-amber:shadow-none hc-light:shadow-none';
+  'relative overflow-hidden rounded-3xl bg-white/65 dark:bg-slate-900/75 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white backdrop-blur-xl backdrop-saturate-150 border border-white/80 dark:border-white/[0.09] hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black shadow-[0_12px_36px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_42px_-16px_rgba(0,0,0,0.75),inset_0_1px_0_0_rgba(255,255,255,0.08)] hc-dark:shadow-none hc-amber:shadow-none hc-light:shadow-none';
 
 const LIQUID_METRIC_ISLAND_CLASS =
   `${LIQUID_ISLAND_CLASS} p-4 sm:p-5 transition-transform duration-300 hover:-translate-y-0.5 min-w-0`;
@@ -149,7 +149,7 @@ const LIQUID_METRIC_ISLAND_CLASS =
 const LiquidSpecularSheen: React.FC = () => (
   <div
     aria-hidden="true"
-    className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-white/55 via-transparent to-indigo-50/25 dark:from-white/[0.07] dark:via-transparent dark:to-indigo-500/[0.06] hc-dark:hidden hc-amber:hidden hc-light:hidden"
+    className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-white/55 via-transparent to-indigo-50/25 dark:from-white/[0.05] dark:via-transparent dark:to-indigo-400/[0.05] hc-dark:hidden hc-amber:hidden hc-light:hidden"
   />
 );
 

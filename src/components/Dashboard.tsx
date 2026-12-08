@@ -1009,10 +1009,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="space-y-5 sm:space-y-6 pb-10 w-full">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black p-5 sm:p-8 text-white hc-amber:text-amber-200 shadow-xl border border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 dark:from-[#121927] dark:via-[#1a2240] dark:to-[#121822] hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black p-5 sm:p-8 text-white dark:text-slate-100 hc-amber:text-amber-200 shadow-xl dark:shadow-[0_18px_46px_-22px_rgba(0,0,0,0.88)] border border-slate-800 dark:border-indigo-400/20 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
           <div className="max-w-2xl min-w-0">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 hc-amber:bg-amber-400/20 text-indigo-300 hc-amber:text-amber-300 text-xs font-semibold mb-3 border border-indigo-500/30 hc-amber:border-amber-400/50">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 dark:bg-indigo-400/15 hc-amber:bg-amber-400/20 text-indigo-300 dark:text-indigo-200 hc-amber:text-amber-300 text-xs font-semibold mb-3 border border-indigo-500/30 dark:border-indigo-400/30 hc-amber:border-amber-400/50">
               <Sparkles className="w-3.5 h-3.5" />
               <span>
                 {isOpUser
@@ -1020,7 +1020,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   : 'Shift: 8:00 AM – 4:45 PM • 15-Min Step Engine'}
               </span>
             </div>
-            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white hc-amber:text-amber-300">
+            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white dark:text-slate-100 hc-amber:text-amber-300">
               Welcome, {getCallingName(userProfile, 'User')}!
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-slate-300 hc-amber:text-amber-100 leading-relaxed">
@@ -1030,16 +1030,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300 hc-amber:text-amber-200">
-              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
+              <span className="bg-slate-800/80 dark:bg-slate-900/75 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 dark:border-slate-700/80 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 {isOpUser ? `Shift: ${opShiftStart} - ${opShiftEnd}` : 'Shift: 08:00 - 16:45'}
               </span>
-              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
+              <span className="bg-slate-800/80 dark:bg-slate-900/75 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 dark:border-slate-700/80 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 {isOpUser ? 'OP Starts +1h After Shift' : 'OT Starts After 4:45 PM'}
               </span>
-              <span className="bg-slate-800/80 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40">
+              <span className="bg-slate-800/80 dark:bg-slate-900/75 hc-dark:bg-zinc-900 hc-amber:bg-amber-950/50 px-2.5 py-1 rounded-lg border border-slate-700 dark:border-slate-700/80 hc-dark:border-white/40 hc-amber:border-amber-400/40">
                 Claim Period: {lastMonthHeading}
               </span>
-              <span className="bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-500/40">
+              <span className="bg-emerald-500/20 dark:bg-emerald-500/15 text-emerald-300 dark:text-emerald-200 px-2.5 py-1 rounded-lg border border-emerald-500/40 dark:border-emerald-400/35">
                 {isOpUser ? '1× Wkdy • 1.5× Wknd/Hol' : `Daily Cap: ${userCap}h`}
               </span>
             </div>

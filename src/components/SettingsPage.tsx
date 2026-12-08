@@ -2276,14 +2276,14 @@ export const SettingsPage: React.FC = () => {
                           desc: 'Neutral off-white canvas with high-clarity slate typography.',
                           icon: Sun,
                           preview: (
-                            <div className="h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 p-2.5 flex flex-col justify-between">
+                            <div className="h-16 rounded-lg overflow-hidden border border-[#e2e8f0] bg-[#f8fafc] p-2.5 flex flex-col justify-between">
                               <div className="flex items-center justify-between">
-                                <div className="h-1.5 w-12 rounded bg-slate-400" />
-                                <div className="h-2 w-2 rounded-full bg-indigo-600" />
+                                <div className="h-1.5 w-12 rounded bg-[#94a3b8]" />
+                                <div className="h-2 w-2 rounded-full bg-[#4f46e5]" />
                               </div>
-                              <div className="h-7 rounded bg-white border border-slate-200 px-2 flex items-center justify-between">
-                                <div className="h-1.5 w-16 rounded bg-slate-300" />
-                                <div className="h-3 w-8 rounded bg-slate-900" />
+                              <div className="h-7 rounded bg-white border border-[#e2e8f0] px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-[#cbd5e1]" />
+                                <div className="h-3 w-8 rounded bg-[#0f172a]" />
                               </div>
                             </div>
                           ),
@@ -2296,18 +2296,18 @@ export const SettingsPage: React.FC = () => {
                           icon: Monitor,
                           preview: (
                             <div className="h-16 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 grid grid-cols-2">
-                              <div className="bg-slate-50 p-2 flex flex-col justify-between">
-                                <div className="h-1.5 w-8 rounded bg-slate-300" />
+                              <div className="bg-[#f8fafc] p-2 flex flex-col justify-between">
+                                <div className="h-1.5 w-8 rounded bg-[#cbd5e1]" />
                                 <div className="space-y-1">
-                                  <div className="h-2 w-full rounded bg-white border border-slate-200" />
-                                  <div className="h-1.5 w-6 rounded bg-indigo-600" />
+                                  <div className="h-2 w-full rounded bg-white border border-[#e2e8f0]" />
+                                  <div className="h-1.5 w-6 rounded bg-[#4f46e5]" />
                                 </div>
                               </div>
-                              <div className="bg-slate-950 p-2 flex flex-col justify-between">
-                                <div className="h-1.5 w-8 rounded bg-slate-700" />
+                              <div className="bg-[#0b0f16] p-2 flex flex-col justify-between">
+                                <div className="h-1.5 w-8 rounded bg-[#3d4b63]" />
                                 <div className="space-y-1">
-                                  <div className="h-2 w-full rounded bg-slate-900 border border-slate-700" />
-                                  <div className="h-1.5 w-6 rounded bg-indigo-400" />
+                                  <div className="h-2 w-full rounded bg-[#121822] border border-[#2a3548]" />
+                                  <div className="h-1.5 w-6 rounded bg-[#8b9bfa]" />
                                 </div>
                               </div>
                             </div>
@@ -2316,18 +2316,18 @@ export const SettingsPage: React.FC = () => {
                         {
                           id: 'dark' as ThemeMode,
                           label: 'Dark Mode',
-                          subtitle: 'Low-glare slate surfaces',
-                          desc: 'Deep slate background engineered for dim environments.',
+                          subtitle: 'Low-glare obsidian & indigo',
+                          desc: 'Calibrated graphite surfaces with balanced contrast for effortless reading.',
                           icon: Moon,
                           preview: (
-                            <div className="h-16 rounded-lg overflow-hidden border border-slate-700 bg-slate-950 p-2.5 flex flex-col justify-between">
+                            <div className="h-16 rounded-lg overflow-hidden border border-[#2a3548] bg-[#0b0f16] p-2.5 flex flex-col justify-between">
                               <div className="flex items-center justify-between">
-                                <div className="h-1.5 w-12 rounded bg-slate-600" />
-                                <div className="h-2 w-2 rounded-full bg-indigo-400" />
+                                <div className="h-1.5 w-12 rounded bg-[#7c8aa3]" />
+                                <div className="h-2 w-2 rounded-full bg-[#8b9bfa]" />
                               </div>
-                              <div className="h-7 rounded bg-slate-900 border border-slate-800 px-2 flex items-center justify-between">
-                                <div className="h-1.5 w-16 rounded bg-slate-500" />
-                                <div className="h-3 w-8 rounded bg-indigo-500" />
+                              <div className="h-7 rounded bg-[#121822] border border-[#2a3548] px-2 flex items-center justify-between">
+                                <div className="h-1.5 w-16 rounded bg-[#9aa7be]" />
+                                <div className="h-3 w-8 rounded bg-[#4f5fe2]" />
                               </div>
                             </div>
                           ),

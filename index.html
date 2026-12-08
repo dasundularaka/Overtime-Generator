@@ -55,6 +55,19 @@
           if (isHc && prefs.underlineLinks === true) root.classList.add('hc-underline');
           root.setAttribute('data-theme', resolved);
           root.style.colorScheme = isDarkSurface ? 'dark' : 'light';
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) {
+            metaTheme.setAttribute(
+              'content',
+              resolved === 'hc-dark' || resolved === 'hc-amber'
+                ? '#000000'
+                : resolved === 'hc-light'
+                ? '#FFFFFF'
+                : resolved === 'dark'
+                ? '#0b0f16'
+                : '#1e293b'
+            );
+          }
           if (isHc && prefs.highContrastAccent) {
             root.style.setProperty('--hc-accent', prefs.highContrastAccent);
             root.style.setProperty('--hc-focus-color', prefs.highContrastAccent);

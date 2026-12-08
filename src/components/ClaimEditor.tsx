@@ -6879,7 +6879,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
                                   Duties / Nature of Work
                                 </label>
                                 {isSat && !row.reason && (
-                                  <span className="text-[10px] text-amber-700 font-medium">Saturday Duty</span>
+                                  <span className="text-[10px] text-amber-700 dark:text-amber-300 hc-amber:text-amber-200 font-medium">Saturday Duty</span>
                                 )}
                               </div>
                               <input

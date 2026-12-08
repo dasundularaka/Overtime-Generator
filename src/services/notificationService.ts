@@ -51,32 +51,35 @@ export function getPriorityMeta(priority: NotificationPriority): PriorityMeta {
       return {
         key: 'high',
         label: 'High',
-        badgeClasses: 'bg-red-50 text-red-700 border-red-200',
-        solidBadgeClasses: 'bg-red-600 text-white',
-        dotColorClass: 'bg-red-600',
-        accentBarClass: 'bg-red-600',
-        ringClass: 'ring-red-200',
+        badgeClasses:
+          'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/70 dark:text-red-200 dark:border-red-700/70 hc-dark:bg-black hc-dark:text-red-300 hc-dark:border-red-400 hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+        solidBadgeClasses: 'bg-red-600 dark:bg-red-500 text-white',
+        dotColorClass: 'bg-red-600 dark:bg-red-400',
+        accentBarClass: 'bg-red-600 dark:bg-red-500',
+        ringClass: 'ring-red-200 dark:ring-red-800/60',
       };
     case 'medium':
       return {
         key: 'medium',
         label: 'Medium',
-        badgeClasses: 'bg-amber-50 text-amber-800 border-amber-200',
-        solidBadgeClasses: 'bg-amber-500 text-white',
-        dotColorClass: 'bg-amber-500',
-        accentBarClass: 'bg-amber-500',
-        ringClass: 'ring-amber-200',
+        badgeClasses:
+          'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-700/70 hc-dark:bg-black hc-dark:text-amber-300 hc-dark:border-amber-400 hc-amber:bg-black hc-amber:text-amber-300 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+        solidBadgeClasses: 'bg-amber-500 dark:bg-amber-500 text-white dark:text-slate-950',
+        dotColorClass: 'bg-amber-500 dark:bg-amber-400',
+        accentBarClass: 'bg-amber-500 dark:bg-amber-400',
+        ringClass: 'ring-amber-200 dark:ring-amber-800/60',
       };
     case 'low':
     default:
       return {
         key: 'low',
         label: 'Low',
-        badgeClasses: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        solidBadgeClasses: 'bg-emerald-600 text-white',
-        dotColorClass: 'bg-emerald-600',
-        accentBarClass: 'bg-emerald-600',
-        ringClass: 'ring-emerald-200',
+        badgeClasses:
+          'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-700/70 hc-dark:bg-black hc-dark:text-emerald-300 hc-dark:border-emerald-400 hc-amber:bg-black hc-amber:text-amber-200 hc-amber:border-amber-400 hc-light:bg-white hc-light:text-black hc-light:border-black',
+        solidBadgeClasses: 'bg-emerald-600 dark:bg-emerald-500 text-white',
+        dotColorClass: 'bg-emerald-600 dark:bg-emerald-400',
+        accentBarClass: 'bg-emerald-600 dark:bg-emerald-500',
+        ringClass: 'ring-emerald-200 dark:ring-emerald-800/60',
       };
   }
 }

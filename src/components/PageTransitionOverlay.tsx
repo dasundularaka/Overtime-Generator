@@ -17,7 +17,13 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
   const [isFadedIn, setIsFadedIn] = useState(false);
   const { isDark, resolvedTheme } = useTheme();
   const iconColor =
-    resolvedTheme === 'hc-amber' ? '#FFE066' : isDark ? '#FFFFFF' : '#000000';
+    resolvedTheme === 'hc-amber'
+      ? '#FFE066'
+      : resolvedTheme === 'hc-dark'
+      ? '#FFFFFF'
+      : isDark
+      ? '#EDF1F7'
+      : '#000000';
 
   useEffect(() => {
     let fadeOutTimer: ReturnType<typeof setTimeout> | undefined;
@@ -59,14 +65,14 @@ export const PageTransitionOverlay: React.FC<PageTransitionOverlayProps> = ({
 
       <div className="relative z-10 flex flex-col items-center justify-center space-y-4 p-6 text-center animate-scale-in max-w-sm w-full">
         {/* Logo container */}
-        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/80 dark:border-slate-700 hc-dark:border-white hc-light:border-black shadow-2xl shadow-slate-300/60 dark:shadow-black/60 p-4 ring-2 ring-slate-100 dark:ring-slate-800 overflow-hidden">
-          <div className="absolute inset-0 bg-radial from-slate-50 dark:from-slate-800/40 via-transparent to-transparent pointer-events-none" />
+        <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black border border-slate-200/80 dark:border-slate-700/90 hc-dark:border-white hc-light:border-black shadow-2xl shadow-slate-300/60 dark:shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] p-4 ring-2 ring-slate-100 dark:ring-indigo-400/20 overflow-hidden">
+          <div className="absolute inset-0 bg-radial from-slate-50 dark:from-indigo-500/12 via-transparent to-transparent pointer-events-none" />
           <AnimatedClockIcon className="relative z-10 w-16 h-16 sm:w-20 sm:h-20" color={iconColor} />
         </div>
 
         {/* Branded Loading Typography */}
         <div className="space-y-1.5 animate-fade-in">
-          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white hc-light:text-black hc-amber:text-amber-200 tracking-tight drop-shadow-2xs">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 hc-dark:text-white hc-light:text-black hc-amber:text-amber-200 tracking-tight drop-shadow-2xs">
             Overtime Claim Manager
           </h2>
           {message && (

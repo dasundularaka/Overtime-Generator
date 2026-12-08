@@ -478,14 +478,14 @@ export const AuthScreen: React.FC = () => {
 
     const level =
       !trimmed
-        ? { label: 'Enter password', color: 'text-slate-400', barColor: 'bg-slate-200', score: 0 }
+        ? { label: 'Enter password', color: 'text-slate-400 dark:text-slate-400', barColor: 'bg-slate-200 dark:bg-slate-700', score: 0 }
         : score <= 1 || matchesPf
-        ? { label: matchesPf ? 'Same as PF Number' : 'Weak', color: 'text-rose-600', barColor: 'bg-rose-500', score: 1 }
+        ? { label: matchesPf ? 'Same as PF Number' : 'Weak', color: 'text-rose-600 dark:text-rose-400', barColor: 'bg-rose-500 dark:bg-rose-400', score: 1 }
         : score === 2
-        ? { label: 'Fair', color: 'text-amber-600', barColor: 'bg-amber-500', score: 2 }
+        ? { label: 'Fair', color: 'text-amber-600 dark:text-amber-400', barColor: 'bg-amber-500 dark:bg-amber-400', score: 2 }
         : score === 3
-        ? { label: 'Good', color: 'text-sky-600', barColor: 'bg-sky-500', score: 3 }
-        : { label: 'Strong', color: 'text-emerald-600', barColor: 'bg-emerald-500', score: 4 };
+        ? { label: 'Good', color: 'text-sky-600 dark:text-sky-400', barColor: 'bg-sky-500 dark:bg-sky-400', score: 3 }
+        : { label: 'Strong', color: 'text-emerald-600 dark:text-emerald-400', barColor: 'bg-emerald-500 dark:bg-emerald-400', score: 4 };
 
     return {
       minLenMet,
@@ -545,13 +545,13 @@ export const AuthScreen: React.FC = () => {
     resetStep === 'request' ? 1 : resetStep === 'otp' ? 2 : resetStep === 'new_password' ? 3 : 4;
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-light:from-white hc-light:via-zinc-100 hc-light:to-white flex flex-col justify-center items-center px-3 sm:px-4 py-5 sm:py-12">
+    <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 dark:from-[#090d14] dark:via-[#0d1320] dark:to-[#141a33] hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-light:from-white hc-light:via-zinc-100 hc-light:to-white flex flex-col justify-center items-center px-3 sm:px-4 py-5 sm:py-12">
       {/* App Brand Header */}
       <div className="text-center mb-5 sm:mb-8">
         <div className="inline-flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center mb-3">
           <ClockLogo className="w-full h-full" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white hc-light:text-black hc-amber:text-amber-300 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white dark:text-slate-100 hc-dark:text-white hc-light:text-black hc-amber:text-amber-300 tracking-tight">
           Overtime Claim Manager
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 hc-light:text-slate-800 hc-amber:text-amber-200/80 mt-1">
@@ -560,7 +560,7 @@ export const AuthScreen: React.FC = () => {
       </div>
 
       {/* Card Container */}
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black rounded-3xl p-4 sm:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 relative">
+      <div className="w-full max-w-md bg-white dark:bg-slate-900/95 hc-dark:bg-black hc-amber:bg-black rounded-3xl p-4 sm:p-8 shadow-2xl dark:shadow-[0_24px_64px_-20px_rgba(0,0,0,0.9)] border border-slate-100 dark:border-slate-700/80 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 relative">
         <div className="text-center mb-5">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white hc-amber:text-amber-300 hc-light:text-black">Sign in to your account</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-300 hc-amber:text-amber-200/80 hc-light:text-slate-800 mt-0.5">

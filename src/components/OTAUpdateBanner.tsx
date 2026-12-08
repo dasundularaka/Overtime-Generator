@@ -22,7 +22,7 @@ export const OTAUpdateBanner: React.FC = () => {
         aria-live="polite"
         className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-[130] pointer-events-none flex justify-center px-2 sm:px-4"
       >
-        <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 h-8 sm:h-9 md:h-10 max-w-[calc(100vw-1rem)] sm:max-w-[min(86vw,24rem)] px-3 sm:px-4 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/50 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] backdrop-blur-md animate-fade-in">
+        <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 h-8 sm:h-9 md:h-10 max-w-[calc(100vw-1rem)] sm:max-w-[min(86vw,24rem)] px-3 sm:px-4 rounded-full bg-slate-950/95 dark:bg-[#171f2e]/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white dark:text-slate-100 hc-amber:text-amber-300 hc-light:text-black border border-indigo-400/50 dark:border-indigo-400/45 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_12px_30px_rgba(2,6,23,0.45)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md animate-fade-in">
           <RefreshCw className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black animate-spin shrink-0" />
           <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold truncate">
             Updating application...
@@ -43,7 +43,7 @@ export const OTAUpdateBanner: React.FC = () => {
         aria-live="polite"
         className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-4 left-0 right-0 z-[130] pointer-events-none flex justify-center px-2 sm:px-4"
       >
-        <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 h-8 sm:h-9 md:h-10 lg:h-11 max-w-[calc(100vw-1rem)] sm:max-w-[min(88vw,30rem)] pl-2.5 sm:pl-3.5 md:pl-4 pr-1.5 sm:pr-2 rounded-full bg-slate-950/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-amber:text-amber-200 hc-light:text-black border border-indigo-400/60 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] backdrop-blur-md animate-fade-in">
+        <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 h-8 sm:h-9 md:h-10 lg:h-11 max-w-[calc(100vw-1rem)] sm:max-w-[min(88vw,30rem)] pl-2.5 sm:pl-3.5 md:pl-4 pr-1.5 sm:pr-2 rounded-full bg-slate-950/95 dark:bg-[#171f2e]/95 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white dark:text-slate-100 hc-amber:text-amber-200 hc-light:text-black border border-indigo-400/60 dark:border-indigo-400/50 hc-dark:border-2 hc-dark:border-white hc-amber:border-2 hc-amber:border-amber-400 hc-light:border-2 hc-light:border-black shadow-[0_14px_34px_rgba(2,6,23,0.48)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md animate-fade-in">
           <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-indigo-300 hc-amber:text-amber-300 hc-light:text-black shrink-0" />
           <span className="text-[11px] sm:text-xs md:text-[13px] font-semibold truncate">
             New update ready

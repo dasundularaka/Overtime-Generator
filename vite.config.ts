@@ -155,6 +155,7 @@ export default defineConfig(async ({ command, mode }) => {
     },
     optimizeDeps: {
       entries: ['index.html'],
+      holdUntilCrawlEnd: false,
     },
     plugins: [
       react(),

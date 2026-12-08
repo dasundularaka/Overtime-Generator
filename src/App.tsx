@@ -426,7 +426,7 @@ function AppContent() {
   } else if (needsPasswordReset) {
     screenContent = (
       <>
-        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 flex flex-col justify-center items-center p-3 sm:p-4">
+        <div className="min-h-dvh bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 dark:from-[#090d14] dark:via-[#0d1320] dark:to-[#141a33] hc-dark:from-black hc-dark:via-black hc-dark:to-black hc-amber:from-black hc-amber:via-black hc-amber:to-black hc-light:from-white hc-light:via-zinc-100 hc-light:to-white flex flex-col justify-center items-center p-3 sm:p-4">
           <PasswordResetModal
             isOpen={true}
             onPasswordChanged={async () => {
@@ -521,10 +521,10 @@ function AppContent() {
         </main>
 
         {/* Footer (Desktop only) */}
-        <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
+        <footer className="mt-auto border-t border-slate-200 dark:border-slate-700/60 hc-dark:border-white/70 hc-light:border-black bg-white dark:bg-[#0f1520] hc-dark:bg-black hc-amber:bg-black py-4 text-center text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black hidden md:block">
           <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
             <div>
-              <strong className="text-slate-900 dark:text-white hc-light:text-black">
+              <strong className="text-slate-900 dark:text-slate-100 hc-dark:text-white hc-light:text-black">
                 OT Claim
               </strong>{' '}
               &bull; Official A4 {isOpUser ? 'Out of Pocket' : 'Timesheet'} &amp; Claim System

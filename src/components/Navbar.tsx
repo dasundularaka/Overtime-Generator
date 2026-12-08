@@ -189,13 +189,22 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
   const { resolvedTheme } = useTheme();
   const isHcLight = resolvedTheme === 'hc-light';
   const isHcDarkOrAmber = resolvedTheme === 'hc-dark' || resolvedTheme === 'hc-amber';
-  const navFill = isHcLight ? '#ffffff' : isHcDarkOrAmber ? '#000000' : '#0f172a';
+  const isStandardDark = resolvedTheme === 'dark';
+  const navFill = isHcLight
+    ? '#ffffff'
+    : isHcDarkOrAmber
+    ? '#000000'
+    : isStandardDark
+    ? '#111722'
+    : '#0f172a';
   const navStroke = isHcLight
     ? '#000000'
     : resolvedTheme === 'hc-amber'
     ? '#ffe066'
     : isHcDarkOrAmber
     ? '#ffffff'
+    : isStandardDark
+    ? '#2a3548'
     : '#475569';
 
   return (
@@ -207,7 +216,13 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
       <div
         aria-hidden="true"
         className={`absolute bottom-0 left-0 right-0 h-[env(safe-area-inset-bottom,0px)] pointer-events-none ${
-          isHcLight ? 'bg-white' : isHcDarkOrAmber ? 'bg-black' : 'bg-[#0f172a]'
+          isHcLight
+            ? 'bg-white'
+            : isHcDarkOrAmber
+            ? 'bg-black'
+            : isStandardDark
+            ? 'bg-[#111722]'
+            : 'bg-[#0f172a]'
         }`}
       />
       {/* 1:1 True-Pixel SVG Half-Circle Notch Background (never distorted across any screen size) */}
@@ -216,7 +231,7 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
         className="absolute bottom-[env(safe-area-inset-bottom,0px)] left-0 right-0 w-full h-[76px] pointer-events-none drop-shadow-[0_-8px_25px_rgba(0,0,0,0.45)]"
       >
         <path d={fillPath} fill={navFill} />
-        <path d={borderPath} fill="none" stroke={navStroke} strokeWidth={isHcLight || isHcDarkOrAmber ? '2' : '1.5'} />
+        <path d={borderPath} fill="none" stroke={navStroke} strokeWidth={isHcLight || isHcDarkOrAmber ? '2' : '1.25'} />
       </svg>
 
       {items.map((item) => {
@@ -233,8 +248,8 @@ const MobileCurvedNavBar: React.FC<MobileCurvedNavBarProps> = ({ items }) => {
             <div
               className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
                 isSelected
-                  ? `${isCompactPhone ? '-translate-y-6 w-10 h-10' : '-translate-y-7 w-12 h-12'} scale-105 rounded-full bg-[#1d194b] hc-light:bg-black hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black text-white shadow-xl shadow-[#0c0a22]/90 border border-[#352e82]/80 hc-light:border-black`
-                  : 'translate-y-0 w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 rounded-xl text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 group-hover:bg-[#1d194b]/30'
+                  ? `${isCompactPhone ? '-translate-y-6 w-10 h-10' : '-translate-y-7 w-12 h-12'} scale-105 rounded-full bg-[#1d194b] dark:bg-indigo-600 hc-light:bg-black hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-300 hc-amber:text-black text-white shadow-xl shadow-[#0c0a22]/90 dark:shadow-[0_10px_24px_-4px_rgba(79,95,226,0.5)] border border-[#352e82]/80 dark:border-indigo-400/50 hc-light:border-black`
+                  : 'translate-y-0 w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 rounded-xl text-slate-400 hc-light:text-black hc-dark:text-white group-hover:text-slate-200 group-hover:bg-[#1d194b]/30 dark:group-hover:bg-slate-800/80'
               }`}
             >
               <Icon
@@ -486,7 +501,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)] bg-slate-900 dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md border-b border-slate-800 hc-dark:border-white/80 hc-light:border-black">
+    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)] bg-slate-900 dark:bg-[#0f1520]/92 dark:backdrop-blur-md hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-white hc-light:text-black shadow-md dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.75)] border-b border-slate-800 dark:border-slate-700/70 hc-dark:border-white/80 hc-light:border-black">
       <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-2.5 sm:px-5 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Logo & Branding */}
@@ -591,7 +606,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div
                   className={`absolute right-0 lg:left-0 lg:right-auto mt-2 ${
                     isAdmin ? 'w-80' : 'w-72'
-                  } max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-2 z-50 animate-scale-in`}
+                  } max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-900 dark:bg-[#141b27]/96 dark:backdrop-blur-xl hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700 dark:border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl dark:shadow-[0_20px_50px_-14px_rgba(0,0,0,0.85)] py-2 z-50 animate-scale-in`}
                 >
                   <div className="px-3.5 py-2 border-b border-slate-800/80 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-300 hc-light:text-black hc-amber:text-amber-300">
@@ -781,7 +796,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <div
             ref={profileModalRef}
-            className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto"
+            className="relative w-full max-w-sm sm:max-w-md rounded-3xl bg-slate-900 dark:bg-[#141b27] hc-light:bg-white hc-dark:bg-black hc-amber:bg-black border border-slate-700/90 hc-light:border-2 hc-light:border-black hc-dark:border-white hc-amber:border-amber-400 shadow-2xl dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.88)] py-4 z-10 animate-scale-in modal-panel-safe max-h-[90dvh] overflow-y-auto"
           >
             {/* Card Title & Close Button */}
             <div className="px-5 pb-3 border-b border-slate-800 hc-light:border-black hc-dark:border-white/30 hc-amber:border-amber-400/40 flex items-center justify-between">

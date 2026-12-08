@@ -530,29 +530,29 @@ export const CalendarManager: React.FC = () => {
                   );
                 })}
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs border-2 border-slate-900 dark:border-white hc-amber:border-amber-300 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0" />
+                  <span className="w-3 h-3 rounded-xs border-2 border-slate-900 dark:border-indigo-300 hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black shrink-0" />
                   <span>Today</span>
                 </span>
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-emerald-100 dark:bg-emerald-900/80 border border-emerald-400 dark:border-emerald-600 shrink-0" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-emerald-100 dark:bg-emerald-500/[0.22] border border-emerald-400 dark:border-emerald-400/60 shrink-0" />
                   <span>Claimed (&ge;15m)</span>
                 </span>
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-yellow-800 dark:text-yellow-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-yellow-100 dark:bg-yellow-900/80 border border-yellow-400 dark:border-yellow-600 shrink-0" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-yellow-800 dark:text-yellow-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-yellow-100 dark:bg-yellow-400/[0.2] border border-yellow-400 dark:border-yellow-400/60 shrink-0" />
                   <span>Attended (&lt;15m)</span>
                 </span>
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-3 h-3 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 shrink-0" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-3 h-3 rounded-xs bg-red-100 dark:bg-red-500/[0.22] border border-red-400 dark:border-red-400/60 shrink-0" />
                   <span>Leave</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 inline-flex items-center justify-center text-red-700 dark:text-red-200 shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-500/[0.22] border border-red-400 dark:border-red-400/60 inline-flex items-center justify-center text-red-700 dark:text-red-100 shrink-0">
                     <HalfDaySessionIcon session="first" className="w-2.5 h-2.5" />
                   </span>
                   <span>1st Half</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-300 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
-                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-900/80 border border-red-400 dark:border-red-600 inline-flex items-center justify-center text-red-700 dark:text-red-200 shrink-0">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 dark:text-red-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black">
+                  <span className="w-4 h-4 rounded-xs bg-red-100 dark:bg-red-500/[0.22] border border-red-400 dark:border-red-400/60 inline-flex items-center justify-center text-red-700 dark:text-red-100 shrink-0">
                     <HalfDaySessionIcon session="second" className="w-2.5 h-2.5" />
                   </span>
                   <span>2nd Half</span>
@@ -881,30 +881,30 @@ export const CalendarManager: React.FC = () => {
 
                   const cellSurfaceClass =
                     submissionKind === 'claimed'
-                      ? 'bg-emerald-100/90 dark:bg-emerald-950/60 hc-dark:bg-emerald-950 hc-amber:bg-emerald-950/70 hc-light:bg-emerald-100 hover:bg-emerald-200/80 dark:hover:bg-emerald-900/60'
+                      ? 'bg-emerald-100/90 dark:bg-emerald-500/[0.18] hc-dark:bg-emerald-950 hc-amber:bg-emerald-950/70 hc-light:bg-emerald-100 hover:bg-emerald-200/80 dark:hover:bg-emerald-500/[0.28]'
                       : submissionKind === 'attended_no_claim'
-                      ? 'bg-yellow-100/90 dark:bg-yellow-950/55 hc-dark:bg-yellow-950 hc-amber:bg-yellow-950/70 hc-light:bg-yellow-100 hover:bg-yellow-200/80 dark:hover:bg-yellow-900/55'
+                      ? 'bg-yellow-100/90 dark:bg-yellow-400/[0.17] hc-dark:bg-yellow-950 hc-amber:bg-yellow-950/70 hc-light:bg-yellow-100 hover:bg-yellow-200/80 dark:hover:bg-yellow-400/[0.26]'
                       : isRedStatus
-                      ? 'bg-red-100/90 dark:bg-red-950/60 hc-dark:bg-red-950 hc-amber:bg-red-950/70 hc-light:bg-red-100 hover:bg-red-200/80 dark:hover:bg-red-900/60'
+                      ? 'bg-red-100/90 dark:bg-red-500/[0.19] hc-dark:bg-red-950 hc-amber:bg-red-950/70 hc-light:bg-red-100 hover:bg-red-200/80 dark:hover:bg-red-500/[0.29]'
                       : item.isSunday
-                      ? 'bg-rose-50/80 dark:bg-rose-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-rose-100/75 dark:hover:bg-rose-900/40'
+                      ? 'bg-rose-50/80 dark:bg-rose-500/[0.08] hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-rose-100/75 dark:hover:bg-rose-500/[0.15]'
                       : item.isSaturday
-                      ? 'bg-slate-100/85 dark:bg-slate-800/75 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                      ? 'bg-slate-100/85 dark:bg-slate-800/70 hc-dark:bg-black hc-amber:bg-black hc-light:bg-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
                       : 'bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white hover:bg-slate-50/60 dark:hover:bg-slate-800/70';
 
                   const cellBorderClass = isToday
-                    ? 'border-2 border-slate-900 dark:border-white hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black shadow-2xs'
+                    ? 'border-2 border-slate-900 dark:border-indigo-300 dark:ring-1 dark:ring-indigo-400/35 hc-dark:border-white hc-dark:ring-0 hc-amber:border-amber-300 hc-amber:ring-0 hc-light:border-black shadow-2xs'
                     : submissionKind === 'claimed'
-                    ? 'border border-emerald-300 dark:border-emerald-700 hc-dark:border-emerald-400 hc-amber:border-emerald-400 hc-light:border-emerald-800 hover:border-emerald-400'
+                    ? 'border border-emerald-300 dark:border-emerald-400/45 hc-dark:border-emerald-400 hc-amber:border-emerald-400 hc-light:border-emerald-800 hover:border-emerald-400 dark:hover:border-emerald-300/70'
                     : submissionKind === 'attended_no_claim'
-                    ? 'border border-yellow-300 dark:border-yellow-700 hc-dark:border-yellow-400 hc-amber:border-yellow-400 hc-light:border-yellow-800 hover:border-yellow-400'
+                    ? 'border border-yellow-300 dark:border-yellow-400/45 hc-dark:border-yellow-400 hc-amber:border-yellow-400 hc-light:border-yellow-800 hover:border-yellow-400 dark:hover:border-yellow-300/70'
                     : isRedStatus
-                    ? 'border border-red-300 dark:border-red-700 hc-dark:border-red-400 hc-amber:border-red-400 hc-light:border-red-800 hover:border-red-400'
+                    ? 'border border-red-300 dark:border-red-400/45 hc-dark:border-red-400 hc-amber:border-red-400 hc-light:border-red-800 hover:border-red-400 dark:hover:border-red-300/70'
                     : item.isSunday
-                    ? 'border border-rose-200/90 dark:border-rose-800/80 hc-dark:border-rose-400 hc-amber:border-amber-400/80 hc-light:border-black hover:border-rose-300'
+                    ? 'border border-rose-200/90 dark:border-rose-400/25 hc-dark:border-rose-400 hc-amber:border-amber-400/80 hc-light:border-black hover:border-rose-300 dark:hover:border-rose-400/45'
                     : item.isSaturday
-                    ? 'border border-slate-200/95 dark:border-slate-700 hc-dark:border-white/70 hc-amber:border-amber-400/70 hc-light:border-black hover:border-slate-300'
-                    : 'border border-slate-200 dark:border-slate-800 hc-dark:border-white/50 hc-amber:border-amber-400/50 hc-light:border-black hover:border-slate-400 dark:hover:border-slate-600';
+                    ? 'border border-slate-200/95 dark:border-slate-700/80 hc-dark:border-white/70 hc-amber:border-amber-400/70 hc-light:border-black hover:border-slate-300 dark:hover:border-slate-600'
+                    : 'border border-slate-200 dark:border-slate-700/55 hc-dark:border-white/50 hc-amber:border-amber-400/50 hc-light:border-black hover:border-slate-400 dark:hover:border-slate-600';
 
                   const numberTextColorClass =
                     submissionKind === 'claimed'
@@ -916,7 +916,7 @@ export const CalendarManager: React.FC = () => {
                       : isToday
                       ? item.isSunday
                         ? 'text-rose-900 dark:text-rose-200 hc-amber:text-amber-200 hc-light:text-black font-extrabold'
-                        : 'text-slate-900 dark:text-white hc-amber:text-amber-200 hc-light:text-black font-extrabold'
+                        : 'text-slate-900 dark:text-indigo-100 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-extrabold'
                       : item.isSunday
                       ? 'text-rose-700 dark:text-rose-300 hc-dark:text-rose-300 hc-amber:text-amber-300 hc-light:text-black font-bold'
                       : item.isSaturday
@@ -1171,11 +1171,11 @@ export const CalendarManager: React.FC = () => {
                 <div
                   className={`p-3.5 rounded-xl border space-y-2.5 ${
                     inspectedDay.submissionKind === 'claimed'
-                      ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
+                      ? 'bg-emerald-50/90 dark:bg-emerald-500/[0.13] border-emerald-300 dark:border-emerald-400/40'
                       : inspectedDay.submissionKind === 'attended_no_claim'
-                      ? 'bg-yellow-50/95 dark:bg-yellow-950/40 border-yellow-300 dark:border-yellow-700'
+                      ? 'bg-yellow-50/95 dark:bg-yellow-400/[0.13] border-yellow-300 dark:border-yellow-400/40'
                       : inspectedDay.submissionKind === 'leave' || inspectedDay.submissionKind === 'half_day'
-                      ? 'bg-red-50/95 dark:bg-red-950/40 border-red-300 dark:border-red-700'
+                      ? 'bg-red-50/95 dark:bg-red-500/[0.14] border-red-300 dark:border-red-400/40'
                       : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700'
                   }`}
                 >
