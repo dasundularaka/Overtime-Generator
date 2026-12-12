@@ -2,104 +2,402 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== CORE PRIMITIVES & RBAC ====================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() > 0 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isSignedIn() {
       return request.auth != null;
-    }
-
-    // Direct check for designated superadmin / bootstrap admin
-    function isSuperAdmin() {
-      return isSignedIn() && (
-        request.auth.uid == 'qdGIZL4RtYeppzf8SYTcWN9zUkp1' ||
-        (request.auth.token.email != null && (
-          request.auth.token.email == 'dasundularaka@gmail.com' ||
-          request.auth.token.email.lower() == 'dasundularaka@gmail.com'
-        ))
-      );
-    }
-
-    // Check if the authenticated user has an 'admin' role
-    function isAdmin() {
-      return isSuperAdmin() ||
-        (isSignedIn() && (
-          (request.auth.token.role != null && request.auth.token.role == 'admin') ||
-          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
-        ));
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Connection test document
-    match /test/{docId} {
-      allow read, write: if true;
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Admins marker collection
-    match /admins/{adminId} {
-      allow read, write: if true;
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // User profiles & limits: accessible for corporate staff directory & PF login lookups
-    match /users/{userId} {
-      allow read, write: if true;
+    // Bootstrap Super Admin: designated UID, verified owner email, or DB-backed super_admin role
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'qdGIZL4RtYeppzf8SYTcWN9zUkp1' ||
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         request.auth.token.email.lower() == 'dasundularaka@gmail.com') ||
+        (hasUserDoc() && userDoc().role == 'super_admin')
+      );
     }
 
-    // Overtime claims: staff submissions and admin reviews
-    match /claims/{claimId} {
-      allow read, write: if true;
+    // Database-verified admin check (never trusts spoofable custom token claims)
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isSignedIn() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (hasUserDoc() && userDoc().role in ['admin', 'super_admin'])
+        )
+      );
     }
 
-    // Form templates: Allow full access for template designer and claim generation
-    match /templates/{templateId} {
-      allow read, write: if true;
+    function currentUserPf() {
+      return hasUserDoc() && userDoc().employeeNumber is string
+        ? userDoc().employeeNumber
+        : '';
     }
 
-    // Holidays calendar collection: readable and writable
-    match /holidays/{holidayId} {
-      allow read, write: if true;
+    function currentUserBranch() {
+      return hasUserDoc() && userDoc().branch is string
+        ? userDoc().branch
+        : '';
     }
 
-    // PF Directory for authentication lookup: readable & writable for username/PF resolution
-    match /pfDirectory/{pfNumber} {
-      allow read, write: if true;
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
-    // Administrative audit logs: readable & writable
-    match /auditLogs/{logId} {
-      allow read, write: if true;
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is int || data[key] is float);
     }
 
-    // Branch network: readable and writable
-    match /branches/{branchId} {
-      allow read, write: if true;
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
     }
 
-    // Roles and designations: readable and writable
-    match /roles/{roleId} {
-      allow read, write: if true;
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'role', 'claimType'])
+        && data.keys().hasOnly([
+          'id', 'email', 'name', 'callingName', 'role', 'roleId', 'roleName',
+          'claimType', 'employeeNumber', 'pfNumber', 'photoURL',
+          'mustChangePassword', 'isFirstLogin', 'passwordMatchesPf',
+          'initialPassword', 'passwordHash', 'designation', 'branch', 'branchCode',
+          'department', 'maxOtHoursPerDay', 'shiftStartTime', 'shiftEndTime',
+          'hourlyRate', 'daysPay', 'hourlyRateNonWorkingDays', 'totalRemuneration',
+          'isRatesLocked', 'assignedTemplateIds',
+          'defaultWeekdayReason', 'defaultSaturdayReason', 'defaultHolidayReason',
+          'welcomeEmailDispatched', 'welcomeEmailDispatchedAt', 'welcomeEmailSubject', 'welcomeEmailMessageId',
+          'passwordResetToken', 'passwordResetCode', 'passwordResetExpiresAt',
+          'passwordResetRequestedAt', 'passwordResetCompletedAt', 'passwordResetAttempts',
+          'themePreference', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 160
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isOptionalString(data, 'callingName', 80)
+        && data.role in ['super_admin', 'admin', 'user']
+        && isOptionalString(data, 'roleId', 64)
+        && isOptionalString(data, 'roleName', 120)
+        && data.claimType in ['OT', 'OP']
+        && isOptionalString(data, 'employeeNumber', 50)
+        && isOptionalString(data, 'pfNumber', 50)
+        && isOptionalString(data, 'photoURL', 2000)
+        && isOptionalBool(data, 'mustChangePassword')
+        && isOptionalBool(data, 'isFirstLogin')
+        && isOptionalBool(data, 'passwordMatchesPf')
+        && isOptionalString(data, 'initialPassword', 128)
+        && isOptionalString(data, 'passwordHash', 256)
+        && isOptionalString(data, 'designation', 120)
+        && isOptionalString(data, 'branch', 120)
+        && isOptionalString(data, 'branchCode', 40)
+        && isOptionalString(data, 'department', 120)
+        && (!('maxOtHoursPerDay' in data) || ((data.maxOtHoursPerDay is int || data.maxOtHoursPerDay is float) && data.maxOtHoursPerDay >= 0 && data.maxOtHoursPerDay <= 24))
+        && isOptionalString(data, 'shiftStartTime', 16)
+        && isOptionalString(data, 'shiftEndTime', 16)
+        && isOptionalNumber(data, 'hourlyRate')
+        && isOptionalNumber(data, 'daysPay')
+        && isOptionalNumber(data, 'hourlyRateNonWorkingDays')
+        && isOptionalNumber(data, 'totalRemuneration')
+        && isOptionalBool(data, 'isRatesLocked')
+        && (!('assignedTemplateIds' in data) || (
+          data.assignedTemplateIds is list &&
+          data.assignedTemplateIds.size() <= 50 &&
+          (data.assignedTemplateIds.size() == 0 || data.assignedTemplateIds[0] is string)
+        ))
+        && isOptionalString(data, 'defaultWeekdayReason', 150)
+        && isOptionalString(data, 'defaultSaturdayReason', 150)
+        && isOptionalString(data, 'defaultHolidayReason', 150)
+        && isOptionalBool(data, 'welcomeEmailDispatched')
+        && (!('welcomeEmailDispatchedAt' in data) || (data.welcomeEmailDispatchedAt is string && data.welcomeEmailDispatchedAt.size() <= 64) || data.welcomeEmailDispatchedAt is timestamp)
+        && isOptionalString(data, 'welcomeEmailSubject', 240)
+        && (!('welcomeEmailMessageId' in data) || data.welcomeEmailMessageId == null || (data.welcomeEmailMessageId is string && data.welcomeEmailMessageId.size() <= 160))
+        && isOptionalString(data, 'passwordResetToken', 128)
+        && isOptionalString(data, 'passwordResetCode', 16)
+        && isOptionalString(data, 'passwordResetExpiresAt', 64)
+        && isOptionalString(data, 'passwordResetRequestedAt', 64)
+        && isOptionalString(data, 'passwordResetCompletedAt', 64)
+        && isOptionalNumber(data, 'passwordResetAttempts')
+        && (!('themePreference' in data) || (data.themePreference is map && data.themePreference.size() <= 16))
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
     }
 
-    // Departments: readable and writable
-    match /departments/{departmentId} {
-      allow read, write: if true;
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['email'])
+        && data.keys().hasOnly(['email', 'assignedAt'])
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 160
+        && isOptionalString(data, 'assignedAt', 64);
     }
 
-    // Holiday categories and display colors
-    match /holidayCategories/{categoryId} {
-      allow read, write: if true;
+    function isValidPfDirectory(data) {
+      return data.keys().hasAll(['pfNumber'])
+        && data.keys().hasOnly([
+          'pfNumber', 'email', 'name', 'callingName', 'userId',
+          'initialPassword', 'passwordHash', 'mustChangePassword', 'passwordMatchesPf',
+          'passwordResetCode', 'passwordResetToken', 'passwordResetExpiresAt',
+          'passwordResetRequestedAt', 'passwordResetAttempts', 'createdAt', 'updatedAt'
+        ])
+        && data.pfNumber is string && data.pfNumber.size() > 0 && data.pfNumber.size() <= 50
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'name', 120)
+        && isOptionalString(data, 'callingName', 80)
+        && isOptionalString(data, 'userId', 128)
+        && isOptionalString(data, 'initialPassword', 128)
+        && isOptionalString(data, 'passwordHash', 256)
+        && isOptionalBool(data, 'mustChangePassword')
+        && isOptionalBool(data, 'passwordMatchesPf')
+        && isOptionalString(data, 'passwordResetCode', 16)
+        && isOptionalString(data, 'passwordResetToken', 128)
+        && isOptionalString(data, 'passwordResetExpiresAt', 64)
+        && isOptionalString(data, 'passwordResetRequestedAt', 64)
+        && isOptionalNumber(data, 'passwordResetAttempts')
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
     }
 
-    // Calendar display settings (e.g. first day of week)
-    match /calendarSettings/{settingId} {
-      allow read, write: if true;
+    function isValidClaim(data) {
+      return data.keys().hasAll(['id', 'userId', 'employeeName', 'month', 'year', 'status'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'claimNumber', 'employeeId', 'employeeName', 'employeeNumber',
+          'designation', 'branch', 'branchCode', 'department', 'claimType',
+          'month', 'year', 'claimDate', 'rows', 'timesheetSnapshotRows',
+          'totalMinutes', 'totalHoursFormatted', 'totalDecimalHours', 'otDaysCount',
+          'totalRemuneration', 'hourlyRate', 'opRate', 'daysPay', 'hourlyRateNonWorkingDays',
+          'isRatesUnlocked', 'isRatesLocked', 'otPaymentDueA', 'daysPayCount', 'daysPayTotal',
+          'otPaymentDueB', 'opWeekdayMinutes', 'opNonWorkingMinutes',
+          'opWeekdayPayment', 'opNonWorkingPayment', 'totalOtPayment',
+          'status', 'templateId', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && isOptionalString(data, 'claimNumber', 64)
+        && isOptionalString(data, 'employeeId', 128)
+        && data.employeeName is string && data.employeeName.size() > 0 && data.employeeName.size() <= 120
+        && isOptionalString(data, 'employeeNumber', 50)
+        && isOptionalString(data, 'designation', 120)
+        && isOptionalString(data, 'branch', 120)
+        && isOptionalString(data, 'branchCode', 40)
+        && isOptionalString(data, 'department', 120)
+        && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
+        && data.month is string && data.month.size() > 0 && data.month.size() <= 32
+        && (data.year is int || data.year is float) && data.year >= 1900 && data.year <= 2100
+        && isOptionalString(data, 'claimDate', 32)
+        && (!('rows' in data) || (
+          data.rows is list &&
+          data.rows.size() <= 100 &&
+          (data.rows.size() == 0 || data.rows[0] is map)
+        ))
+        && (!('timesheetSnapshotRows' in data) || (
+          data.timesheetSnapshotRows is list &&
+          data.timesheetSnapshotRows.size() <= 100 &&
+          (data.timesheetSnapshotRows.size() == 0 || data.timesheetSnapshotRows[0] is map)
+        ))
+        && isOptionalNumber(data, 'totalMinutes')
+        && isOptionalString(data, 'totalHoursFormatted', 32)
+        && isOptionalNumber(data, 'totalDecimalHours')
+        && isOptionalNumber(data, 'otDaysCount')
+        && isOptionalNumber(data, 'totalRemuneration')
+        && isOptionalNumber(data, 'hourlyRate')
+        && isOptionalNumber(data, 'opRate')
+        && isOptionalNumber(data, 'daysPay')
+        && isOptionalNumber(data, 'hourlyRateNonWorkingDays')
+        && isOptionalBool(data, 'isRatesUnlocked')
+        && isOptionalBool(data, 'isRatesLocked')
+        && isOptionalNumber(data, 'otPaymentDueA')
+        && isOptionalNumber(data, 'daysPayCount')
+        && isOptionalNumber(data, 'daysPayTotal')
+        && isOptionalNumber(data, 'otPaymentDueB')
+        && isOptionalNumber(data, 'opWeekdayMinutes')
+        && isOptionalNumber(data, 'opNonWorkingMinutes')
+        && isOptionalNumber(data, 'opWeekdayPayment')
+        && isOptionalNumber(data, 'opNonWorkingPayment')
+        && isOptionalNumber(data, 'totalOtPayment')
+        && data.status in ['draft', 'submitted', 'approved', 'rejected', 'completed']
+        && isOptionalString(data, 'templateId', 128)
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
     }
 
-    function isValidConfigId(id) {
-      return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'isDefault', 'pageSize',
+          'widthMm', 'heightMm', 'backgroundImageUrl', 'backgroundType',
+          'fields', 'tableConfig', 'printerOffsetX', 'printerOffsetY',
+          'createdBy', 'createdByName', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isOptionalString(data, 'description', 400)
+        && isOptionalBool(data, 'isDefault')
+        && isOptionalString(data, 'pageSize', 16)
+        && isOptionalNumber(data, 'widthMm')
+        && isOptionalNumber(data, 'heightMm')
+        && isOptionalString(data, 'backgroundImageUrl', 950000)
+        && (!('backgroundType' in data) || data.backgroundType in ['image', 'pdf'])
+        && (!('fields' in data) || (
+          data.fields is list &&
+          data.fields.size() <= 100 &&
+          (data.fields.size() == 0 || data.fields[0] is map)
+        ))
+        && (!('tableConfig' in data) || (data.tableConfig is map && data.tableConfig.size() <= 20))
+        && isOptionalNumber(data, 'printerOffsetX')
+        && isOptionalNumber(data, 'printerOffsetY')
+        && isOptionalString(data, 'createdBy', 128)
+        && isOptionalString(data, 'createdByName', 120)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidHoliday(data) {
+      return data.keys().hasAll(['id', 'date', 'name', 'type'])
+        && data.keys().hasOnly([
+          'id', 'date', 'name', 'type', 'description', 'isRecurringYearly', 'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.type is string && data.type.size() > 0 && data.type.size() <= 64
+        && isOptionalString(data, 'description', 300)
+        && isOptionalBool(data, 'isRecurringYearly')
+        && isOptionalString(data, 'createdAt', 64);
+    }
+
+    function isValidHolidayCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'color'])
+        && data.keys().hasOnly([
+          'id', 'name', 'shortName', 'color', 'isDefault', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && isOptionalString(data, 'shortName', 40)
+        && data.color is string && data.color.size() > 0 && data.color.size() <= 32
+        && isOptionalBool(data, 'isDefault')
+        && isOptionalNumber(data, 'order')
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidCalendarSettings(data) {
+      return data.keys().hasAll(['id', 'firstDayOfWeek'])
+        && data.keys().hasOnly(['id', 'firstDayOfWeek', 'updatedAt'])
+        && data.id == 'global'
+        && (data.firstDayOfWeek is int || data.firstDayOfWeek is float)
+        && data.firstDayOfWeek >= 0 && data.firstDayOfWeek <= 6
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll(['id', 'name', 'branchCode'])
+        && data.keys().hasOnly([
+          'id', 'name', 'branchCode', 'address', 'telephone', 'email',
+          'notes', 'mapLink', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.branchCode is string && data.branchCode.size() > 0 && data.branchCode.size() <= 40
+        && isOptionalString(data, 'address', 300)
+        && isOptionalString(data, 'telephone', 40)
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'notes', 400)
+        && isOptionalString(data, 'mapLink', 500)
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidRoleRate(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'department', 'claimType',
+          'hourlyRateWorkingDays', 'daysPaymentNonWorkingDays', 'hourlyRateNonWorkingDays',
+          'opRate', 'specialHourlyRate', 'isRatesLocked',
+          'isLeaveOverrideEnabled', 'leaveOverrides', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isOptionalString(data, 'description', 300)
+        && isOptionalString(data, 'department', 120)
+        && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
+        && isOptionalNumber(data, 'hourlyRateWorkingDays')
+        && isOptionalNumber(data, 'daysPaymentNonWorkingDays')
+        && isOptionalNumber(data, 'hourlyRateNonWorkingDays')
+        && isOptionalNumber(data, 'opRate')
+        && isOptionalNumber(data, 'specialHourlyRate')
+        && isOptionalBool(data, 'isRatesLocked')
+        && isOptionalBool(data, 'isLeaveOverrideEnabled')
+        && (!('leaveOverrides' in data) || (data.leaveOverrides is map && data.leaveOverrides.size() <= 50))
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isOptionalString(data, 'description', 300)
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'actionLabel', 'targetType', 'targetDescription'])
+        && data.keys().hasOnly([
+          'id', 'action', 'actionLabel', 'timestamp',
+          'userId', 'userName', 'userPfNumber', 'userBranch', 'userDepartment', 'userRole',
+          'targetType', 'targetId', 'targetDescription',
+          'diff', 'beforeState', 'afterState', 'details', 'ipOrDevice'
+        ])
+        && isOptionalString(data, 'id', 128)
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 80
+        && data.actionLabel is string && data.actionLabel.size() > 0 && data.actionLabel.size() <= 200
+        && (!('timestamp' in data) || (data.timestamp is string && data.timestamp.size() <= 64) || data.timestamp is timestamp)
+        && isOptionalString(data, 'userId', 128)
+        && isOptionalString(data, 'userName', 120)
+        && isOptionalString(data, 'userPfNumber', 50)
+        && isOptionalString(data, 'userBranch', 120)
+        && isOptionalString(data, 'userDepartment', 120)
+        && (!('userRole' in data) || data.userRole in ['super_admin', 'admin', 'user'])
+        && data.targetType in ['user', 'claim', 'template', 'holiday', 'leave', 'settings', 'auth', 'branch', 'role', 'department', 'backup', 'notification']
+        && isOptionalString(data, 'targetId', 128)
+        && data.targetDescription is string && data.targetDescription.size() <= 300
+        && (!('diff' in data) || (data.diff is list && data.diff.size() <= 100 && (data.diff.size() == 0 || data.diff[0] is map)))
+        && (!('beforeState' in data) || (data.beforeState is map && data.beforeState.size() <= 80))
+        && (!('afterState' in data) || (data.afterState is map && data.afterState.size() <= 80))
+        && (!('details' in data) || (data.details is map && data.details.size() <= 50))
+        && isOptionalString(data, 'ipOrDevice', 200);
     }
 
     function isValidAppRelease(data) {
@@ -108,15 +406,15 @@ service cloud.firestore {
           'id', 'version', 'buildTime', 'commitSha', 'releaseNotes',
           'forceImmediate', 'broadcastId', 'updatedAt', 'updatedBy'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.id == 'appRelease'
         && data.version is string && data.version.size() > 0 && data.version.size() <= 128
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
-        && (!('buildTime' in data) || (data.buildTime is string && data.buildTime.size() <= 64))
-        && (!('commitSha' in data) || (data.commitSha is string && data.commitSha.size() <= 64))
-        && (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 300))
-        && (!('forceImmediate' in data) || (data.forceImmediate is bool))
-        && (!('broadcastId' in data) || (data.broadcastId is string && data.broadcastId.size() <= 64))
-        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+        && isOptionalString(data, 'buildTime', 64)
+        && isOptionalString(data, 'commitSha', 64)
+        && isOptionalString(data, 'releaseNotes', 300)
+        && isOptionalBool(data, 'forceImmediate')
+        && isOptionalString(data, 'broadcastId', 64)
+        && isOptionalString(data, 'updatedBy', 120);
     }
 
     function isValidEmailActivitySettings(data) {
@@ -134,7 +432,7 @@ service cloud.firestore {
         && data.claimSubmissionAlerts is bool
         && data.roleChangeAlerts is bool
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
-        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+        && isOptionalString(data, 'updatedBy', 120);
     }
 
     function isValidSnowConfig(s) {
@@ -183,7 +481,7 @@ service cloud.firestore {
         && isValidFireworksConfig(data.fireworks)
         && isValidLampConfig(data.lamp)
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
-        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+        && isOptionalString(data, 'updatedBy', 120);
     }
 
     function isValidAttendancePolicySettings(data) {
@@ -195,20 +493,7 @@ service cloud.firestore {
         && data.monthlyLateEarlyMaxTotal <= 31
         && data.isUnlimited is bool
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
-        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
-    }
-
-    // Global system metadata (OTA release signal, email activity toggles, screen animations & attendance policy)
-    match /systemConfig/{configId} {
-      allow get: if isValidConfigId(configId);
-      allow list: if false;
-      allow create, update: if isValidConfigId(configId) && (
-        (configId == 'emailActivitySettings' && isValidEmailActivitySettings(request.resource.data)) ||
-        (configId == 'animationSettings' && isValidAnimationSettings(request.resource.data)) ||
-        (configId == 'attendancePolicy' && isValidAttendancePolicySettings(request.resource.data)) ||
-        (configId != 'emailActivitySettings' && configId != 'animationSettings' && configId != 'attendancePolicy' && isValidAppRelease(request.resource.data))
-      );
-      allow delete: if false;
+        && isOptionalString(data, 'updatedBy', 120);
     }
 
     function isValidNotification(data) {
@@ -232,6 +517,7 @@ service cloud.firestore {
         && data.priority in ['high', 'medium', 'low']
         && data.targetScope in ['all', 'branch', 'users']
         && data.targetUserIds is list && data.targetUserIds.size() <= 1000
+        && (data.targetUserIds.size() == 0 || data.targetUserIds[0] is string)
         && data.sendViaApp is bool
         && data.sendViaEmail is bool
         && data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 128
@@ -239,33 +525,31 @@ service cloud.firestore {
         && data.senderRole in ['super_admin', 'admin', 'user']
         && data.senderBranch is string && data.senderBranch.size() <= 120
         && data.readBy is list && data.readBy.size() <= 1000
+        && (data.readBy.size() == 0 || data.readBy[0] is string)
         && (!('readReceipts' in data) || (data.readReceipts is map && data.readReceipts.size() <= 1000))
         && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
-        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000))
-        && (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 200))
-        && (!('targetBranch' in data) || (data.targetBranch is string && data.targetBranch.size() <= 120))
-        && (!('targetBranchCode' in data) || (data.targetBranchCode is string && data.targetBranchCode.size() <= 40))
-        && (!('recipientCount' in data) || (data.recipientCount is int || data.recipientCount is float))
+        && isOptionalString(data, 'imageUrl', 500000)
+        && isOptionalString(data, 'targetLabel', 200)
+        && isOptionalString(data, 'targetBranch', 120)
+        && isOptionalString(data, 'targetBranchCode', 40)
+        && isOptionalNumber(data, 'recipientCount')
         && (!('emailDispatchStatus' in data) || (data.emailDispatchStatus in ['not_requested', 'sent', 'partial', 'failed']))
-        && (!('emailDispatchedCount' in data) || (data.emailDispatchedCount is int || data.emailDispatchedCount is float))
-        && (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 160));
+        && isOptionalNumber(data, 'emailDispatchedCount')
+        && isOptionalString(data, 'senderEmail', 160);
     }
 
     function isValidNotificationReadReceiptUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'readReceipts'])
+      return (existing().targetScope == 'all' ||
+          existing().targetScope == 'branch' ||
+          request.auth.uid in existing().targetUserIds ||
+          existing().senderId == request.auth.uid)
+        && incoming().id == existing().id
+        && incoming().senderId == existing().senderId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'readReceipts'])
         && request.resource.data.readBy is list
         && request.resource.data.readBy.size() <= 1000
+        && (request.resource.data.readBy.size() == 0 || request.resource.data.readBy[0] is string)
         && (!('readReceipts' in request.resource.data) || (request.resource.data.readReceipts is map && request.resource.data.readReceipts.size() <= 1000));
-    }
-
-    // Notifications collection: validated writes, read/update/delete supported for staff & admins
-    match /notifications/{notificationId} {
-      allow get, list: if true;
-      allow create: if isValidConfigId(notificationId) && isValidNotification(request.resource.data);
-      allow update: if isValidConfigId(notificationId) && (
-        isValidNotification(request.resource.data) || isValidNotificationReadReceiptUpdate()
-      );
-      allow delete: if isValidConfigId(notificationId);
     }
 
     function isValidLeaveCategory(data) {
@@ -276,22 +560,309 @@ service cloud.firestore {
         ])
         && data.id is string && data.id.size() > 0 && data.id.size() <= 64
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
-        && data.isUnlimited is bool
-        && (!('shortName' in data) || (data.shortName is string && data.shortName.size() <= 40))
+        && isOptionalString(data, 'shortName', 40)
         && (!('annualLimit' in data) || data.annualLimit == null || ((data.annualLimit is int || data.annualLimit is float) && data.annualLimit >= 0 && data.annualLimit <= 366))
-        && (!('description' in data) || (data.description is string && data.description.size() <= 200))
-        && (!('order' in data) || (data.order is int || data.order is float))
-        && (!('isDefault' in data) || data.isDefault is bool)
-        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
-        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+        && data.isUnlimited is bool
+        && isOptionalString(data, 'description', 200)
+        && isOptionalNumber(data, 'order')
+        && isOptionalBool(data, 'isDefault')
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'employeeNumber', 'pfNumber', 'designation', 'branch',
+          'branchCode', 'roleId', 'department', 'createdAt', 'maxOtHoursPerDay',
+          'shiftStartTime', 'shiftEndTime', 'hourlyRate', 'daysPay',
+          'hourlyRateNonWorkingDays', 'totalRemuneration', 'isRatesLocked',
+          'claimType', 'assignedTemplateIds', 'email', 'photoURL', 'role',
+          'initialPassword', 'passwordHash'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isOptionalString(data, 'employeeNumber', 50)
+        && isOptionalString(data, 'pfNumber', 50)
+        && isOptionalString(data, 'designation', 120)
+        && isOptionalString(data, 'branch', 120)
+        && isOptionalString(data, 'branchCode', 40)
+        && isOptionalString(data, 'roleId', 64)
+        && isOptionalString(data, 'department', 120)
+        && isOptionalString(data, 'createdAt', 64)
+        && isOptionalNumber(data, 'maxOtHoursPerDay')
+        && isOptionalString(data, 'shiftStartTime', 16)
+        && isOptionalString(data, 'shiftEndTime', 16)
+        && isOptionalNumber(data, 'hourlyRate')
+        && isOptionalNumber(data, 'daysPay')
+        && isOptionalNumber(data, 'hourlyRateNonWorkingDays')
+        && isOptionalNumber(data, 'totalRemuneration')
+        && isOptionalBool(data, 'isRatesLocked')
+        && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
+        && (!('assignedTemplateIds' in data) || (data.assignedTemplateIds is list && data.assignedTemplateIds.size() <= 50))
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'photoURL', 2000)
+        && (!('role' in data) || data.role in ['super_admin', 'admin', 'user'])
+        && isOptionalString(data, 'initialPassword', 128)
+        && isOptionalString(data, 'passwordHash', 256);
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // Connection ping document checked on app startup
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Admin marker collection (never self-assigned by regular users)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isValidAdminMarker(incoming()) && isAdmin();
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Staff profiles with strict PII & RBAC protection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         existing().email == request.auth.token.email)
+      );
+      allow create: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+        isSuperAdmin() ||
+        (isAdmin() && incoming().role != 'super_admin') ||
+        (isOwner(userId) &&
+         incoming().id == request.auth.uid &&
+         incoming().role == 'user' &&
+         request.auth.token.email is string &&
+         incoming().email.lower() == request.auth.token.email.lower())
+      );
+      allow update: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+        isSuperAdmin() ||
+        (isAdmin() && incoming().role != 'super_admin' && existing().role != 'super_admin') ||
+        (isOwner(userId) &&
+         incoming().id == existing().id &&
+         incoming().role == existing().role &&
+         incoming().claimType == existing().claimType && (
+          // Action: Update personal theme preference
+          incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'updatedAt']) ||
+          // Action: Update default claim reasons
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'defaultWeekdayReason', 'defaultSaturdayReason', 'defaultHolidayReason', 'updatedAt'
+          ]) ||
+          // Action: Sync Google avatar photoURL
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoURL', 'updatedAt']) ||
+          // Action: First-login password setup or user password change
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'mustChangePassword', 'isFirstLogin', 'passwordMatchesPf',
+            'passwordHash', 'initialPassword', 'updatedAt'
+          ])
+        ))
+      );
+      allow delete: if isValidId(userId) && (
+        isSuperAdmin() ||
+        (isAdmin() && existing().role != 'super_admin') ||
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         existing().email == request.auth.token.email &&
+         existing().role == 'user')
+      );
+    }
+
+    // PF directory: single-doc lookup for PF login resolution; list restricted to admins
+    match /pfDirectory/{pfNumber} {
+      allow get: if isValidShortId(pfNumber);
+      allow list: if isAdmin();
+      allow create: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectory(incoming()) && (
+        isAdmin() ||
+        (incoming().pfNumber == pfNumber &&
+         'email' in incoming() &&
+         request.auth.token.email is string &&
+         incoming().email.lower() == request.auth.token.email.lower())
+      );
+      allow update: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectory(incoming()) && (
+        isAdmin() ||
+        ((existing().userId == request.auth.uid ||
+          currentUserPf() == pfNumber ||
+          (request.auth.token.email_verified == true && request.auth.token.email is string && 'email' in existing() && existing().email.lower() == request.auth.token.email.lower())) &&
+         incoming().pfNumber == existing().pfNumber &&
+         incoming().diff(existing()).affectedKeys().hasOnly([
+           'mustChangePassword', 'passwordMatchesPf', 'passwordHash', 'initialPassword', 'updatedAt'
+         ]))
+      );
+      allow delete: if isValidShortId(pfNumber) && isAdmin();
+    }
+
+    // Monthly OT / OP claims
+    match /claims/{claimId} {
+      allow get: if isValidId(claimId) && isSignedIn() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid ||
+        (currentUserPf() != '' && existing().employeeNumber == currentUserPf())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid ||
+        (currentUserPf() != '' && existing().employeeNumber == currentUserPf())
+      );
+      allow create: if isValidId(claimId) && isSignedIn() && isValidClaim(incoming()) && (
+        isAdmin() ||
+        (incoming().userId == request.auth.uid && incoming().status in ['draft', 'submitted'])
+      );
+      allow update: if isValidId(claimId) && isSignedIn() && isValidClaim(incoming()) &&
+        incoming().id == existing().id && (
+          isAdmin() ||
+          ((existing().userId == request.auth.uid || (currentUserPf() != '' && existing().employeeNumber == currentUserPf())) &&
+           !(existing().status in ['approved', 'completed']) &&
+           incoming().userId == existing().userId &&
+           incoming().status in ['draft', 'submitted'] &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'claimNumber', 'employeeId', 'employeeName', 'employeeNumber', 'designation',
+             'branch', 'branchCode', 'department', 'claimType', 'month', 'year', 'claimDate',
+             'rows', 'timesheetSnapshotRows', 'totalMinutes', 'totalHoursFormatted',
+             'totalDecimalHours', 'otDaysCount', 'totalRemuneration', 'hourlyRate', 'opRate',
+             'daysPay', 'hourlyRateNonWorkingDays', 'isRatesUnlocked', 'isRatesLocked',
+             'otPaymentDueA', 'daysPayCount', 'daysPayTotal', 'otPaymentDueB',
+             'opWeekdayMinutes', 'opNonWorkingMinutes', 'opWeekdayPayment', 'opNonWorkingPayment',
+             'totalOtPayment', 'status', 'templateId', 'createdAt', 'updatedAt'
+           ]))
+        );
+      allow delete: if isValidId(claimId) && isSignedIn() && (
+        isAdmin() ||
+        ((existing().userId == request.auth.uid || (currentUserPf() != '' && existing().employeeNumber == currentUserPf())) &&
+         !(existing().status in ['approved', 'completed']))
+      );
+    }
+
+    // A4 Form templates (admin-managed, readable by authenticated staff)
+    match /templates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming());
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // Holidays calendar
+    match /holidays/{holidayId} {
+      allow get: if isValidShortId(holidayId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(holidayId) && isAdmin() && isValidHoliday(incoming());
+      allow delete: if isValidShortId(holidayId) && isAdmin();
+    }
+
+    // Holiday categories and display tokens
+    match /holidayCategories/{categoryId} {
+      allow get: if isValidShortId(categoryId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(categoryId) && isSuperAdmin() && isValidHolidayCategory(incoming());
+      allow delete: if isValidShortId(categoryId) && isSuperAdmin();
+    }
+
+    // Global calendar display settings (single global doc)
+    match /calendarSettings/{settingId} {
+      allow get: if isValidShortId(settingId) && settingId == 'global' && isSignedIn();
+      allow list: if false;
+      allow create, update: if isValidShortId(settingId) && settingId == 'global' && isSuperAdmin() && isValidCalendarSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Organizational branches
+    match /branches/{branchId} {
+      allow get: if isValidShortId(branchId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(branchId) && isAdmin() && isValidBranch(incoming());
+      allow delete: if isValidShortId(branchId) && isAdmin();
+    }
+
+    // Organizational roles & OT/OP policy rates
+    match /roles/{roleId} {
+      allow get: if isValidShortId(roleId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(roleId) && isAdmin() && isValidRoleRate(incoming());
+      allow delete: if isValidShortId(roleId) && isAdmin();
+    }
+
+    // Organizational departments
+    match /departments/{departmentId} {
+      allow get: if isValidShortId(departmentId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(departmentId) && isAdmin() && isValidDepartment(incoming());
+      allow delete: if isValidShortId(departmentId) && isAdmin();
+    }
+
+    // Append-only audit logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidAuditLog(incoming()) && (
+        isAdmin() ||
+        incoming().userId == request.auth.uid
+      );
+      allow update, delete: if false;
+    }
+
+    // Global system metadata (OTA release signal, email activity toggles, animations, attendance policy)
+    match /systemConfig/{configId} {
+      allow get: if isValidShortId(configId) && (
+        configId in ['appRelease', 'emailActivitySettings', 'animationSettings'] ||
+        (configId == 'attendancePolicy' && isSignedIn())
+      );
+      allow list: if false;
+      allow create, update: if isValidShortId(configId) && (
+        (configId == 'emailActivitySettings' && isAdmin() && isValidEmailActivitySettings(incoming())) ||
+        (configId == 'animationSettings' && isSuperAdmin() && isValidAnimationSettings(incoming())) ||
+        (configId == 'attendancePolicy' && isSuperAdmin() && isValidAttendancePolicySettings(incoming())) ||
+        (configId == 'appRelease' && isSuperAdmin() && isValidAppRelease(incoming()))
+      );
+      allow delete: if false;
+    }
+
+    // Targeted notifications & system history alerts
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        isAdmin() ||
+        existing().targetScope == 'all' ||
+        (existing().targetScope == 'branch' && (currentUserBranch() == '' || existing().targetBranch == currentUserBranch())) ||
+        request.auth.uid in existing().targetUserIds ||
+        existing().senderId == request.auth.uid
+      );
+      allow list: if isSignedIn();
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) && (
+        isAdmin() ||
+        (incoming().senderId == 'system' &&
+         incoming().targetScope == 'users' &&
+         request.auth.uid in incoming().targetUserIds &&
+         incoming().sendViaEmail == false)
+      );
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) && (
+        isAdmin() ||
+        isValidNotificationReadReceiptUpdate()
+      );
+      allow delete: if isValidId(notificationId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (isAdmin() && existing().senderId == request.auth.uid) ||
+        (existing().senderId == 'system' && request.auth.uid in existing().targetUserIds)
+      );
     }
 
     // Leave categories and annual leave allowances
     match /leaveCategories/{categoryId} {
-      allow get, list: if true;
-      allow create, update: if isValidConfigId(categoryId) && isValidLeaveCategory(request.resource.data);
-      allow delete: if isValidConfigId(categoryId);
+      allow get: if isValidShortId(categoryId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidShortId(categoryId) && isAdmin() && isValidLeaveCategory(incoming());
+      allow delete: if isValidShortId(categoryId) && isAdmin();
+    }
+
+    // Legacy employees collection cleanup
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(employeeId) && isAdmin() && isValidEmployee(incoming());
+      allow delete: if isValidId(employeeId) && isAdmin();
     }
   }
 }
-

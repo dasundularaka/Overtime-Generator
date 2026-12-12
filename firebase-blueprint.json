@@ -2,26 +2,41 @@
   "entities": {
     "User": {
       "title": "User Profile",
-      "description": "User profile with role, overtime limits, and organizational metadata",
+      "description": "User profile with role, claim type, overtime limits, optional rate overrides, and organizational metadata",
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "email": {
           "type": "string",
-          "format": "email"
+          "format": "email",
+          "maxLength": 160
         },
         "name": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 120
+        },
+        "callingName": {
+          "type": "string",
+          "maxLength": 80
         },
         "role": {
           "type": "string",
           "enum": [
+            "super_admin",
             "admin",
             "user"
           ]
+        },
+        "roleId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "roleName": {
+          "type": "string",
+          "maxLength": 120
         },
         "claimType": {
           "type": "string",
@@ -34,29 +49,75 @@
           "type": "string",
           "maxLength": 50
         },
+        "pfNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "mustChangePassword": {
+          "type": "boolean"
+        },
+        "isFirstLogin": {
+          "type": "boolean"
+        },
+        "passwordMatchesPf": {
+          "type": "boolean"
+        },
+        "initialPassword": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passwordHash": {
+          "type": "string",
+          "maxLength": 256
+        },
         "designation": {
           "type": "string",
-          "maxLength": 100
-        },
-        "department": {
-          "type": "string",
-          "maxLength": 100
+          "maxLength": 120
         },
         "branch": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 120
+        },
+        "branchCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
         },
         "maxOtHoursPerDay": {
           "type": "number"
         },
+        "shiftStartTime": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "shiftEndTime": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "daysPay": {
+          "type": "number"
+        },
+        "hourlyRateNonWorkingDays": {
+          "type": "number"
+        },
+        "totalRemuneration": {
+          "type": "number"
+        },
+        "isRatesLocked": {
+          "type": "boolean"
+        },
         "assignedTemplateIds": {
           "type": "array"
-        },
-        "createdAt": {
-          "type": "string"
-        },
-        "updatedAt": {
-          "type": "string"
         },
         "defaultWeekdayReason": {
           "type": "string",
@@ -70,8 +131,54 @@
           "type": "string",
           "maxLength": 150
         },
+        "welcomeEmailDispatched": {
+          "type": "boolean"
+        },
+        "welcomeEmailDispatchedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "welcomeEmailSubject": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "welcomeEmailMessageId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "passwordResetToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passwordResetCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "passwordResetExpiresAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passwordResetRequestedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passwordResetCompletedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passwordResetAttempts": {
+          "type": "number"
+        },
         "themePreference": {
           "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
@@ -82,34 +189,69 @@
         "claimType"
       ]
     },
+    "AdminMarker": {
+      "title": "Administrator Marker",
+      "description": "Marker document denoting elevated administrator access indexed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "assignedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
     "Claim": {
-      "title": "Overtime Claim",
-      "description": "Monthly overtime claim record belonging to a specific user",
+      "title": "Overtime or Out of Pocket Claim",
+      "description": "Monthly overtime or out-of-pocket claim record belonging to a specific user",
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "userId": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "claimNumber": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128
         },
         "employeeName": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
         },
         "employeeNumber": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 50
         },
         "designation": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
         },
         "branch": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
+        },
+        "branchCode": {
+          "type": "string",
+          "maxLength": 40
         },
         "department": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
         },
         "claimType": {
           "type": "string",
@@ -119,27 +261,81 @@
           ]
         },
         "month": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 32
         },
         "year": {
           "type": "number"
         },
         "claimDate": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 32
         },
         "rows": {
+          "type": "array"
+        },
+        "timesheetSnapshotRows": {
           "type": "array"
         },
         "totalMinutes": {
           "type": "number"
         },
         "totalHoursFormatted": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 32
         },
         "totalDecimalHours": {
           "type": "number"
         },
         "otDaysCount": {
+          "type": "number"
+        },
+        "totalRemuneration": {
+          "type": "number"
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "opRate": {
+          "type": "number"
+        },
+        "daysPay": {
+          "type": "number"
+        },
+        "hourlyRateNonWorkingDays": {
+          "type": "number"
+        },
+        "isRatesUnlocked": {
+          "type": "boolean"
+        },
+        "isRatesLocked": {
+          "type": "boolean"
+        },
+        "otPaymentDueA": {
+          "type": "number"
+        },
+        "daysPayCount": {
+          "type": "number"
+        },
+        "daysPayTotal": {
+          "type": "number"
+        },
+        "otPaymentDueB": {
+          "type": "number"
+        },
+        "opWeekdayMinutes": {
+          "type": "number"
+        },
+        "opNonWorkingMinutes": {
+          "type": "number"
+        },
+        "opWeekdayPayment": {
+          "type": "number"
+        },
+        "opNonWorkingPayment": {
+          "type": "number"
+        },
+        "totalOtPayment": {
           "type": "number"
         },
         "status": {
@@ -153,13 +349,16 @@
           ]
         },
         "templateId": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "createdAt": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "updatedAt": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
@@ -167,28 +366,33 @@
         "userId",
         "employeeName",
         "month",
-        "year"
+        "year",
+        "status"
       ]
     },
     "Template": {
       "title": "Form Template",
-      "description": "A4 Overtime Form Template overlay coordinates and settings",
+      "description": "A4 Overtime or Out of Pocket Form Template overlay coordinates and print layout settings",
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 400
         },
         "isDefault": {
           "type": "boolean"
         },
         "pageSize": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 16
         },
         "widthMm": {
           "type": "number"
@@ -197,7 +401,8 @@
           "type": "number"
         },
         "backgroundImageUrl": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 900000
         },
         "backgroundType": {
           "type": "string",
@@ -219,13 +424,16 @@
           "type": "number"
         },
         "createdBy": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "createdByName": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
         },
         "updatedAt": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
@@ -235,35 +443,35 @@
     },
     "Holiday": {
       "title": "Holiday",
-      "description": "Company, bank, and public holidays calendar entry",
+      "description": "Company, bank, mercantile, poya, and custom category holiday calendar entry",
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         },
         "date": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 32
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 160
         },
         "type": {
           "type": "string",
-          "enum": [
-            "public",
-            "bank",
-            "mercantile",
-            "special"
-          ]
+          "maxLength": 64
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 300
         },
         "isRecurringYearly": {
           "type": "boolean"
         },
         "createdAt": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
@@ -275,25 +483,74 @@
     },
     "PfDirectory": {
       "title": "PF Directory",
-      "description": "Directory mapping PF numbers to user email and account identity",
+      "description": "Directory mapping PF numbers to user email and account identity for PF-number login resolution",
       "type": "object",
       "properties": {
         "pfNumber": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 50
         },
         "email": {
-          "type": "string"
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 120
+        },
+        "callingName": {
+          "type": "string",
+          "maxLength": 80
         },
         "userId": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
+        },
+        "initialPassword": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passwordHash": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "mustChangePassword": {
+          "type": "boolean"
+        },
+        "passwordMatchesPf": {
+          "type": "boolean"
+        },
+        "passwordResetCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "passwordResetToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passwordResetExpiresAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passwordResetRequestedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passwordResetAttempts": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
         }
       },
       "required": [
-        "pfNumber",
-        "email"
+        "pfNumber"
       ]
     },
     "HolidayCategory": {
@@ -301,57 +558,141 @@
       "description": "Configurable holiday category and color token managed by Super Admin",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "shortName": { "type": "string" },
-        "color": { "type": "string" },
-        "isDefault": { "type": "boolean" },
-        "order": { "type": "number" },
-        "createdAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "shortName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
       },
-      "required": ["id", "name", "color"]
+      "required": [
+        "id",
+        "name",
+        "color"
+      ]
     },
     "CalendarSettings": {
       "title": "Calendar Settings",
       "description": "Global calendar display configuration managed by Super Admin",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "firstDayOfWeek": { "type": "number" },
-        "updatedAt": { "type": "string" }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "firstDayOfWeek": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
       },
-      "required": ["id", "firstDayOfWeek"]
+      "required": [
+        "id",
+        "firstDayOfWeek"
+      ]
     },
     "AppRelease": {
       "title": "OTA App Release Signal",
-      "description": "Latest deployed Vercel build metadata used to push instant over-the-air updates to connected browser tabs",
+      "description": "Latest deployed build metadata used to push instant over-the-air updates to connected browser tabs",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "version": { "type": "string", "maxLength": 128 },
-        "buildTime": { "type": "string", "maxLength": 64 },
-        "commitSha": { "type": "string", "maxLength": 64 },
-        "releaseNotes": { "type": "string", "maxLength": 300 },
-        "forceImmediate": { "type": "boolean" },
-        "broadcastId": { "type": "string", "maxLength": 64 },
-        "updatedAt": { "type": "string", "maxLength": 64 },
-        "updatedBy": { "type": "string", "maxLength": 120 }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "buildTime": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "commitSha": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "releaseNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "forceImmediate": {
+          "type": "boolean"
+        },
+        "broadcastId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        }
       },
-      "required": ["id", "version", "updatedAt"]
+      "required": [
+        "id",
+        "version",
+        "updatedAt"
+      ]
     },
     "EmailActivitySettings": {
       "title": "Email Activity Notification Settings",
       "description": "Global toggles controlling automatic Make webhook activity emails for logins, password changes, claim submissions, and role updates",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "loginAlerts": { "type": "boolean" },
-        "passwordChangeAlerts": { "type": "boolean" },
-        "claimSubmissionAlerts": { "type": "boolean" },
-        "roleChangeAlerts": { "type": "boolean" },
-        "updatedAt": { "type": "string", "maxLength": 64 },
-        "updatedBy": { "type": "string", "maxLength": 120 }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "loginAlerts": {
+          "type": "boolean"
+        },
+        "passwordChangeAlerts": {
+          "type": "boolean"
+        },
+        "claimSubmissionAlerts": {
+          "type": "boolean"
+        },
+        "roleChangeAlerts": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        }
       },
       "required": [
         "id",
@@ -364,32 +705,111 @@
     },
     "Notification": {
       "title": "System Notification",
-      "description": "Targeted notification broadcast by Super Admin or Branch Admin via in-app push and optional email",
+      "description": "Targeted notification broadcast by Super Admin, Branch Admin, or System activity history",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 128 },
-        "heading": { "type": "string", "maxLength": 160 },
-        "body": { "type": "string", "maxLength": 4000 },
-        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
-        "imageUrl": { "type": "string", "maxLength": 500000 },
-        "targetScope": { "type": "string", "enum": ["all", "branch", "users"] },
-        "targetLabel": { "type": "string", "maxLength": 200 },
-        "targetBranch": { "type": "string", "maxLength": 120 },
-        "targetBranchCode": { "type": "string", "maxLength": 40 },
-        "targetUserIds": { "type": "array" },
-        "recipientCount": { "type": "number" },
-        "sendViaApp": { "type": "boolean" },
-        "sendViaEmail": { "type": "boolean" },
-        "emailDispatchStatus": { "type": "string", "enum": ["not_requested", "sent", "partial", "failed"] },
-        "emailDispatchedCount": { "type": "number" },
-        "senderId": { "type": "string", "maxLength": 128 },
-        "senderName": { "type": "string", "maxLength": 120 },
-        "senderEmail": { "type": "string", "maxLength": 160 },
-        "senderRole": { "type": "string", "enum": ["super_admin", "admin", "user"] },
-        "senderBranch": { "type": "string", "maxLength": 120 },
-        "readBy": { "type": "array" },
-        "readReceipts": { "type": "object" },
-        "createdAt": { "type": "string", "maxLength": 64 }
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "heading": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500000
+        },
+        "targetScope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "branch",
+            "users"
+          ]
+        },
+        "targetLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "targetBranch": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetBranchCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "targetUserIds": {
+          "type": "array"
+        },
+        "recipientCount": {
+          "type": "number"
+        },
+        "sendViaApp": {
+          "type": "boolean"
+        },
+        "sendViaEmail": {
+          "type": "boolean"
+        },
+        "emailDispatchStatus": {
+          "type": "string",
+          "enum": [
+            "not_requested",
+            "sent",
+            "partial",
+            "failed"
+          ]
+        },
+        "emailDispatchedCount": {
+          "type": "number"
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "senderEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "admin",
+            "user"
+          ]
+        },
+        "senderBranch": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "readBy": {
+          "type": "array"
+        },
+        "readReceipts": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        }
       },
       "required": [
         "id",
@@ -413,109 +833,473 @@
       "description": "Global screen animation controls for Snow Raining, Fireworks Showing, and Lamp Shining managed by Super Admin",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "snow": { "type": "object" },
-        "fireworks": { "type": "object" },
-        "lamp": { "type": "object" },
-        "updatedAt": { "type": "string", "maxLength": 64 },
-        "updatedBy": { "type": "string", "maxLength": 120 }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "snow": {
+          "type": "object"
+        },
+        "fireworks": {
+          "type": "object"
+        },
+        "lamp": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        }
       },
-      "required": ["id", "snow", "fireworks", "lamp", "updatedAt"]
+      "required": [
+        "id",
+        "snow",
+        "fireworks",
+        "lamp",
+        "updatedAt"
+      ]
     },
     "AttendancePolicySettings": {
       "title": "Attendance Policy Settings",
       "description": "Super Admin managed monthly combined allocation for Late Attendance and Early Departure occurrences",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "monthlyLateEarlyMaxTotal": { "type": "number" },
-        "isUnlimited": { "type": "boolean" },
-        "updatedAt": { "type": "string", "maxLength": 64 },
-        "updatedBy": { "type": "string", "maxLength": 120 }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "monthlyLateEarlyMaxTotal": {
+          "type": "number"
+        },
+        "isUnlimited": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        }
       },
-      "required": ["id", "monthlyLateEarlyMaxTotal", "isUnlimited", "updatedAt"]
+      "required": [
+        "id",
+        "monthlyLateEarlyMaxTotal",
+        "isUnlimited",
+        "updatedAt"
+      ]
     },
     "LeaveCategory": {
       "title": "Leave Category",
       "description": "Admin-configured leave type and annual leave allowance (or unlimited)",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "name": { "type": "string", "maxLength": 80 },
-        "shortName": { "type": "string", "maxLength": 40 },
-        "annualLimit": { "type": ["number", "null"] },
-        "isUnlimited": { "type": "boolean" },
-        "description": { "type": "string", "maxLength": 200 },
-        "order": { "type": "number" },
-        "isDefault": { "type": "boolean" },
-        "createdAt": { "type": "string", "maxLength": 64 },
-        "updatedAt": { "type": "string", "maxLength": 64 }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "shortName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "annualLimit": {
+          "type": "number"
+        },
+        "isUnlimited": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "order": {
+          "type": "number"
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
       },
-      "required": ["id", "name", "isUnlimited"]
+      "required": [
+        "id",
+        "name",
+        "isUnlimited"
+      ]
     },
     "RoleRate": {
       "title": "Corporate Role & Policy",
-      "description": "Corporate role designation, claim type, fixed/unlocked OT rate policy, and per-role leave quota overrides",
+      "description": "Corporate role designation, department assignment, OT/OP claim type, fixed/unlocked rate policy, and per-role leave quota overrides",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "name": { "type": "string", "maxLength": 120 },
-        "description": { "type": "string", "maxLength": 300 },
-        "claimType": { "type": "string", "enum": ["OT", "OP"] },
-        "hourlyRateWorkingDays": { "type": "number" },
-        "daysPaymentNonWorkingDays": { "type": "number" },
-        "hourlyRateNonWorkingDays": { "type": "number" },
-        "isRatesLocked": { "type": "boolean" },
-        "isLeaveOverrideEnabled": { "type": "boolean" },
-        "leaveOverrides": { "type": "object" },
-        "createdAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "claimType": {
+          "type": "string",
+          "enum": [
+            "OT",
+            "OP"
+          ]
+        },
+        "hourlyRateWorkingDays": {
+          "type": "number"
+        },
+        "daysPaymentNonWorkingDays": {
+          "type": "number"
+        },
+        "hourlyRateNonWorkingDays": {
+          "type": "number"
+        },
+        "opRate": {
+          "type": "number"
+        },
+        "specialHourlyRate": {
+          "type": "number"
+        },
+        "isRatesLocked": {
+          "type": "boolean"
+        },
+        "isLeaveOverrideEnabled": {
+          "type": "boolean"
+        },
+        "leaveOverrides": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
       },
-      "required": ["id", "name"]
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Branch": {
+      "title": "Branch Location",
+      "description": "Organizational branch definition with code, contact details, and location link",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "branchCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "telephone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "mapLink": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "branchCode"
+      ]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Organizational department definition",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "AuditLog": {
+      "title": "Administrative Audit Log",
+      "description": "Immutable compliance ledger entry capturing user, claim, settings, and security events",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "actionLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userPfNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "userBranch": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userDepartment": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userRole": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "admin",
+            "user"
+          ]
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "user",
+            "claim",
+            "template",
+            "holiday",
+            "leave",
+            "settings",
+            "auth",
+            "branch",
+            "role",
+            "department",
+            "backup",
+            "notification"
+          ]
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetDescription": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "diff": {
+          "type": "array"
+        },
+        "beforeState": {
+          "type": "object"
+        },
+        "afterState": {
+          "type": "object"
+        },
+        "details": {
+          "type": "object"
+        },
+        "ipOrDevice": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "action",
+        "actionLabel",
+        "targetType",
+        "targetDescription"
+      ]
+    },
+    "Employee": {
+      "title": "Legacy Employee Record",
+      "description": "Legacy employee roster document cleaned up during administrative deletion",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "employeeNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "pfNumber": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "designation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "branch": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "branchCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "roleId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "ConnectionTest": {
+      "title": "Firestore Connectivity Check",
+      "description": "Read-only connection ping document used to verify live Firestore reachability",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "firestore": {
+    "/test/{docId}": {
+      "schema": {
+        "$ref": "#/entities/ConnectionTest"
+      },
+      "description": "Read-only connection check document (test/connection)"
+    },
     "/users/{userId}": {
       "schema": {
         "$ref": "#/entities/User"
       },
-      "description": "User profiles with roles, claim types, and overtime caps"
+      "description": "User profiles with roles, claim types, overtime limits, and personal preferences"
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Marker collection denoting administrator privileges indexed by Firebase Auth UID"
     },
     "/claims/{claimId}": {
       "schema": {
         "$ref": "#/entities/Claim"
       },
-      "description": "Individual overtime claims submitted by users"
+      "description": "Monthly overtime and out-of-pocket claims submitted by or prepared for employees"
     },
     "/templates/{templateId}": {
       "schema": {
         "$ref": "#/entities/Template"
       },
-      "description": "Form layout templates configurable only by administrators"
-    },
-    "/admins/{adminId}": {
-      "schema": {
-        "$ref": "#/entities/User"
-      },
-      "description": "Marker collection denoting administrator access"
+      "description": "A4 PDF form layout templates configurable only by administrators"
     },
     "/holidays/{holidayId}": {
       "schema": {
         "$ref": "#/entities/Holiday"
       },
-      "description": "Official company and public holidays"
+      "description": "Official company, bank, mercantile, poya, and custom holidays"
     },
     "/pfDirectory/{pfNumber}": {
       "schema": {
         "$ref": "#/entities/PfDirectory"
       },
-      "description": "PF Number lookup directory for user sign in"
+      "description": "PF Number lookup directory for employee sign-in resolution"
     },
     "/holidayCategories/{categoryId}": {
       "schema": {
         "$ref": "#/entities/HolidayCategory"
       },
-      "description": "Configurable holiday categories and colors"
+      "description": "Configurable holiday categories and display colors"
     },
     "/calendarSettings/{settingId}": {
       "schema": {
@@ -527,13 +1311,13 @@
       "schema": {
         "$ref": "#/entities/AppRelease"
       },
-      "description": "Global system metadata documents including OTA release version signals, emailActivitySettings, and animationSettings"
+      "description": "Global system config documents: appRelease, emailActivitySettings, animationSettings, and attendancePolicy"
     },
     "/notifications/{notificationId}": {
       "schema": {
         "$ref": "#/entities/Notification"
       },
-      "description": "Branch-scoped and organization-wide notifications sent by Super Admins and Branch Admins"
+      "description": "Branch-scoped, organization-wide, and system notifications with read receipts"
     },
     "/leaveCategories/{categoryId}": {
       "schema": {
@@ -546,6 +1330,30 @@
         "$ref": "#/entities/RoleRate"
       },
       "description": "Corporate roles, OT/OP claim policies, rate locks, and Super Admin per-role leave quota overrides"
+    },
+    "/branches/{branchId}": {
+      "schema": {
+        "$ref": "#/entities/Branch"
+      },
+      "description": "Organizational branch locations, codes, and contact information"
+    },
+    "/departments/{departmentId}": {
+      "schema": {
+        "$ref": "#/entities/Department"
+      },
+      "description": "Organizational departments configured by administrators"
+    },
+    "/auditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLog"
+      },
+      "description": "Append-only administrative and user activity audit logs"
+    },
+    "/employees/{employeeId}": {
+      "schema": {
+        "$ref": "#/entities/Employee"
+      },
+      "description": "Legacy employee records cleaned up by administrators during profile deletion"
     }
   }
 }
