@@ -155,7 +155,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // 2. If no direct UID document, search for pre-registered user created by an Admin by email
     if (userEmail) {
       try {
-        const q = query(collection(db, 'users'), where('email', '==', userEmail));
+        const q = user.emailVerified
+          ? query(collection(db, 'users'), where('email', '==', userEmail))
+          : query(
+              collection(db, 'users'),
+              where('email', '==', userEmail),
+              where('role', '==', 'user')
+            );
         const querySnap = await getDocs(q);
 
         if (!querySnap.empty) {

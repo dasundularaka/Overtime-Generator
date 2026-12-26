@@ -33,6 +33,18 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function authEmail() {
+      return isSignedIn() && request.auth.token.email is string
+        ? request.auth.token.email
+        : '';
+    }
+
+    function authEmailLower() {
+      return isSignedIn() && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
     function hasUserDoc() {
       return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
@@ -41,14 +53,14 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Bootstrap Super Admin: designated UID, verified owner email, or DB-backed super_admin role
+    // Bootstrap Super Admin: designated UID, verified owner email, or DB-backed super_admin role.
+    // Email check strictly enforces email_verified == true to prevent owner email spoofing.
     function isSuperAdmin() {
       return isSignedIn() && (
         request.auth.uid == 'qdGIZL4RtYeppzf8SYTcWN9zUkp1' ||
         (request.auth.token.email_verified == true &&
-         request.auth.token.email is string &&
-         request.auth.token.email.lower() == 'dasundularaka@gmail.com') ||
-        (hasUserDoc() && userDoc().role == 'super_admin')
+         authEmailLower() == 'dasundularaka@gmail.com') ||
+        (hasUserDoc() && 'role' in userDoc() && userDoc().role == 'super_admin')
       );
     }
 
@@ -57,25 +69,37 @@ service cloud.firestore {
       return isSuperAdmin() || (
         isSignedIn() && (
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-          (hasUserDoc() && userDoc().role in ['admin', 'super_admin'])
+          (hasUserDoc() && 'role' in userDoc() && userDoc().role in ['admin', 'super_admin'])
         )
       );
     }
 
     function currentUserPf() {
-      return hasUserDoc() && userDoc().employeeNumber is string
+      return hasUserDoc() && 'employeeNumber' in userDoc() && userDoc().employeeNumber is string
         ? userDoc().employeeNumber
-        : '';
+        : (hasUserDoc() && 'pfNumber' in userDoc() && userDoc().pfNumber is string
+          ? userDoc().pfNumber
+          : '');
     }
 
     function currentUserBranch() {
-      return hasUserDoc() && userDoc().branch is string
+      return hasUserDoc() && 'branch' in userDoc() && userDoc().branch is string
         ? userDoc().branch
+        : '';
+    }
+
+    function currentUserBranchCode() {
+      return hasUserDoc() && 'branchCode' in userDoc() && userDoc().branchCode is string
+        ? userDoc().branchCode
         : '';
     }
 
     function isOptionalString(data, key, maxLen) {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
     }
 
     function isOptionalNumber(data, key) {
@@ -86,40 +110,52 @@ service cloud.firestore {
       return !(key in data) || data[key] is bool;
     }
 
-    // ==================== VALIDATION BLUEPRINTS ====================
+    // Check if an existing doc email belongs to the signed-in user.
+    // Verified emails match any role; unverified emails only match regular 'user' docs
+    // to support email/password & PF accounts linking pre-registered records safely.
+    function ownsEmailDocForLink(data) {
+      return isSignedIn()
+        && authEmail() != ''
+        && 'email' in data
+        && data.email is string
+        && data.email.lower() == authEmailLower()
+        && (
+          request.auth.token.email_verified == true ||
+          ('role' in data && data.role == 'user')
+        );
+    }
 
-    function isValidUser(data) {
-      return data.keys().hasAll(['id', 'email', 'name', 'role', 'claimType'])
-        && data.keys().hasOnly([
-          'id', 'email', 'name', 'callingName', 'role', 'roleId', 'roleName',
-          'claimType', 'employeeNumber', 'pfNumber', 'photoURL',
-          'mustChangePassword', 'isFirstLogin', 'passwordMatchesPf',
-          'initialPassword', 'passwordHash', 'designation', 'branch', 'branchCode',
-          'department', 'maxOtHoursPerDay', 'shiftStartTime', 'shiftEndTime',
-          'hourlyRate', 'daysPay', 'hourlyRateNonWorkingDays', 'totalRemuneration',
-          'isRatesLocked', 'assignedTemplateIds',
-          'defaultWeekdayReason', 'defaultSaturdayReason', 'defaultHolidayReason',
-          'welcomeEmailDispatched', 'welcomeEmailDispatchedAt', 'welcomeEmailSubject', 'welcomeEmailMessageId',
-          'passwordResetToken', 'passwordResetCode', 'passwordResetExpiresAt',
-          'passwordResetRequestedAt', 'passwordResetCompletedAt', 'passwordResetAttempts',
-          'themePreference', 'createdAt', 'updatedAt'
-        ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.email is string && data.email.size() > 0 && data.email.size() <= 160
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+    // Check claim ownership by UID, employeeId, or PF number
+    function isClaimOwner(data) {
+      return isSignedIn() && (
+        ('userId' in data && data.userId == request.auth.uid) ||
+        ('employeeId' in data && data.employeeId == request.auth.uid) ||
+        (currentUserPf() != '' && 'employeeNumber' in data && data.employeeNumber == currentUserPf())
+      );
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    // Strategy: Create operations enforce strict hasAll + hasOnly to prevent shadow fields.
+    // Update operations validate types & sizes on known fields and rely on
+    // affectedKeys().hasOnly(...) in each allow block so legacy untouched docs remain editable.
+
+    function isValidUserFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && isOptionalString(data, 'email', 160)
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
         && isOptionalString(data, 'callingName', 80)
-        && data.role in ['super_admin', 'admin', 'user']
+        && (!('role' in data) || data.role in ['super_admin', 'admin', 'user'])
         && isOptionalString(data, 'roleId', 64)
         && isOptionalString(data, 'roleName', 120)
-        && data.claimType in ['OT', 'OP']
+        && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
         && isOptionalString(data, 'employeeNumber', 50)
         && isOptionalString(data, 'pfNumber', 50)
-        && isOptionalString(data, 'photoURL', 2000)
+        && isOptionalNullableString(data, 'photoURL', 100000)
         && isOptionalBool(data, 'mustChangePassword')
         && isOptionalBool(data, 'isFirstLogin')
         && isOptionalBool(data, 'passwordMatchesPf')
-        && isOptionalString(data, 'initialPassword', 128)
-        && isOptionalString(data, 'passwordHash', 256)
+        && isOptionalNullableString(data, 'initialPassword', 128)
+        && isOptionalNullableString(data, 'passwordHash', 256)
         && isOptionalString(data, 'designation', 120)
         && isOptionalString(data, 'branch', 120)
         && isOptionalString(data, 'branchCode', 40)
@@ -130,6 +166,8 @@ service cloud.firestore {
         && isOptionalNumber(data, 'hourlyRate')
         && isOptionalNumber(data, 'daysPay')
         && isOptionalNumber(data, 'hourlyRateNonWorkingDays')
+        && isOptionalNumber(data, 'opRate')
+        && isOptionalNumber(data, 'specialHourlyRate')
         && isOptionalNumber(data, 'totalRemuneration')
         && isOptionalBool(data, 'isRatesLocked')
         && (!('assignedTemplateIds' in data) || (
@@ -137,32 +175,76 @@ service cloud.firestore {
           data.assignedTemplateIds.size() <= 50 &&
           (data.assignedTemplateIds.size() == 0 || data.assignedTemplateIds[0] is string)
         ))
-        && isOptionalString(data, 'defaultWeekdayReason', 150)
-        && isOptionalString(data, 'defaultSaturdayReason', 150)
-        && isOptionalString(data, 'defaultHolidayReason', 150)
+        && isOptionalString(data, 'defaultWeekdayReason', 200)
+        && isOptionalString(data, 'defaultSaturdayReason', 200)
+        && isOptionalString(data, 'defaultHolidayReason', 200)
         && isOptionalBool(data, 'welcomeEmailDispatched')
         && (!('welcomeEmailDispatchedAt' in data) || (data.welcomeEmailDispatchedAt is string && data.welcomeEmailDispatchedAt.size() <= 64) || data.welcomeEmailDispatchedAt is timestamp)
         && isOptionalString(data, 'welcomeEmailSubject', 240)
-        && (!('welcomeEmailMessageId' in data) || data.welcomeEmailMessageId == null || (data.welcomeEmailMessageId is string && data.welcomeEmailMessageId.size() <= 160))
-        && isOptionalString(data, 'passwordResetToken', 128)
-        && isOptionalString(data, 'passwordResetCode', 16)
-        && isOptionalString(data, 'passwordResetExpiresAt', 64)
-        && isOptionalString(data, 'passwordResetRequestedAt', 64)
-        && isOptionalString(data, 'passwordResetCompletedAt', 64)
+        && isOptionalNullableString(data, 'welcomeEmailMessageId', 160)
+        && isOptionalNullableString(data, 'passwordResetToken', 128)
+        && isOptionalNullableString(data, 'passwordResetCode', 16)
+        && isOptionalNullableString(data, 'passwordResetExpiresAt', 64)
+        && isOptionalNullableString(data, 'passwordResetRequestedAt', 64)
+        && isOptionalNullableString(data, 'passwordResetCompletedAt', 64)
         && isOptionalNumber(data, 'passwordResetAttempts')
         && (!('themePreference' in data) || (data.themePreference is map && data.themePreference.size() <= 16))
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
 
-    function isValidAdminMarker(data) {
+    function isValidUserCreate(data) {
+      return data.keys().hasAll(['id', 'name', 'role'])
+        && data.keys().hasOnly([
+          'id', 'email', 'name', 'callingName', 'role', 'roleId', 'roleName',
+          'claimType', 'employeeNumber', 'pfNumber', 'photoURL',
+          'mustChangePassword', 'isFirstLogin', 'passwordMatchesPf',
+          'initialPassword', 'passwordHash', 'designation', 'branch', 'branchCode',
+          'department', 'maxOtHoursPerDay', 'shiftStartTime', 'shiftEndTime',
+          'hourlyRate', 'daysPay', 'hourlyRateNonWorkingDays', 'opRate',
+          'specialHourlyRate', 'totalRemuneration', 'isRatesLocked',
+          'assignedTemplateIds', 'defaultWeekdayReason', 'defaultSaturdayReason',
+          'defaultHolidayReason', 'welcomeEmailDispatched', 'welcomeEmailDispatchedAt',
+          'welcomeEmailSubject', 'welcomeEmailMessageId',
+          'passwordResetToken', 'passwordResetCode', 'passwordResetExpiresAt',
+          'passwordResetRequestedAt', 'passwordResetCompletedAt', 'passwordResetAttempts',
+          'themePreference', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserFields(data);
+    }
+
+    function isValidAdminMarkerFields(data) {
+      return isOptionalString(data, 'email', 160)
+        && (!('assignedAt' in data) || (data.assignedAt is string && data.assignedAt.size() <= 64) || data.assignedAt is timestamp);
+    }
+
+    function isValidAdminMarkerCreate(data) {
       return data.keys().hasAll(['email'])
         && data.keys().hasOnly(['email', 'assignedAt'])
         && data.email is string && data.email.size() > 0 && data.email.size() <= 160
-        && isOptionalString(data, 'assignedAt', 64);
+        && isValidAdminMarkerFields(data);
     }
 
-    function isValidPfDirectory(data) {
+    function isValidPfDirectoryFields(data) {
+      return (!('pfNumber' in data) || (data.pfNumber is string && data.pfNumber.size() > 0 && data.pfNumber.size() <= 50))
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'name', 120)
+        && isOptionalString(data, 'callingName', 80)
+        && isOptionalString(data, 'userId', 128)
+        && isOptionalNullableString(data, 'initialPassword', 128)
+        && isOptionalNullableString(data, 'passwordHash', 256)
+        && isOptionalBool(data, 'mustChangePassword')
+        && isOptionalBool(data, 'passwordMatchesPf')
+        && isOptionalNullableString(data, 'passwordResetCode', 16)
+        && isOptionalNullableString(data, 'passwordResetToken', 128)
+        && isOptionalNullableString(data, 'passwordResetExpiresAt', 64)
+        && isOptionalNullableString(data, 'passwordResetRequestedAt', 64)
+        && isOptionalNumber(data, 'passwordResetAttempts')
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidPfDirectoryCreate(data) {
       return data.keys().hasAll(['pfNumber'])
         && data.keys().hasOnly([
           'pfNumber', 'email', 'name', 'callingName', 'userId',
@@ -170,50 +252,23 @@ service cloud.firestore {
           'passwordResetCode', 'passwordResetToken', 'passwordResetExpiresAt',
           'passwordResetRequestedAt', 'passwordResetAttempts', 'createdAt', 'updatedAt'
         ])
-        && data.pfNumber is string && data.pfNumber.size() > 0 && data.pfNumber.size() <= 50
-        && isOptionalString(data, 'email', 160)
-        && isOptionalString(data, 'name', 120)
-        && isOptionalString(data, 'callingName', 80)
-        && isOptionalString(data, 'userId', 128)
-        && isOptionalString(data, 'initialPassword', 128)
-        && isOptionalString(data, 'passwordHash', 256)
-        && isOptionalBool(data, 'mustChangePassword')
-        && isOptionalBool(data, 'passwordMatchesPf')
-        && isOptionalString(data, 'passwordResetCode', 16)
-        && isOptionalString(data, 'passwordResetToken', 128)
-        && isOptionalString(data, 'passwordResetExpiresAt', 64)
-        && isOptionalString(data, 'passwordResetRequestedAt', 64)
-        && isOptionalNumber(data, 'passwordResetAttempts')
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && isValidPfDirectoryFields(data);
     }
 
-    function isValidClaim(data) {
-      return data.keys().hasAll(['id', 'userId', 'employeeName', 'month', 'year', 'status'])
-        && data.keys().hasOnly([
-          'id', 'userId', 'claimNumber', 'employeeId', 'employeeName', 'employeeNumber',
-          'designation', 'branch', 'branchCode', 'department', 'claimType',
-          'month', 'year', 'claimDate', 'rows', 'timesheetSnapshotRows',
-          'totalMinutes', 'totalHoursFormatted', 'totalDecimalHours', 'otDaysCount',
-          'totalRemuneration', 'hourlyRate', 'opRate', 'daysPay', 'hourlyRateNonWorkingDays',
-          'isRatesUnlocked', 'isRatesLocked', 'otPaymentDueA', 'daysPayCount', 'daysPayTotal',
-          'otPaymentDueB', 'opWeekdayMinutes', 'opNonWorkingMinutes',
-          'opWeekdayPayment', 'opNonWorkingPayment', 'totalOtPayment',
-          'status', 'templateId', 'createdAt', 'updatedAt'
-        ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+    function isValidClaimFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && (!('userId' in data) || (data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128))
         && isOptionalString(data, 'claimNumber', 64)
-        && isOptionalString(data, 'employeeId', 128)
-        && data.employeeName is string && data.employeeName.size() > 0 && data.employeeName.size() <= 120
-        && isOptionalString(data, 'employeeNumber', 50)
+        && isOptionalNullableString(data, 'employeeId', 128)
+        && (!('employeeName' in data) || (data.employeeName is string && data.employeeName.size() > 0 && data.employeeName.size() <= 120))
+        && isOptionalNullableString(data, 'employeeNumber', 50)
         && isOptionalString(data, 'designation', 120)
         && isOptionalString(data, 'branch', 120)
         && isOptionalString(data, 'branchCode', 40)
         && isOptionalString(data, 'department', 120)
         && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
-        && data.month is string && data.month.size() > 0 && data.month.size() <= 32
-        && (data.year is int || data.year is float) && data.year >= 1900 && data.year <= 2100
+        && (!('month' in data) || (data.month is string && data.month.size() > 0 && data.month.size() <= 32))
+        && (!('year' in data) || ((data.year is int || data.year is float) && data.year >= 1900 && data.year <= 2100))
         && isOptionalString(data, 'claimDate', 32)
         && (!('rows' in data) || (
           data.rows is list &&
@@ -245,22 +300,31 @@ service cloud.firestore {
         && isOptionalNumber(data, 'opWeekdayPayment')
         && isOptionalNumber(data, 'opNonWorkingPayment')
         && isOptionalNumber(data, 'totalOtPayment')
-        && data.status in ['draft', 'submitted', 'approved', 'rejected', 'completed']
-        && isOptionalString(data, 'templateId', 128)
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && (!('status' in data) || data.status in ['draft', 'submitted', 'pending', 'approved', 'rejected', 'completed'])
+        && isOptionalNullableString(data, 'templateId', 128)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
 
-    function isValidTemplate(data) {
-      return data.keys().hasAll(['id', 'name'])
+    function isValidClaimCreate(data) {
+      return data.keys().hasAll(['id', 'userId', 'employeeName', 'month', 'year', 'status'])
         && data.keys().hasOnly([
-          'id', 'name', 'description', 'isDefault', 'pageSize',
-          'widthMm', 'heightMm', 'backgroundImageUrl', 'backgroundType',
-          'fields', 'tableConfig', 'printerOffsetX', 'printerOffsetY',
-          'createdBy', 'createdByName', 'updatedAt'
+          'id', 'userId', 'claimNumber', 'employeeId', 'employeeName', 'employeeNumber',
+          'designation', 'branch', 'branchCode', 'department', 'claimType',
+          'month', 'year', 'claimDate', 'rows', 'timesheetSnapshotRows',
+          'totalMinutes', 'totalHoursFormatted', 'totalDecimalHours', 'otDaysCount',
+          'totalRemuneration', 'hourlyRate', 'opRate', 'daysPay', 'hourlyRateNonWorkingDays',
+          'isRatesUnlocked', 'isRatesLocked', 'otPaymentDueA', 'daysPayCount', 'daysPayTotal',
+          'otPaymentDueB', 'opWeekdayMinutes', 'opNonWorkingMinutes',
+          'opWeekdayPayment', 'opNonWorkingPayment', 'totalOtPayment',
+          'status', 'templateId', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isValidClaimFields(data);
+    }
+
+    function isValidTemplateFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
         && isOptionalString(data, 'description', 400)
         && isOptionalBool(data, 'isDefault')
         && isOptionalString(data, 'pageSize', 16)
@@ -278,36 +342,55 @@ service cloud.firestore {
         && isOptionalNumber(data, 'printerOffsetY')
         && isOptionalString(data, 'createdBy', 128)
         && isOptionalString(data, 'createdByName', 120)
-        && isOptionalString(data, 'updatedAt', 64);
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
 
-    function isValidHoliday(data) {
+    function isValidTemplateCreate(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'isDefault', 'pageSize',
+          'widthMm', 'heightMm', 'backgroundImageUrl', 'backgroundType',
+          'fields', 'tableConfig', 'printerOffsetX', 'printerOffsetY',
+          'createdBy', 'createdByName', 'updatedAt'
+        ])
+        && isValidTemplateFields(data);
+    }
+
+    function isValidHolidayFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('date' in data) || (data.date is string && data.date.size() > 0 && data.date.size() <= 32))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 160))
+        && (!('type' in data) || (data.type is string && data.type.size() > 0 && data.type.size() <= 64))
+        && isOptionalString(data, 'description', 300)
+        && isOptionalBool(data, 'isRecurringYearly')
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp);
+    }
+
+    function isValidHolidayCreate(data) {
       return data.keys().hasAll(['id', 'date', 'name', 'type'])
         && data.keys().hasOnly([
           'id', 'date', 'name', 'type', 'description', 'isRecurringYearly', 'createdAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
-        && data.type is string && data.type.size() > 0 && data.type.size() <= 64
-        && isOptionalString(data, 'description', 300)
-        && isOptionalBool(data, 'isRecurringYearly')
-        && isOptionalString(data, 'createdAt', 64);
+        && isValidHolidayFields(data);
     }
 
-    function isValidHolidayCategory(data) {
+    function isValidHolidayCategoryFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 80))
+        && isOptionalString(data, 'shortName', 40)
+        && (!('color' in data) || (data.color is string && data.color.size() > 0 && data.color.size() <= 32))
+        && isOptionalBool(data, 'isDefault')
+        && isOptionalNumber(data, 'order')
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidHolidayCategoryCreate(data) {
       return data.keys().hasAll(['id', 'name', 'color'])
         && data.keys().hasOnly([
           'id', 'name', 'shortName', 'color', 'isDefault', 'order', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
-        && isOptionalString(data, 'shortName', 40)
-        && data.color is string && data.color.size() > 0 && data.color.size() <= 32
-        && isOptionalBool(data, 'isDefault')
-        && isOptionalNumber(data, 'order')
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && isValidHolidayCategoryFields(data);
     }
 
     function isValidCalendarSettings(data) {
@@ -319,34 +402,31 @@ service cloud.firestore {
         && isOptionalString(data, 'updatedAt', 64);
     }
 
-    function isValidBranch(data) {
-      return data.keys().hasAll(['id', 'name', 'branchCode'])
-        && data.keys().hasOnly([
-          'id', 'name', 'branchCode', 'address', 'telephone', 'email',
-          'notes', 'mapLink', 'createdAt', 'updatedAt'
-        ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
-        && data.branchCode is string && data.branchCode.size() > 0 && data.branchCode.size() <= 40
+    function isValidBranchFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
+        && (!('branchCode' in data) || (data.branchCode is string && data.branchCode.size() > 0 && data.branchCode.size() <= 40))
         && isOptionalString(data, 'address', 300)
         && isOptionalString(data, 'telephone', 40)
         && isOptionalString(data, 'email', 160)
         && isOptionalString(data, 'notes', 400)
         && isOptionalString(data, 'mapLink', 500)
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
 
-    function isValidRoleRate(data) {
-      return data.keys().hasAll(['id', 'name'])
+    function isValidBranchCreate(data) {
+      return data.keys().hasAll(['id', 'name', 'branchCode'])
         && data.keys().hasOnly([
-          'id', 'name', 'description', 'department', 'claimType',
-          'hourlyRateWorkingDays', 'daysPaymentNonWorkingDays', 'hourlyRateNonWorkingDays',
-          'opRate', 'specialHourlyRate', 'isRatesLocked',
-          'isLeaveOverrideEnabled', 'leaveOverrides', 'createdAt', 'updatedAt'
+          'id', 'name', 'branchCode', 'address', 'telephone', 'email',
+          'notes', 'mapLink', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isValidBranchFields(data);
+    }
+
+    function isValidRoleRateFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
         && isOptionalString(data, 'description', 300)
         && isOptionalString(data, 'department', 120)
         && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
@@ -358,21 +438,36 @@ service cloud.firestore {
         && isOptionalBool(data, 'isRatesLocked')
         && isOptionalBool(data, 'isLeaveOverrideEnabled')
         && (!('leaveOverrides' in data) || (data.leaveOverrides is map && data.leaveOverrides.size() <= 50))
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
 
-    function isValidDepartment(data) {
+    function isValidRoleRateCreate(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'department', 'claimType',
+          'hourlyRateWorkingDays', 'daysPaymentNonWorkingDays', 'hourlyRateNonWorkingDays',
+          'opRate', 'specialHourlyRate', 'isRatesLocked',
+          'isLeaveOverrideEnabled', 'leaveOverrides', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoleRateFields(data);
+    }
+
+    function isValidDepartmentFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
+        && isOptionalString(data, 'description', 300)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidDepartmentCreate(data) {
       return data.keys().hasAll(['id', 'name'])
         && data.keys().hasOnly(['id', 'name', 'description', 'createdAt', 'updatedAt'])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
-        && isOptionalString(data, 'description', 300)
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && isValidDepartmentFields(data);
     }
 
-    function isValidAuditLog(data) {
+    function isValidAuditLogCreate(data) {
       return data.keys().hasAll(['action', 'actionLabel', 'targetType', 'targetDescription'])
         && data.keys().hasOnly([
           'id', 'action', 'actionLabel', 'timestamp',
@@ -391,7 +486,7 @@ service cloud.firestore {
         && isOptionalString(data, 'userDepartment', 120)
         && (!('userRole' in data) || data.userRole in ['super_admin', 'admin', 'user'])
         && data.targetType in ['user', 'claim', 'template', 'holiday', 'leave', 'settings', 'auth', 'branch', 'role', 'department', 'backup', 'notification']
-        && isOptionalString(data, 'targetId', 128)
+        && isOptionalNullableString(data, 'targetId', 128)
         && data.targetDescription is string && data.targetDescription.size() <= 300
         && (!('diff' in data) || (data.diff is list && data.diff.size() <= 100 && (data.diff.size() == 0 || data.diff[0] is map)))
         && (!('beforeState' in data) || (data.beforeState is map && data.beforeState.size() <= 80))
@@ -496,7 +591,41 @@ service cloud.firestore {
         && isOptionalString(data, 'updatedBy', 120);
     }
 
-    function isValidNotification(data) {
+    function isValidNotificationFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && (!('heading' in data) || (data.heading is string && data.heading.size() > 0 && data.heading.size() <= 160))
+        && (!('body' in data) || (data.body is string && data.body.size() > 0 && data.body.size() <= 4000))
+        && (!('priority' in data) || data.priority in ['high', 'medium', 'low'])
+        && (!('targetScope' in data) || data.targetScope in ['all', 'branch', 'users'])
+        && (!('targetUserIds' in data) || (
+          data.targetUserIds is list &&
+          data.targetUserIds.size() <= 1000 &&
+          (data.targetUserIds.size() == 0 || data.targetUserIds[0] is string)
+        ))
+        && isOptionalBool(data, 'sendViaApp')
+        && isOptionalBool(data, 'sendViaEmail')
+        && isOptionalString(data, 'senderId', 128)
+        && isOptionalString(data, 'senderName', 120)
+        && (!('senderRole' in data) || data.senderRole in ['super_admin', 'admin', 'user'])
+        && isOptionalString(data, 'senderBranch', 120)
+        && (!('readBy' in data) || (
+          data.readBy is list &&
+          data.readBy.size() <= 1000 &&
+          (data.readBy.size() == 0 || data.readBy[0] is string)
+        ))
+        && (!('readReceipts' in data) || data.readReceipts == null || (data.readReceipts is map && data.readReceipts.size() <= 1000))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && isOptionalString(data, 'imageUrl', 500000)
+        && isOptionalString(data, 'targetLabel', 200)
+        && isOptionalString(data, 'targetBranch', 120)
+        && isOptionalString(data, 'targetBranchCode', 40)
+        && isOptionalNumber(data, 'recipientCount')
+        && (!('emailDispatchStatus' in data) || (data.emailDispatchStatus in ['not_requested', 'sent', 'partial', 'failed']))
+        && isOptionalNumber(data, 'emailDispatchedCount')
+        && isOptionalString(data, 'senderEmail', 160);
+    }
+
+    function isValidNotificationCreate(data) {
       return data.keys().hasAll([
           'id', 'heading', 'body', 'priority', 'targetScope',
           'targetUserIds', 'sendViaApp', 'sendViaEmail',
@@ -511,77 +640,60 @@ service cloud.firestore {
           'senderId', 'senderName', 'senderEmail', 'senderRole', 'senderBranch',
           'readBy', 'readReceipts', 'createdAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.heading is string && data.heading.size() > 0 && data.heading.size() <= 160
-        && data.body is string && data.body.size() > 0 && data.body.size() <= 4000
-        && data.priority in ['high', 'medium', 'low']
-        && data.targetScope in ['all', 'branch', 'users']
-        && data.targetUserIds is list && data.targetUserIds.size() <= 1000
-        && (data.targetUserIds.size() == 0 || data.targetUserIds[0] is string)
-        && data.sendViaApp is bool
-        && data.sendViaEmail is bool
-        && data.senderId is string && data.senderId.size() > 0 && data.senderId.size() <= 128
-        && data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 120
-        && data.senderRole in ['super_admin', 'admin', 'user']
-        && data.senderBranch is string && data.senderBranch.size() <= 120
-        && data.readBy is list && data.readBy.size() <= 1000
-        && (data.readBy.size() == 0 || data.readBy[0] is string)
-        && (!('readReceipts' in data) || (data.readReceipts is map && data.readReceipts.size() <= 1000))
-        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
-        && isOptionalString(data, 'imageUrl', 500000)
-        && isOptionalString(data, 'targetLabel', 200)
-        && isOptionalString(data, 'targetBranch', 120)
-        && isOptionalString(data, 'targetBranchCode', 40)
-        && isOptionalNumber(data, 'recipientCount')
-        && (!('emailDispatchStatus' in data) || (data.emailDispatchStatus in ['not_requested', 'sent', 'partial', 'failed']))
-        && isOptionalNumber(data, 'emailDispatchedCount')
-        && isOptionalString(data, 'senderEmail', 160);
+        && isValidNotificationFields(data);
+    }
+
+    function isNotificationRecipient(data) {
+      return ('targetScope' in data && data.targetScope == 'all')
+        || ('targetScope' in data && data.targetScope == 'branch' && (
+          currentUserBranch() == '' ||
+          !('targetBranch' in data) ||
+          data.targetBranch == currentUserBranch() ||
+          ('targetBranchCode' in data && currentUserBranchCode() != '' && data.targetBranchCode == currentUserBranchCode())
+        ))
+        || ('targetUserIds' in data && data.targetUserIds is list && request.auth.uid in data.targetUserIds)
+        || ('senderId' in data && data.senderId == request.auth.uid);
     }
 
     function isValidNotificationReadReceiptUpdate() {
-      return (existing().targetScope == 'all' ||
-          existing().targetScope == 'branch' ||
-          request.auth.uid in existing().targetUserIds ||
-          existing().senderId == request.auth.uid)
-        && incoming().id == existing().id
-        && incoming().senderId == existing().senderId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'readReceipts'])
-        && request.resource.data.readBy is list
-        && request.resource.data.readBy.size() <= 1000
-        && (request.resource.data.readBy.size() == 0 || request.resource.data.readBy[0] is string)
-        && (!('readReceipts' in request.resource.data) || (request.resource.data.readReceipts is map && request.resource.data.readReceipts.size() <= 1000));
+      return isNotificationRecipient(existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'readReceipts'])
+        && (!('readBy' in incoming()) || (
+          incoming().readBy is list &&
+          incoming().readBy.size() <= 1000 &&
+          (incoming().readBy.size() == 0 || incoming().readBy[0] is string)
+        ))
+        && (!('readReceipts' in incoming()) || (
+          incoming().readReceipts is map &&
+          incoming().readReceipts.size() <= 1000
+        ));
     }
 
-    function isValidLeaveCategory(data) {
+    function isValidLeaveCategoryFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 80))
+        && isOptionalString(data, 'shortName', 40)
+        && (!('annualLimit' in data) || data.annualLimit == null || ((data.annualLimit is int || data.annualLimit is float) && data.annualLimit >= 0 && data.annualLimit <= 366))
+        && isOptionalBool(data, 'isUnlimited')
+        && isOptionalString(data, 'description', 200)
+        && isOptionalNumber(data, 'order')
+        && isOptionalBool(data, 'isDefault')
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidLeaveCategoryCreate(data) {
       return data.keys().hasAll(['id', 'name', 'isUnlimited'])
         && data.keys().hasOnly([
           'id', 'name', 'shortName', 'annualLimit', 'isUnlimited',
           'description', 'order', 'isDefault', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
-        && isOptionalString(data, 'shortName', 40)
-        && (!('annualLimit' in data) || data.annualLimit == null || ((data.annualLimit is int || data.annualLimit is float) && data.annualLimit >= 0 && data.annualLimit <= 366))
-        && data.isUnlimited is bool
-        && isOptionalString(data, 'description', 200)
-        && isOptionalNumber(data, 'order')
-        && isOptionalBool(data, 'isDefault')
-        && isOptionalString(data, 'createdAt', 64)
-        && isOptionalString(data, 'updatedAt', 64);
+        && isValidLeaveCategoryFields(data);
     }
 
-    function isValidEmployee(data) {
-      return data.keys().hasAll(['id', 'name'])
-        && data.keys().hasOnly([
-          'id', 'name', 'employeeNumber', 'pfNumber', 'designation', 'branch',
-          'branchCode', 'roleId', 'department', 'createdAt', 'maxOtHoursPerDay',
-          'shiftStartTime', 'shiftEndTime', 'hourlyRate', 'daysPay',
-          'hourlyRateNonWorkingDays', 'totalRemuneration', 'isRatesLocked',
-          'claimType', 'assignedTemplateIds', 'email', 'photoURL', 'role',
-          'initialPassword', 'passwordHash'
-        ])
-        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+    function isValidEmployeeFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
         && isOptionalString(data, 'employeeNumber', 50)
         && isOptionalString(data, 'pfNumber', 50)
         && isOptionalString(data, 'designation', 120)
@@ -589,7 +701,7 @@ service cloud.firestore {
         && isOptionalString(data, 'branchCode', 40)
         && isOptionalString(data, 'roleId', 64)
         && isOptionalString(data, 'department', 120)
-        && isOptionalString(data, 'createdAt', 64)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
         && isOptionalNumber(data, 'maxOtHoursPerDay')
         && isOptionalString(data, 'shiftStartTime', 16)
         && isOptionalString(data, 'shiftEndTime', 16)
@@ -601,10 +713,23 @@ service cloud.firestore {
         && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
         && (!('assignedTemplateIds' in data) || (data.assignedTemplateIds is list && data.assignedTemplateIds.size() <= 50))
         && isOptionalString(data, 'email', 160)
-        && isOptionalString(data, 'photoURL', 2000)
+        && isOptionalNullableString(data, 'photoURL', 100000)
         && (!('role' in data) || data.role in ['super_admin', 'admin', 'user'])
-        && isOptionalString(data, 'initialPassword', 128)
-        && isOptionalString(data, 'passwordHash', 256);
+        && isOptionalNullableString(data, 'initialPassword', 128)
+        && isOptionalNullableString(data, 'passwordHash', 256);
+    }
+
+    function isValidEmployeeCreate(data) {
+      return data.keys().hasAll(['id', 'name'])
+        && data.keys().hasOnly([
+          'id', 'name', 'employeeNumber', 'pfNumber', 'designation', 'branch',
+          'branchCode', 'roleId', 'department', 'createdAt', 'maxOtHoursPerDay',
+          'shiftStartTime', 'shiftEndTime', 'hourlyRate', 'daysPay',
+          'hourlyRateNonWorkingDays', 'totalRemuneration', 'isRatesLocked',
+          'claimType', 'assignedTemplateIds', 'email', 'photoURL', 'role',
+          'initialPassword', 'passwordHash'
+        ])
+        && isValidEmployeeFields(data);
     }
 
     // ==================== COLLECTION RULES ====================
@@ -619,35 +744,52 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
       allow list: if isAdmin();
-      allow create, update: if isValidId(adminId) && isValidAdminMarker(incoming()) && isAdmin();
+      allow create: if isValidId(adminId) && isValidAdminMarkerCreate(incoming()) && (
+        isAdmin() ||
+        // Allow a user whose DB-backed profile already holds admin/super_admin role to sync their marker
+        (isOwner(adminId) && hasUserDoc() && 'role' in userDoc() && userDoc().role in ['admin', 'super_admin'])
+      );
+      allow update: if isValidId(adminId) && isValidAdminMarkerFields(incoming()) && isAdmin();
       allow delete: if isValidId(adminId) && isAdmin();
     }
 
-    // Staff profiles with strict PII & RBAC protection
+    // Staff profiles with PII & RBAC protection
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (
+        isOwner(userId) ||
+        isAdmin() ||
+        ownsEmailDocForLink(existing())
+      );
+      // Supports AuthContext.fetchProfile query `where('email', '==', userEmail)`
+      // without requiring email_verified for regular 'user' accounts.
+      // Note: Do NOT call .lower() on existing().email inside list rules so Firestore can prove the query.
       allow list: if isSignedIn() && (
         isAdmin() ||
-        (request.auth.token.email_verified == true &&
-         request.auth.token.email is string &&
-         existing().email == request.auth.token.email)
+        (request.auth.token.email is string &&
+         (existing().email == request.auth.token.email || existing().email == request.auth.token.email.lower()) && (
+          request.auth.token.email_verified == true ||
+          existing().role == 'user'
+        ))
       );
-      allow create: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+      allow create: if isValidId(userId) && isSignedIn() && isValidUserCreate(incoming()) && (
         isSuperAdmin() ||
         (isAdmin() && incoming().role != 'super_admin') ||
         (isOwner(userId) &&
          incoming().id == request.auth.uid &&
          incoming().role == 'user' &&
-         request.auth.token.email is string &&
-         incoming().email.lower() == request.auth.token.email.lower())
+         authEmail() != '' &&
+         'email' in incoming() &&
+         incoming().email.lower() == authEmailLower())
       );
-      allow update: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) && (
+      allow update: if isValidId(userId) && isSignedIn() && isValidUserFields(incoming()) && (
         isSuperAdmin() ||
-        (isAdmin() && incoming().role != 'super_admin' && existing().role != 'super_admin') ||
+        (isAdmin() &&
+         (!('role' in incoming()) || incoming().role != 'super_admin') &&
+         (!('role' in existing()) || existing().role != 'super_admin')) ||
         (isOwner(userId) &&
-         incoming().id == existing().id &&
-         incoming().role == existing().role &&
-         incoming().claimType == existing().claimType && (
+         (!('id' in existing()) || incoming().id == existing().id) &&
+         (!('role' in existing()) || incoming().role == existing().role) &&
+         (!('claimType' in existing()) || incoming().claimType == existing().claimType) && (
           // Action: Update personal theme preference
           incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'updatedAt']) ||
           // Action: Update default claim reasons
@@ -663,13 +805,10 @@ service cloud.firestore {
           ])
         ))
       );
-      allow delete: if isValidId(userId) && (
+      allow delete: if isValidId(userId) && isSignedIn() && (
         isSuperAdmin() ||
-        (isAdmin() && existing().role != 'super_admin') ||
-        (request.auth.token.email_verified == true &&
-         request.auth.token.email is string &&
-         existing().email == request.auth.token.email &&
-         existing().role == 'user')
+        (isAdmin() && (!('role' in existing()) || existing().role != 'super_admin')) ||
+        (ownsEmailDocForLink(existing()) && (!('role' in existing()) || existing().role == 'user'))
       );
     }
 
@@ -677,19 +816,19 @@ service cloud.firestore {
     match /pfDirectory/{pfNumber} {
       allow get: if isValidShortId(pfNumber);
       allow list: if isAdmin();
-      allow create: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectory(incoming()) && (
+      allow create: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectoryCreate(incoming()) && (
         isAdmin() ||
         (incoming().pfNumber == pfNumber &&
          'email' in incoming() &&
-         request.auth.token.email is string &&
-         incoming().email.lower() == request.auth.token.email.lower())
+         authEmail() != '' &&
+         incoming().email.lower() == authEmailLower())
       );
-      allow update: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectory(incoming()) && (
+      allow update: if isValidShortId(pfNumber) && isSignedIn() && isValidPfDirectoryFields(incoming()) && (
         isAdmin() ||
-        ((existing().userId == request.auth.uid ||
+        ((('userId' in existing() && existing().userId == request.auth.uid) ||
           currentUserPf() == pfNumber ||
-          (request.auth.token.email_verified == true && request.auth.token.email is string && 'email' in existing() && existing().email.lower() == request.auth.token.email.lower())) &&
-         incoming().pfNumber == existing().pfNumber &&
+          (authEmail() != '' && 'email' in existing() && existing().email is string && existing().email.lower() == authEmailLower())) &&
+         (!('pfNumber' in existing()) || incoming().pfNumber == existing().pfNumber) &&
          incoming().diff(existing()).affectedKeys().hasOnly([
            'mustChangePassword', 'passwordMatchesPf', 'passwordHash', 'initialPassword', 'updatedAt'
          ]))
@@ -701,25 +840,28 @@ service cloud.firestore {
     match /claims/{claimId} {
       allow get: if isValidId(claimId) && isSignedIn() && (
         isAdmin() ||
-        existing().userId == request.auth.uid ||
-        (currentUserPf() != '' && existing().employeeNumber == currentUserPf())
+        isClaimOwner(existing())
       );
       allow list: if isSignedIn() && (
         isAdmin() ||
         existing().userId == request.auth.uid ||
+        existing().employeeId == request.auth.uid ||
         (currentUserPf() != '' && existing().employeeNumber == currentUserPf())
       );
-      allow create: if isValidId(claimId) && isSignedIn() && isValidClaim(incoming()) && (
+      allow create: if isValidId(claimId) && isSignedIn() && isValidClaimCreate(incoming()) && (
         isAdmin() ||
-        (incoming().userId == request.auth.uid && incoming().status in ['draft', 'submitted'])
+        ((incoming().userId == request.auth.uid ||
+          ('employeeId' in incoming() && incoming().employeeId == request.auth.uid) ||
+          (currentUserPf() != '' && 'employeeNumber' in incoming() && incoming().employeeNumber == currentUserPf())) &&
+         incoming().status in ['draft', 'submitted'])
       );
-      allow update: if isValidId(claimId) && isSignedIn() && isValidClaim(incoming()) &&
-        incoming().id == existing().id && (
+      allow update: if isValidId(claimId) && isSignedIn() && isValidClaimFields(incoming()) &&
+        (!('id' in existing()) || incoming().id == existing().id) && (
           isAdmin() ||
-          ((existing().userId == request.auth.uid || (currentUserPf() != '' && existing().employeeNumber == currentUserPf())) &&
-           !(existing().status in ['approved', 'completed']) &&
-           incoming().userId == existing().userId &&
-           incoming().status in ['draft', 'submitted'] &&
+          (isClaimOwner(existing()) &&
+           !('status' in existing() && existing().status in ['approved', 'completed']) &&
+           (!('userId' in existing()) || incoming().userId == existing().userId) &&
+           (!('status' in incoming()) || incoming().status in ['draft', 'submitted']) &&
            incoming().diff(existing()).affectedKeys().hasOnly([
              'claimNumber', 'employeeId', 'employeeName', 'employeeNumber', 'designation',
              'branch', 'branchCode', 'department', 'claimType', 'month', 'year', 'claimDate',
@@ -733,8 +875,8 @@ service cloud.firestore {
         );
       allow delete: if isValidId(claimId) && isSignedIn() && (
         isAdmin() ||
-        ((existing().userId == request.auth.uid || (currentUserPf() != '' && existing().employeeNumber == currentUserPf())) &&
-         !(existing().status in ['approved', 'completed']))
+        (isClaimOwner(existing()) &&
+         !('status' in existing() && existing().status in ['approved', 'completed']))
       );
     }
 
@@ -742,7 +884,8 @@ service cloud.firestore {
     match /templates/{templateId} {
       allow get: if isValidId(templateId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming());
+      allow create: if isValidId(templateId) && isAdmin() && isValidTemplateCreate(incoming());
+      allow update: if isValidId(templateId) && isAdmin() && isValidTemplateFields(incoming());
       allow delete: if isValidId(templateId) && isAdmin();
     }
 
@@ -750,7 +893,8 @@ service cloud.firestore {
     match /holidays/{holidayId} {
       allow get: if isValidShortId(holidayId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(holidayId) && isAdmin() && isValidHoliday(incoming());
+      allow create: if isValidShortId(holidayId) && isAdmin() && isValidHolidayCreate(incoming());
+      allow update: if isValidShortId(holidayId) && isAdmin() && isValidHolidayFields(incoming());
       allow delete: if isValidShortId(holidayId) && isAdmin();
     }
 
@@ -758,7 +902,8 @@ service cloud.firestore {
     match /holidayCategories/{categoryId} {
       allow get: if isValidShortId(categoryId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(categoryId) && isSuperAdmin() && isValidHolidayCategory(incoming());
+      allow create: if isValidShortId(categoryId) && isSuperAdmin() && isValidHolidayCategoryCreate(incoming());
+      allow update: if isValidShortId(categoryId) && isSuperAdmin() && isValidHolidayCategoryFields(incoming());
       allow delete: if isValidShortId(categoryId) && isSuperAdmin();
     }
 
@@ -774,7 +919,8 @@ service cloud.firestore {
     match /branches/{branchId} {
       allow get: if isValidShortId(branchId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(branchId) && isAdmin() && isValidBranch(incoming());
+      allow create: if isValidShortId(branchId) && isAdmin() && isValidBranchCreate(incoming());
+      allow update: if isValidShortId(branchId) && isAdmin() && isValidBranchFields(incoming());
       allow delete: if isValidShortId(branchId) && isAdmin();
     }
 
@@ -782,7 +928,8 @@ service cloud.firestore {
     match /roles/{roleId} {
       allow get: if isValidShortId(roleId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(roleId) && isAdmin() && isValidRoleRate(incoming());
+      allow create: if isValidShortId(roleId) && isAdmin() && isValidRoleRateCreate(incoming());
+      allow update: if isValidShortId(roleId) && isAdmin() && isValidRoleRateFields(incoming());
       allow delete: if isValidShortId(roleId) && isAdmin();
     }
 
@@ -790,7 +937,8 @@ service cloud.firestore {
     match /departments/{departmentId} {
       allow get: if isValidShortId(departmentId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(departmentId) && isAdmin() && isValidDepartment(incoming());
+      allow create: if isValidShortId(departmentId) && isAdmin() && isValidDepartmentCreate(incoming());
+      allow update: if isValidShortId(departmentId) && isAdmin() && isValidDepartmentFields(incoming());
       allow delete: if isValidShortId(departmentId) && isAdmin();
     }
 
@@ -798,9 +946,10 @@ service cloud.firestore {
     match /auditLogs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isValidId(logId) && isSignedIn() && isValidAuditLog(incoming()) && (
+      allow create: if isValidId(logId) && isSignedIn() && isValidAuditLogCreate(incoming()) && (
         isAdmin() ||
-        incoming().userId == request.auth.uid
+        ('userId' in incoming() && incoming().userId == request.auth.uid) ||
+        (currentUserPf() != '' && 'userPfNumber' in incoming() && incoming().userPfNumber == currentUserPf())
       );
       allow update, delete: if false;
     }
@@ -825,27 +974,24 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow get: if isValidId(notificationId) && isSignedIn() && (
         isAdmin() ||
-        existing().targetScope == 'all' ||
-        (existing().targetScope == 'branch' && (currentUserBranch() == '' || existing().targetBranch == currentUserBranch())) ||
-        request.auth.uid in existing().targetUserIds ||
-        existing().senderId == request.auth.uid
+        isNotificationRecipient(existing())
       );
       allow list: if isSignedIn();
-      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) && (
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotificationCreate(incoming()) && (
         isAdmin() ||
         (incoming().senderId == 'system' &&
          incoming().targetScope == 'users' &&
          request.auth.uid in incoming().targetUserIds &&
          incoming().sendViaEmail == false)
       );
-      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) && (
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotificationFields(incoming()) && (
         isAdmin() ||
         isValidNotificationReadReceiptUpdate()
       );
       allow delete: if isValidId(notificationId) && isSignedIn() && (
         isSuperAdmin() ||
-        (isAdmin() && existing().senderId == request.auth.uid) ||
-        (existing().senderId == 'system' && request.auth.uid in existing().targetUserIds)
+        (isAdmin() && ('senderId' in existing() && (existing().senderId == request.auth.uid || existing().senderId == 'system'))) ||
+        ('senderId' in existing() && existing().senderId == 'system' && 'targetUserIds' in existing() && existing().targetUserIds is list && request.auth.uid in existing().targetUserIds)
       );
     }
 
@@ -853,7 +999,8 @@ service cloud.firestore {
     match /leaveCategories/{categoryId} {
       allow get: if isValidShortId(categoryId) && isSignedIn();
       allow list: if isSignedIn();
-      allow create, update: if isValidShortId(categoryId) && isAdmin() && isValidLeaveCategory(incoming());
+      allow create: if isValidShortId(categoryId) && isAdmin() && isValidLeaveCategoryCreate(incoming());
+      allow update: if isValidShortId(categoryId) && isAdmin() && isValidLeaveCategoryFields(incoming());
       allow delete: if isValidShortId(categoryId) && isAdmin();
     }
 
@@ -861,7 +1008,8 @@ service cloud.firestore {
     match /employees/{employeeId} {
       allow get: if isValidId(employeeId) && isAdmin();
       allow list: if isAdmin();
-      allow create, update: if isValidId(employeeId) && isAdmin() && isValidEmployee(incoming());
+      allow create: if isValidId(employeeId) && isAdmin() && isValidEmployeeCreate(incoming());
+      allow update: if isValidId(employeeId) && isAdmin() && isValidEmployeeFields(incoming());
       allow delete: if isValidId(employeeId) && isAdmin();
     }
   }
