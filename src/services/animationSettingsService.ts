@@ -686,18 +686,17 @@ export async function saveScreenAnimationSettings(
     ...(normalized.updatedBy ? { updatedBy: normalized.updatedBy } : {}),
   };
 
-  writeCache(payload);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent<ScreenAnimationSettings>(PERSISTED_EVENT_NAME, {
-        detail: payload,
-      })
-    );
-  }
-  broadcastAnimationPreview(null);
-
   try {
     await setDoc(doc(db, CONFIG_COLLECTION, CONFIG_DOC_ID), payload);
+    writeCache(payload);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<ScreenAnimationSettings>(PERSISTED_EVENT_NAME, {
+          detail: payload,
+        })
+      );
+    }
+    broadcastAnimationPreview(null);
     return payload;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
