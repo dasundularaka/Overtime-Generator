@@ -523,8 +523,8 @@ export interface SnowAnimationConfig {
   style: SnowStyle;
   transparency: number;
   intervalSeconds: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface FireworksAnimationConfig {
@@ -535,8 +535,8 @@ export interface FireworksAnimationConfig {
   transparency: number;
   color: string;
   intervalSeconds: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface LampAnimationConfig {
@@ -547,8 +547,8 @@ export interface LampAnimationConfig {
   transparency: number;
   color: string;
   intervalSeconds: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface HeartsAnimationConfig {
@@ -559,8 +559,8 @@ export interface HeartsAnimationConfig {
   color: string;
   transparency: number;
   intervalSeconds: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface SweetsAnimationConfig {
@@ -570,8 +570,8 @@ export interface SweetsAnimationConfig {
   style: SweetsStyle;
   transparency: number;
   intervalSeconds: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface WatermarkAnimationConfig {
@@ -582,8 +582,8 @@ export interface WatermarkAnimationConfig {
   size: number;
   speed: number;
   transparency: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export interface LanternsAnimationConfig {
@@ -594,8 +594,8 @@ export interface LanternsAnimationConfig {
   color: string;
   transparency: number;
   count: number;
-  durationSeconds?: number;
-  enabledAt?: string;
+  startAt?: string;
+  endAt?: string;
 }
 
 export type ScreenAnimationKey =

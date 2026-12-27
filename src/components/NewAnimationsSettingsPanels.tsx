@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Clock, Flame, Heart, Sparkles, Type } from 'lucide-react';
+import React, { useState } from 'react';
+import { Calendar, Check, Flame, Heart, Sparkles, Type, X } from 'lucide-react';
 import {
   HeartsStyle,
   LanternStyle,
@@ -7,10 +7,8 @@ import {
   SweetsStyle,
   WatermarkStyle,
 } from '../types';
-import {
-  ANIMATION_DURATION_PRESETS,
-  AnimationDurationControl,
-} from './AnimationDurationControl';
+import { dateTimeLocalValueToIso } from '../services/animationSettingsService';
+import { AnimationDurationControl } from './AnimationDurationControl';
 
 interface AnimationPanelProps {
   settings: ScreenAnimationSettings;
@@ -19,32 +17,98 @@ interface AnimationPanelProps {
     updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings,
     statusLabel?: string
   ) => Promise<void> | void;
-  restartTimer: (key: keyof Pick<ScreenAnimationSettings, 'snow' | 'fireworks' | 'lamp' | 'hearts' | 'sweets' | 'watermark' | 'lanterns'>) => void;
 }
 
 export const GlobalAnimationDurationBar: React.FC<{
-  onApplyToAll: (seconds: number) => void;
+  onApplyToAll: (schedule: { startAt?: string; endAt?: string }) => void;
 }> = ({ onApplyToAll }) => {
+  const [globalStart, setGlobalStart] = useState('');
+  const [globalEnd, setGlobalEnd] = useState('');
+  const [rangeError, setRangeError] = useState<string | null>(null);
+
+  const handleApply = () => {
+    const startAt = dateTimeLocalValueToIso(globalStart);
+    const endAt = dateTimeLocalValueToIso(globalEnd);
+    if (startAt && endAt && Date.parse(endAt) <= Date.parse(startAt)) {
+      setRangeError('End date & time must be after Start date & time.');
+      return;
+    }
+    setRangeError(null);
+    onApplyToAll({ startAt, endAt });
+  };
+
+  const handleClear = () => {
+    setGlobalStart('');
+    setGlobalEnd('');
+    setRangeError(null);
+    onApplyToAll({ startAt: undefined, endAt: undefined });
+  };
+
   return (
-    <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-      <div className="flex items-center gap-2 min-w-0">
-        <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+    <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white space-y-2.5">
+      <div className="flex items-center gap-2">
+        <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
         <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
-          Set Duration for All Animations:
+          Set Start &amp; End Schedule for All Animations
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {ANIMATION_DURATION_PRESETS.map((p) => (
-          <button
-            key={p.seconds}
-            type="button"
-            onClick={() => onApplyToAll(p.seconds)}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-300 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
+        <div className="space-y-1">
+          <label
+            htmlFor="global-anim-start"
+            className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block"
           >
-            {p.label}
-          </button>
-        ))}
+            Start Date &amp; Time
+          </label>
+          <input
+            id="global-anim-start"
+            type="datetime-local"
+            value={globalStart}
+            onChange={(e) => {
+              setGlobalStart(e.target.value);
+              setRangeError(null);
+            }}
+            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="global-anim-end"
+            className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block"
+          >
+            End Date &amp; Time
+          </label>
+          <input
+            id="global-anim-end"
+            type="datetime-local"
+            value={globalEnd}
+            min={globalStart || undefined}
+            onChange={(e) => {
+              setGlobalEnd(e.target.value);
+              setRangeError(null);
+            }}
+            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={handleApply}
+          className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+        >
+          Apply to All
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="h-9 px-3 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+        >
+          <X className="w-3.5 h-3.5" />
+          <span>Clear All</span>
+        </button>
       </div>
+      {rangeError && (
+        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{rangeError}</p>
+      )}
     </div>
   );
 };
@@ -54,7 +118,6 @@ export const HeartsAnimationPanel: React.FC<AnimationPanelProps> = ({
   settings,
   updateDraft,
   commitToggle,
-  restartTimer,
 }) => {
   const cfg = settings.hearts;
   return (
@@ -87,7 +150,6 @@ export const HeartsAnimationPanel: React.FC<AnimationPanelProps> = ({
                 hearts: {
                   ...prev.hearts,
                   enabled: nextEnabled,
-                  ...(nextEnabled ? { enabledAt: new Date().toISOString() } : {}),
                 },
               }),
               `Hearts falling animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
@@ -294,23 +356,22 @@ export const HeartsAnimationPanel: React.FC<AnimationPanelProps> = ({
         </div>
       </div>
 
-      {/* Duration */}
+      {/* Schedule */}
       <AnimationDurationControl
         idPrefix="hearts"
         enabled={cfg.enabled}
-        durationSeconds={cfg.durationSeconds}
-        enabledAt={cfg.enabledAt}
-        onChangeDuration={(sec) =>
+        startAt={cfg.startAt}
+        endAt={cfg.endAt}
+        onChangeSchedule={({ startAt, endAt }) =>
           updateDraft((p) => ({
             ...p,
             hearts: {
               ...p.hearts,
-              durationSeconds: sec,
-              ...(p.hearts.enabled && sec > 0 ? { enabledAt: new Date().toISOString() } : {}),
+              startAt,
+              endAt,
             },
           }))
         }
-        onRestartTimer={() => restartTimer('hearts')}
       />
     </div>
   );
@@ -321,7 +382,6 @@ export const SweetsAnimationPanel: React.FC<AnimationPanelProps> = ({
   settings,
   updateDraft,
   commitToggle,
-  restartTimer,
 }) => {
   const cfg = settings.sweets;
   return (
@@ -353,7 +413,6 @@ export const SweetsAnimationPanel: React.FC<AnimationPanelProps> = ({
                 sweets: {
                   ...prev.sweets,
                   enabled: nextEnabled,
-                  ...(nextEnabled ? { enabledAt: new Date().toISOString() } : {}),
                 },
               }),
               `Traditional sweets animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
@@ -514,19 +573,18 @@ export const SweetsAnimationPanel: React.FC<AnimationPanelProps> = ({
       <AnimationDurationControl
         idPrefix="sweets"
         enabled={cfg.enabled}
-        durationSeconds={cfg.durationSeconds}
-        enabledAt={cfg.enabledAt}
-        onChangeDuration={(sec) =>
+        startAt={cfg.startAt}
+        endAt={cfg.endAt}
+        onChangeSchedule={({ startAt, endAt }) =>
           updateDraft((p) => ({
             ...p,
             sweets: {
               ...p.sweets,
-              durationSeconds: sec,
-              ...(p.sweets.enabled && sec > 0 ? { enabledAt: new Date().toISOString() } : {}),
+              startAt,
+              endAt,
             },
           }))
         }
-        onRestartTimer={() => restartTimer('sweets')}
       />
     </div>
   );
@@ -537,7 +595,6 @@ export const WatermarkAnimationPanel: React.FC<AnimationPanelProps> = ({
   settings,
   updateDraft,
   commitToggle,
-  restartTimer,
 }) => {
   const cfg = settings.watermark;
   return (
@@ -569,7 +626,6 @@ export const WatermarkAnimationPanel: React.FC<AnimationPanelProps> = ({
                 watermark: {
                   ...prev.watermark,
                   enabled: nextEnabled,
-                  ...(nextEnabled ? { enabledAt: new Date().toISOString() } : {}),
                 },
               }),
               `Watermark banner ${nextEnabled ? 'enabled' : 'turned off'} globally.`
@@ -787,19 +843,18 @@ export const WatermarkAnimationPanel: React.FC<AnimationPanelProps> = ({
       <AnimationDurationControl
         idPrefix="watermark"
         enabled={cfg.enabled}
-        durationSeconds={cfg.durationSeconds}
-        enabledAt={cfg.enabledAt}
-        onChangeDuration={(sec) =>
+        startAt={cfg.startAt}
+        endAt={cfg.endAt}
+        onChangeSchedule={({ startAt, endAt }) =>
           updateDraft((p) => ({
             ...p,
             watermark: {
               ...p.watermark,
-              durationSeconds: sec,
-              ...(p.watermark.enabled && sec > 0 ? { enabledAt: new Date().toISOString() } : {}),
+              startAt,
+              endAt,
             },
           }))
         }
-        onRestartTimer={() => restartTimer('watermark')}
       />
     </div>
   );
@@ -810,7 +865,6 @@ export const LanternsAnimationPanel: React.FC<AnimationPanelProps> = ({
   settings,
   updateDraft,
   commitToggle,
-  restartTimer,
 }) => {
   const cfg = settings.lanterns;
   return (
@@ -842,7 +896,6 @@ export const LanternsAnimationPanel: React.FC<AnimationPanelProps> = ({
                 lanterns: {
                   ...prev.lanterns,
                   enabled: nextEnabled,
-                  ...(nextEnabled ? { enabledAt: new Date().toISOString() } : {}),
                 },
               }),
               `Floating lanterns animation ${nextEnabled ? 'enabled' : 'turned off'} globally.`
@@ -1050,19 +1103,18 @@ export const LanternsAnimationPanel: React.FC<AnimationPanelProps> = ({
       <AnimationDurationControl
         idPrefix="lanterns"
         enabled={cfg.enabled}
-        durationSeconds={cfg.durationSeconds}
-        enabledAt={cfg.enabledAt}
-        onChangeDuration={(sec) =>
+        startAt={cfg.startAt}
+        endAt={cfg.endAt}
+        onChangeSchedule={({ startAt, endAt }) =>
           updateDraft((p) => ({
             ...p,
             lanterns: {
               ...p.lanterns,
-              durationSeconds: sec,
-              ...(p.lanterns.enabled && sec > 0 ? { enabledAt: new Date().toISOString() } : {}),
+              startAt,
+              endAt,
             },
           }))
         }
-        onRestartTimer={() => restartTimer('lanterns')}
       />
     </div>
   );

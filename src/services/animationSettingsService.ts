@@ -96,7 +96,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     style: 'snowflake',
     transparency: 0.72,
     intervalSeconds: 0,
-    durationSeconds: 0,
   },
   fireworks: {
     enabled: false,
@@ -106,7 +105,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     transparency: 0.8,
     color: 'multicolor',
     intervalSeconds: 4,
-    durationSeconds: 0,
   },
   lamp: {
     enabled: false,
@@ -116,7 +114,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     transparency: 0.92,
     color: '#F59E0B',
     intervalSeconds: 0,
-    durationSeconds: 0,
   },
   hearts: {
     enabled: false,
@@ -126,7 +123,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     color: 'multicolor',
     transparency: 0.82,
     intervalSeconds: 0,
-    durationSeconds: 0,
   },
   sweets: {
     enabled: false,
@@ -135,7 +131,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     style: 'mixed',
     transparency: 0.9,
     intervalSeconds: 0,
-    durationSeconds: 0,
   },
   watermark: {
     enabled: false,
@@ -145,7 +140,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     size: 1.0,
     speed: 1.0,
     transparency: 0.16,
-    durationSeconds: 0,
   },
   lanterns: {
     enabled: false,
@@ -155,7 +149,6 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     color: 'multicolor',
     transparency: 0.9,
     count: 10,
-    durationSeconds: 0,
   },
   updatedAt: '',
 };
@@ -183,60 +176,83 @@ function sanitizeColor(val: unknown, fallback: string): string {
   return trimmed;
 }
 
-function normalizeEnabledAt(val: unknown): string | undefined {
+function normalizeIsoDateTime(val: unknown): string | undefined {
   if (typeof val !== 'string') return undefined;
   const trimmed = val.trim().slice(0, 64);
   if (!trimmed) return undefined;
   const parsed = Date.parse(trimmed);
   if (Number.isNaN(parsed)) return undefined;
-  return trimmed;
+  return new Date(parsed).toISOString();
 }
 
-export function formatAnimationDuration(seconds?: number): string {
-  const s = Math.max(0, Math.round(Number(seconds) || 0));
-  if (s === 0) return 'Always On';
-  const hrs = Math.floor(s / 3600);
-  const mins = Math.floor((s % 3600) / 60);
-  const secs = s % 60;
-  const parts: string[] = [];
-  if (hrs > 0) parts.push(`${hrs}h`);
-  if (mins > 0) parts.push(`${mins}m`);
-  if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);
-  return parts.join(' ');
+export function isoToDateTimeLocalValue(iso?: string): string {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function formatCountdownClock(seconds: number): string {
-  const total = Math.max(0, Math.ceil(seconds));
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+export function dateTimeLocalValueToIso(localVal: string): string | undefined {
+  const trimmed = (localVal || '').trim();
+  if (!trimmed) return undefined;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString();
+}
+
+export function formatScheduleDateTime(iso?: string): string {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+  try {
+    return new Date(ms).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
   }
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function getAnimationRemainingSeconds(
-  cfg: { enabled: boolean; durationSeconds?: number; enabledAt?: string },
+export function formatScheduleSummary(startAt?: string, endAt?: string): string {
+  if (!startAt && !endAt) return 'Always On (no start/end limit)';
+  if (startAt && endAt) {
+    return `${formatScheduleDateTime(startAt)} → ${formatScheduleDateTime(endAt)}`;
+  }
+  if (startAt) return `From ${formatScheduleDateTime(startAt)}`;
+  return `Until ${formatScheduleDateTime(endAt)}`;
+}
+
+export type AnimationScheduleState = 'off' | 'always' | 'scheduled' | 'active' | 'ended' | 'invalid';
+
+export function getAnimationScheduleState(
+  cfg: { enabled: boolean; startAt?: string; endAt?: string },
   nowMs: number = Date.now()
-): number | null {
-  if (!cfg.enabled) return 0;
-  const duration = Math.max(0, Number(cfg.durationSeconds) || 0);
-  if (duration <= 0) return null; // continuous
-  if (!cfg.enabledAt) return duration;
-  const startMs = Date.parse(cfg.enabledAt);
-  if (Number.isNaN(startMs)) return duration;
-  const elapsedSec = Math.max(0, (nowMs - startMs) / 1000);
-  return Math.max(0, duration - elapsedSec);
+): AnimationScheduleState {
+  if (!cfg.enabled) return 'off';
+  const startMs = cfg.startAt ? Date.parse(cfg.startAt) : NaN;
+  const endMs = cfg.endAt ? Date.parse(cfg.endAt) : NaN;
+  const hasStart = !Number.isNaN(startMs);
+  const hasEnd = !Number.isNaN(endMs);
+
+  if (hasStart && hasEnd && endMs <= startMs) return 'invalid';
+  if (!hasStart && !hasEnd) return 'always';
+  if (hasStart && nowMs < startMs) return 'scheduled';
+  if (hasEnd && nowMs >= endMs) return 'ended';
+  return 'active';
 }
 
-export function isAnimationActiveByDuration(
-  cfg: { enabled: boolean; durationSeconds?: number; enabledAt?: string },
+export function isAnimationActiveBySchedule(
+  cfg: { enabled: boolean; startAt?: string; endAt?: string },
   nowMs: number = Date.now()
 ): boolean {
-  if (!cfg.enabled) return false;
-  const rem = getAnimationRemainingSeconds(cfg, nowMs);
-  return rem === null || rem > 0;
+  const state = getAnimationScheduleState(cfg, nowMs);
+  return state === 'always' || state === 'active';
 }
 
 export function normalizeScreenAnimationSettings(
@@ -250,13 +266,14 @@ export function normalizeScreenAnimationSettings(
   const rawWatermark = (raw?.watermark || {}) as Partial<WatermarkAnimationConfig>;
   const rawLanterns = (raw?.lanterns || {}) as Partial<LanternsAnimationConfig>;
 
-  const snowEnabledAt = normalizeEnabledAt(rawSnow.enabledAt);
-  const fireworksEnabledAt = normalizeEnabledAt(rawFireworks.enabledAt);
-  const lampEnabledAt = normalizeEnabledAt(rawLamp.enabledAt);
-  const heartsEnabledAt = normalizeEnabledAt(rawHearts.enabledAt);
-  const sweetsEnabledAt = normalizeEnabledAt(rawSweets.enabledAt);
-  const watermarkEnabledAt = normalizeEnabledAt(rawWatermark.enabledAt);
-  const lanternsEnabledAt = normalizeEnabledAt(rawLanterns.enabledAt);
+  const scheduleFields = (item: { startAt?: unknown; endAt?: unknown }) => {
+    const startAt = normalizeIsoDateTime(item.startAt);
+    const endAt = normalizeIsoDateTime(item.endAt);
+    return {
+      ...(startAt ? { startAt } : {}),
+      ...(endAt ? { endAt } : {}),
+    };
+  };
 
   return {
     id: CONFIG_DOC_ID,
@@ -280,8 +297,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.snow.intervalSeconds,
         0
       ),
-      durationSeconds: clamp(rawSnow.durationSeconds, 0, 86400, 0, 0),
-      ...(snowEnabledAt ? { enabledAt: snowEnabledAt } : {}),
+      ...scheduleFields(rawSnow),
     },
     fireworks: {
       enabled:
@@ -307,8 +323,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.fireworks.intervalSeconds,
         0
       ),
-      durationSeconds: clamp(rawFireworks.durationSeconds, 0, 86400, 0, 0),
-      ...(fireworksEnabledAt ? { enabledAt: fireworksEnabledAt } : {}),
+      ...scheduleFields(rawFireworks),
     },
     lamp: {
       enabled:
@@ -334,8 +349,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.lamp.intervalSeconds,
         0
       ),
-      durationSeconds: clamp(rawLamp.durationSeconds, 0, 86400, 0, 0),
-      ...(lampEnabledAt ? { enabledAt: lampEnabledAt } : {}),
+      ...scheduleFields(rawLamp),
     },
     hearts: {
       enabled:
@@ -361,8 +375,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.intervalSeconds,
         0
       ),
-      durationSeconds: clamp(rawHearts.durationSeconds, 0, 86400, 0, 0),
-      ...(heartsEnabledAt ? { enabledAt: heartsEnabledAt } : {}),
+      ...scheduleFields(rawHearts),
     },
     sweets: {
       enabled:
@@ -387,8 +400,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.intervalSeconds,
         0
       ),
-      durationSeconds: clamp(rawSweets.durationSeconds, 0, 86400, 0, 0),
-      ...(sweetsEnabledAt ? { enabledAt: sweetsEnabledAt } : {}),
+      ...scheduleFields(rawSweets),
     },
     watermark: {
       enabled:
@@ -411,8 +423,7 @@ export function normalizeScreenAnimationSettings(
         0.85,
         DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.transparency
       ),
-      durationSeconds: clamp(rawWatermark.durationSeconds, 0, 86400, 0, 0),
-      ...(watermarkEnabledAt ? { enabledAt: watermarkEnabledAt } : {}),
+      ...scheduleFields(rawWatermark),
     },
     lanterns: {
       enabled:
@@ -432,8 +443,7 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.transparency
       ),
       count: clamp(rawLanterns.count, 3, 20, DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.count, 0),
-      durationSeconds: clamp(rawLanterns.durationSeconds, 0, 86400, 0, 0),
-      ...(lanternsEnabledAt ? { enabledAt: lanternsEnabledAt } : {}),
+      ...scheduleFields(rawLanterns),
     },
     updatedAt: typeof raw?.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : '',
     ...(typeof raw?.updatedBy === 'string' && raw.updatedBy.trim()

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getCachedAnimationSettings,
-  isAnimationActiveByDuration,
+  isAnimationActiveBySchedule,
   subscribeToScreenAnimationSettings,
 } from '../services/animationSettingsService';
 import {
@@ -412,7 +412,7 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
   const [lampIntervalActive, setLampIntervalActive] = useState(true);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const hasTimedEnabledAnimation = useMemo(() => {
+  const hasScheduledEnabledAnimation = useMemo(() => {
     const items = [
       config.snow,
       config.fireworks,
@@ -422,27 +422,27 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
       config.watermark,
       config.lanterns,
     ];
-    return items.some((item) => item?.enabled && (Number(item.durationSeconds) || 0) > 0);
+    return items.some((item) => item?.enabled && (Boolean(item.startAt) || Boolean(item.endAt)));
   }, [config]);
 
   useEffect(() => {
-    if (suppressed || !hasTimedEnabledAnimation) return;
+    if (suppressed || !hasScheduledEnabledAnimation) return;
     setNowMs(Date.now());
     const timer = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, [suppressed, hasTimedEnabledAnimation]);
+  }, [suppressed, hasScheduledEnabledAnimation]);
 
   const activeFlags = useMemo(
     () => ({
-      snow: !suppressed && isAnimationActiveByDuration(config.snow, nowMs),
-      fireworks: !suppressed && isAnimationActiveByDuration(config.fireworks, nowMs),
-      lamp: !suppressed && isAnimationActiveByDuration(config.lamp, nowMs),
-      hearts: !suppressed && isAnimationActiveByDuration(config.hearts, nowMs),
-      sweets: !suppressed && isAnimationActiveByDuration(config.sweets, nowMs),
-      watermark: !suppressed && isAnimationActiveByDuration(config.watermark, nowMs),
-      lanterns: !suppressed && isAnimationActiveByDuration(config.lanterns, nowMs),
+      snow: !suppressed && isAnimationActiveBySchedule(config.snow, nowMs),
+      fireworks: !suppressed && isAnimationActiveBySchedule(config.fireworks, nowMs),
+      lamp: !suppressed && isAnimationActiveBySchedule(config.lamp, nowMs),
+      hearts: !suppressed && isAnimationActiveBySchedule(config.hearts, nowMs),
+      sweets: !suppressed && isAnimationActiveBySchedule(config.sweets, nowMs),
+      watermark: !suppressed && isAnimationActiveBySchedule(config.watermark, nowMs),
+      lanterns: !suppressed && isAnimationActiveBySchedule(config.lanterns, nowMs),
     }),
     [config, nowMs, suppressed]
   );

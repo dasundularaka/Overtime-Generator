@@ -1,175 +1,189 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, RotateCcw } from 'lucide-react';
+import { Calendar, X } from 'lucide-react';
 import {
-  formatAnimationDuration,
-  formatCountdownClock,
-  getAnimationRemainingSeconds,
+  dateTimeLocalValueToIso,
+  formatScheduleDateTime,
+  getAnimationScheduleState,
+  isoToDateTimeLocalValue,
 } from '../services/animationSettingsService';
-
-export const ANIMATION_DURATION_PRESETS: Array<{ label: string; seconds: number }> = [
-  { label: 'Always On', seconds: 0 },
-  { label: '10s', seconds: 10 },
-  { label: '30s', seconds: 30 },
-  { label: '1m', seconds: 60 },
-  { label: '2m', seconds: 120 },
-  { label: '5m', seconds: 300 },
-  { label: '15m', seconds: 900 },
-  { label: '30m', seconds: 1800 },
-  { label: '1h', seconds: 3600 },
-];
 
 interface AnimationDurationControlProps {
   idPrefix: string;
   label?: string;
   description?: string;
   enabled: boolean;
-  durationSeconds?: number;
-  enabledAt?: string;
-  onChangeDuration: (seconds: number) => void;
-  onRestartTimer?: () => void;
+  startAt?: string;
+  endAt?: string;
+  onChangeSchedule: (next: { startAt?: string; endAt?: string }) => void;
 }
 
 export const AnimationDurationControl: React.FC<AnimationDurationControlProps> = ({
   idPrefix,
-  label = 'Display Duration',
-  description = 'Automatically stop this animation after a set duration, or leave Always On.',
+  label = 'Start & End Schedule',
+  description = 'Choose optional Start and End dates & times. Leave blank to keep Always On.',
   enabled,
-  durationSeconds = 0,
-  enabledAt,
-  onChangeDuration,
-  onRestartTimer,
+  startAt,
+  endAt,
+  onChangeSchedule,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const safeDuration = Math.max(0, Math.min(86400, Math.round(Number(durationSeconds) || 0)));
+  const hasSchedule = Boolean(startAt || endAt);
 
   useEffect(() => {
-    if (!enabled || safeDuration <= 0) return;
+    if (!enabled || !hasSchedule) return;
     setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    const t = setInterval(() => setNowMs(Date.now()), 10000);
     return () => clearInterval(t);
-  }, [enabled, safeDuration, enabledAt]);
+  }, [enabled, hasSchedule, startAt, endAt]);
 
-  const remaining = enabled
-    ? getAnimationRemainingSeconds({ enabled, durationSeconds: safeDuration, enabledAt }, nowMs)
-    : 0;
-  const isExpired = enabled && safeDuration > 0 && remaining !== null && remaining <= 0;
+  const state = getAnimationScheduleState({ enabled, startAt, endAt }, nowMs);
+  const isInvalidOrder = Boolean(
+    startAt &&
+      endAt &&
+      !Number.isNaN(Date.parse(startAt)) &&
+      !Number.isNaN(Date.parse(endAt)) &&
+      Date.parse(endAt) <= Date.parse(startAt)
+  );
 
-  const hrs = Math.floor(safeDuration / 3600);
-  const mins = Math.floor((safeDuration % 3600) / 60);
-  const secs = safeDuration % 60;
+  const statusMeta = (() => {
+    if (isInvalidOrder) {
+      return {
+        text: 'End date & time must be after Start date & time.',
+        className: 'text-rose-600 dark:text-rose-400',
+      };
+    }
+    if (!hasSchedule) {
+      return {
+        text: enabled ? 'Always On (no schedule limit)' : 'No schedule set — Always On when enabled',
+        className: 'text-slate-500 dark:text-slate-400',
+      };
+    }
+    if (!enabled) {
+      return {
+        text: `Disabled · ${startAt ? `Starts ${formatScheduleDateTime(startAt)}` : 'Starts immediately'}${
+          endAt ? ` · Ends ${formatScheduleDateTime(endAt)}` : ''
+        }`,
+        className: 'text-slate-500 dark:text-slate-400',
+      };
+    }
+    if (state === 'scheduled') {
+      return {
+        text: `Scheduled — starts ${formatScheduleDateTime(startAt)}`,
+        className: 'text-indigo-600 dark:text-indigo-400',
+      };
+    }
+    if (state === 'ended') {
+      return {
+        text: `Ended on ${formatScheduleDateTime(endAt)}`,
+        className: 'text-amber-600 dark:text-amber-400',
+      };
+    }
+    return {
+      text: endAt
+        ? `Active now · ends ${formatScheduleDateTime(endAt)}`
+        : `Active now · started ${formatScheduleDateTime(startAt)}`,
+      className: 'text-emerald-600 dark:text-emerald-400',
+    };
+  })();
 
-  const setHms = (h: number, m: number, s: number) => {
-    const clampedH = Math.max(0, Math.min(24, Math.floor(Number.isFinite(h) ? h : 0)));
-    const clampedM = Math.max(0, Math.min(59, Math.floor(Number.isFinite(m) ? m : 0)));
-    const clampedS = Math.max(0, Math.min(59, Math.floor(Number.isFinite(s) ? s : 0)));
-    const total = Math.min(86400, clampedH * 3600 + clampedM * 60 + clampedS);
-    onChangeDuration(total);
-  };
+  const startLocal = isoToDateTimeLocalValue(startAt);
+  const endLocal = isoToDateTimeLocalValue(endAt);
 
   return (
     <div className="px-5 py-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start">
       <div className="md:col-span-5 space-y-1">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
-          <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <span>{label}</span>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">
           {description}
         </p>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span
-            className={`text-[11px] font-mono font-semibold tabular-nums ${
-              isExpired
-                ? 'text-amber-600 dark:text-amber-400'
-                : enabled && safeDuration > 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {safeDuration === 0
-              ? 'Always On'
-              : !enabled
-              ? `Runs for ${formatAnimationDuration(safeDuration)} when enabled`
-              : isExpired
-              ? 'Timer completed'
-              : `Remaining: ${formatCountdownClock(remaining ?? safeDuration)}`}
+        <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className={`text-[11px] font-semibold ${statusMeta.className}`}>
+            {statusMeta.text}
           </span>
-          {enabled && safeDuration > 0 && onRestartTimer && (
+          {hasSchedule && (
             <button
               type="button"
-              onClick={onRestartTimer}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              onClick={() => onChangeSchedule({ startAt: undefined, endAt: undefined })}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" />
-              <span>{isExpired ? 'Replay' : 'Restart timer'}</span>
+              <X className="w-3 h-3" />
+              <span>Clear</span>
             </button>
           )}
         </div>
       </div>
 
-      <div className="md:col-span-7 space-y-3">
-        {/* Preset buttons */}
-        <div className="flex flex-wrap gap-1.5">
-          {ANIMATION_DURATION_PRESETS.map((preset) => {
-            const active = safeDuration === preset.seconds;
-            return (
+      <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`${idPrefix}-start-at`}
+              className="text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Start Date &amp; Time
+            </label>
+            {startAt && (
               <button
-                key={preset.seconds}
                 type="button"
-                onClick={() => onChangeDuration(preset.seconds)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-                  active
-                    ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hc-dark:bg-zinc-900 hc-dark:border-amber-300 hc-dark:text-amber-300 hc-light:border-black hc-light:text-black'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
+                onClick={() => onChangeSchedule({ startAt: undefined, endAt })}
+                className="text-[10px] font-semibold text-slate-400 hover:text-rose-500 cursor-pointer"
               >
-                {preset.label}
+                Clear
               </button>
-            );
-          })}
+            )}
+          </div>
+          <input
+            id={`${idPrefix}-start-at`}
+            type="datetime-local"
+            value={startLocal}
+            onChange={(e) =>
+              onChangeSchedule({
+                startAt: dateTimeLocalValueToIso(e.target.value),
+                endAt,
+              })
+            }
+            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+          />
         </div>
 
-        {/* Custom Hours / Minutes / Seconds inputs */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-0.5">
-            Custom:
-          </span>
-          <label className="inline-flex items-center gap-1">
-            <input
-              id={`${idPrefix}-dur-h`}
-              type="number"
-              min={0}
-              max={24}
-              value={hrs}
-              onChange={(e) => setHms(parseInt(e.target.value, 10) || 0, mins, secs)}
-              className="w-14 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-mono tabular-nums text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-            />
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">h</span>
-          </label>
-          <label className="inline-flex items-center gap-1">
-            <input
-              id={`${idPrefix}-dur-m`}
-              type="number"
-              min={0}
-              max={59}
-              value={mins}
-              onChange={(e) => setHms(hrs, parseInt(e.target.value, 10) || 0, secs)}
-              className="w-14 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-mono tabular-nums text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-            />
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">m</span>
-          </label>
-          <label className="inline-flex items-center gap-1">
-            <input
-              id={`${idPrefix}-dur-s`}
-              type="number"
-              min={0}
-              max={59}
-              value={secs}
-              onChange={(e) => setHms(hrs, mins, parseInt(e.target.value, 10) || 0)}
-              className="w-14 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-mono tabular-nums text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-            />
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">s</span>
-          </label>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`${idPrefix}-end-at`}
+              className="text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+            >
+              End Date &amp; Time
+            </label>
+            {endAt && (
+              <button
+                type="button"
+                onClick={() => onChangeSchedule({ startAt, endAt: undefined })}
+                className="text-[10px] font-semibold text-slate-400 hover:text-rose-500 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <input
+            id={`${idPrefix}-end-at`}
+            type="datetime-local"
+            value={endLocal}
+            min={startLocal || undefined}
+            onChange={(e) =>
+              onChangeSchedule({
+                startAt,
+                endAt: dateTimeLocalValueToIso(e.target.value),
+              })
+            }
+            className={`w-full h-9 rounded-xl border bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:ring-1 focus:outline-hidden ${
+              isInvalidOrder
+                ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-500'
+            }`}
+          />
         </div>
       </div>
     </div>

@@ -533,13 +533,15 @@ service cloud.firestore {
 
     function isValidAnimationDuration(cfg) {
       return (!('durationSeconds' in cfg) || ((cfg.durationSeconds is int || cfg.durationSeconds is float) && cfg.durationSeconds >= 0 && cfg.durationSeconds <= 86400))
-        && (!('enabledAt' in cfg) || (cfg.enabledAt is string && cfg.enabledAt.size() <= 64));
+        && (!('enabledAt' in cfg) || (cfg.enabledAt is string && cfg.enabledAt.size() <= 64))
+        && (!('startAt' in cfg) || (cfg.startAt is string && cfg.startAt.size() <= 64))
+        && (!('endAt' in cfg) || (cfg.endAt is string && cfg.endAt.size() <= 64));
     }
 
     function isValidSnowConfig(s) {
       return s is map
         && s.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
-        && s.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && s.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && s.enabled is bool
         && (s.speed is int || s.speed is float) && s.speed >= 0.2 && s.speed <= 3.0
         && (s.size is int || s.size is float) && s.size >= 4 && s.size <= 24
@@ -552,7 +554,7 @@ service cloud.firestore {
     function isValidFireworksConfig(f) {
       return f is map
         && f.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
-        && f.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && f.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && f.enabled is bool
         && (f.speed is int || f.speed is float) && f.speed >= 0.3 && f.speed <= 2.5
         && (f.size is int || f.size is float) && f.size >= 0.5 && f.size <= 2.0
@@ -566,7 +568,7 @@ service cloud.firestore {
     function isValidLampConfig(l) {
       return l is map
         && l.keys().hasAll(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
-        && l.keys().hasOnly(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && l.keys().hasOnly(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && l.enabled is bool
         && (l.brightness is int || l.brightness is float) && l.brightness >= 0.2 && l.brightness <= 2.0
         && (l.size is int || l.size is float) && l.size >= 0.5 && l.size <= 2.0
@@ -580,7 +582,7 @@ service cloud.firestore {
     function isValidHeartsConfig(h) {
       return h is map
         && h.keys().hasAll(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'intervalSeconds'])
-        && h.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && h.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && h.enabled is bool
         && (h.speed is int || h.speed is float) && h.speed >= 0.2 && h.speed <= 3.0
         && (h.size is int || h.size is float) && h.size >= 8 && h.size <= 36
@@ -594,7 +596,7 @@ service cloud.firestore {
     function isValidSweetsConfig(sw) {
       return sw is map
         && sw.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
-        && sw.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && sw.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && sw.enabled is bool
         && (sw.speed is int || sw.speed is float) && sw.speed >= 0.2 && sw.speed <= 3.0
         && (sw.size is int || sw.size is float) && sw.size >= 12 && sw.size <= 42
@@ -607,7 +609,7 @@ service cloud.firestore {
     function isValidWatermarkConfig(w) {
       return w is map
         && w.keys().hasAll(['enabled', 'text', 'style', 'color', 'size', 'speed', 'transparency'])
-        && w.keys().hasOnly(['enabled', 'text', 'style', 'color', 'size', 'speed', 'transparency', 'durationSeconds', 'enabledAt'])
+        && w.keys().hasOnly(['enabled', 'text', 'style', 'color', 'size', 'speed', 'transparency', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && w.enabled is bool
         && w.text is string && w.text.size() <= 80
         && w.style in ['diagonal', 'marquee', 'center', 'corners']
@@ -621,7 +623,7 @@ service cloud.firestore {
     function isValidLanternsConfig(lt) {
       return lt is map
         && lt.keys().hasAll(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'count'])
-        && lt.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'count', 'durationSeconds', 'enabledAt'])
+        && lt.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'count', 'durationSeconds', 'enabledAt', 'startAt', 'endAt'])
         && lt.enabled is bool
         && (lt.speed is int || lt.speed is float) && lt.speed >= 0.2 && lt.speed <= 3.0
         && (lt.size is int || lt.size is float) && lt.size >= 0.6 && lt.size <= 2.0

@@ -152,7 +152,7 @@ import {
   ALL_ANIMATION_KEYS,
   broadcastAnimationPreview,
   DEFAULT_SCREEN_ANIMATION_SETTINGS,
-  formatAnimationDuration,
+  formatScheduleSummary,
   getCachedAnimationSettings,
   saveScreenAnimationSettings,
   subscribeToScreenAnimationSettings,
@@ -167,7 +167,6 @@ import {
   SweetsAnimationPanel,
   WatermarkAnimationPanel,
 } from './NewAnimationsSettingsPanels';
-import { ScreenAnimationKey } from '../types';
 import { getCallingName } from '../utils/userNameHelper';
 import { HIGH_CONTRAST_ACCENTS, useTheme } from '../context/ThemeContext';
 
@@ -410,31 +409,12 @@ export const SettingsPage: React.FC = () => {
     isAnimationDirtyRef.current = hasUnsavedAnimations;
   }, [hasUnsavedAnimations]);
 
-  const stampChangedAnimationTimers = (
-    prev: ScreenAnimationSettings,
-    next: ScreenAnimationSettings
-  ): ScreenAnimationSettings => {
-    const nowIso = new Date().toISOString();
-    const out: ScreenAnimationSettings = { ...next };
-    for (const key of ALL_ANIMATION_KEYS) {
-      const pItem = prev[key];
-      const nItem = next[key];
-      const turnedOn = !pItem.enabled && nItem.enabled;
-      const durationChangedWhileOn =
-        nItem.enabled && (pItem.durationSeconds || 0) !== (nItem.durationSeconds || 0);
-      if (turnedOn || durationChangedWhileOn) {
-        out[key] = { ...nItem, enabledAt: nowIso } as any;
-      }
-    }
-    return out;
-  };
-
   const updateAnimationDraft = (
     updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings
   ) => {
     setAnimationFeedback(null);
     setAnimationSettings((prev) => {
-      const next = stampChangedAnimationTimers(prev, updater(prev));
+      const next = updater(prev);
       broadcastAnimationPreview(next);
       return next;
     });
@@ -445,9 +425,8 @@ export const SettingsPage: React.FC = () => {
     setIsSavingAnimations(true);
     setAnimationFeedback(null);
     try {
-      const stamped = stampChangedAnimationTimers(savedAnimationSnapshot, animationSettings);
       const saved = await saveScreenAnimationSettings(
-        stamped,
+        animationSettings,
         userProfile?.name || currentUser?.email || 'Super Admin'
       );
       setAnimationSettings(saved);
@@ -517,7 +496,7 @@ export const SettingsPage: React.FC = () => {
     updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings,
     statusLabel?: string
   ) => {
-    const next = stampChangedAnimationTimers(animationSettings, updater(animationSettings));
+    const next = updater(animationSettings);
     setAnimationSettings(next);
     broadcastAnimationPreview(next);
     if (!isSuperAdmin) return;
@@ -548,30 +527,19 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleRestartAnimationTimer = (key: ScreenAnimationKey) => {
-    const nowIso = new Date().toISOString();
-    void commitAnimationToggle(
-      (prev) => ({
-        ...prev,
-        [key]: { ...prev[key], enabledAt: nowIso },
-      }),
-      `Restarted ${key} animation timer.`
-    );
-  };
-
-  const handleApplyGlobalAnimationDuration = (seconds: number) => {
-    const nowIso = new Date().toISOString();
+  const handleApplyGlobalAnimationSchedule = (schedule: { startAt?: string; endAt?: string }) => {
+    const summary = formatScheduleSummary(schedule.startAt, schedule.endAt);
     void commitAnimationToggle((prev) => {
       const next: ScreenAnimationSettings = { ...prev };
       for (const key of ALL_ANIMATION_KEYS) {
         next[key] = {
           ...prev[key],
-          durationSeconds: seconds,
-          ...(prev[key].enabled && seconds > 0 ? { enabledAt: nowIso } : {}),
+          startAt: schedule.startAt,
+          endAt: schedule.endAt,
         } as any;
       }
       return next;
-    }, `Set duration to ${formatAnimationDuration(seconds)} for all animations.`);
+    }, `Applied schedule (${summary}) to all animations.`);
   };
 
   const handleTurnOffAllAnimations = () => {
@@ -1670,31 +1638,31 @@ export const SettingsPage: React.FC = () => {
                   id: 'animations_snow',
                   title: 'Snow Raining',
                   description:
-                    'Control falling snow speed, flake size, crystal style, transparency, interval, and duration.',
+                    'Control falling snow speed, flake size, crystal style, transparency, interval, and schedule.',
                 },
                 {
                   id: 'animations_fireworks',
                   title: 'Fireworks Showing',
                   description:
-                    'Customize burst speed, scale, pattern style, color palette, transparency, interval, and duration.',
+                    'Customize burst speed, scale, pattern style, color palette, transparency, interval, and schedule.',
                 },
                 {
                   id: 'animations_lamp',
                   title: 'Lamp Shining',
                   description:
-                    'Tune lamp brightness, size, silhouette style, glow color, transparency, interval, and duration.',
+                    'Tune lamp brightness, size, silhouette style, glow color, transparency, interval, and schedule.',
                 },
                 {
                   id: 'animations_hearts',
                   title: 'Hearts Falling',
                   description:
-                    'Configure falling hearts style, colors, speed, size, transparency, interval, and duration.',
+                    'Configure falling hearts style, colors, speed, size, transparency, interval, and schedule.',
                 },
                 {
                   id: 'animations_sweets',
                   title: 'Traditional Sweets',
                   description:
-                    'Drop Konda Kevum, Kokis, and Aluwa sweets with custom speed, size, interval, and duration.',
+                    'Drop Konda Kevum, Kokis, and Aluwa sweets with custom speed, size, interval, and schedule.',
                 },
                 {
                   id: 'animations_watermark',
@@ -1706,7 +1674,7 @@ export const SettingsPage: React.FC = () => {
                   id: 'animations_lanterns',
                   title: 'Floating Lanterns',
                   description:
-                    'Release glowing Sky, Vesak Kooduwa, and Lotus lanterns with count, speed, colors, and duration.',
+                    'Release glowing Sky, Vesak Kooduwa, and Lotus lanterns with count, speed, colors, and schedule.',
                 },
               ],
             },
@@ -5291,7 +5259,7 @@ export const SettingsPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <GlobalAnimationDurationBar onApplyToAll={handleApplyGlobalAnimationDuration} />
+                <GlobalAnimationDurationBar onApplyToAll={handleApplyGlobalAnimationSchedule} />
               </>
             )}
 
@@ -5565,15 +5533,14 @@ export const SettingsPage: React.FC = () => {
                 <AnimationDurationControl
                   idPrefix="snow"
                   enabled={animationSettings.snow.enabled}
-                  durationSeconds={animationSettings.snow.durationSeconds}
-                  enabledAt={animationSettings.snow.enabledAt}
-                  onChangeDuration={(sec) =>
+                  startAt={animationSettings.snow.startAt}
+                  endAt={animationSettings.snow.endAt}
+                  onChangeSchedule={({ startAt, endAt }) =>
                     updateAnimationDraft((prev) => ({
                       ...prev,
-                      snow: { ...prev.snow, durationSeconds: sec },
+                      snow: { ...prev.snow, startAt, endAt },
                     }))
                   }
-                  onRestartTimer={() => handleRestartAnimationTimer('snow')}
                 />
               </div>
             )}
@@ -5944,15 +5911,14 @@ export const SettingsPage: React.FC = () => {
                 <AnimationDurationControl
                   idPrefix="fireworks"
                   enabled={animationSettings.fireworks.enabled}
-                  durationSeconds={animationSettings.fireworks.durationSeconds}
-                  enabledAt={animationSettings.fireworks.enabledAt}
-                  onChangeDuration={(sec) =>
+                  startAt={animationSettings.fireworks.startAt}
+                  endAt={animationSettings.fireworks.endAt}
+                  onChangeSchedule={({ startAt, endAt }) =>
                     updateAnimationDraft((prev) => ({
                       ...prev,
-                      fireworks: { ...prev.fireworks, durationSeconds: sec },
+                      fireworks: { ...prev.fireworks, startAt, endAt },
                     }))
                   }
-                  onRestartTimer={() => handleRestartAnimationTimer('fireworks')}
                 />
               </div>
             )}
@@ -6294,15 +6260,14 @@ export const SettingsPage: React.FC = () => {
                 <AnimationDurationControl
                   idPrefix="lamp"
                   enabled={animationSettings.lamp.enabled}
-                  durationSeconds={animationSettings.lamp.durationSeconds}
-                  enabledAt={animationSettings.lamp.enabledAt}
-                  onChangeDuration={(sec) =>
+                  startAt={animationSettings.lamp.startAt}
+                  endAt={animationSettings.lamp.endAt}
+                  onChangeSchedule={({ startAt, endAt }) =>
                     updateAnimationDraft((prev) => ({
                       ...prev,
-                      lamp: { ...prev.lamp, durationSeconds: sec },
+                      lamp: { ...prev.lamp, startAt, endAt },
                     }))
                   }
-                  onRestartTimer={() => handleRestartAnimationTimer('lamp')}
                 />
               </div>
             )}
@@ -6313,7 +6278,6 @@ export const SettingsPage: React.FC = () => {
                 settings={animationSettings}
                 updateDraft={updateAnimationDraft}
                 commitToggle={commitAnimationToggle}
-                restartTimer={handleRestartAnimationTimer}
               />
             )}
 
@@ -6323,7 +6287,6 @@ export const SettingsPage: React.FC = () => {
                 settings={animationSettings}
                 updateDraft={updateAnimationDraft}
                 commitToggle={commitAnimationToggle}
-                restartTimer={handleRestartAnimationTimer}
               />
             )}
 
@@ -6333,7 +6296,6 @@ export const SettingsPage: React.FC = () => {
                 settings={animationSettings}
                 updateDraft={updateAnimationDraft}
                 commitToggle={commitAnimationToggle}
-                restartTimer={handleRestartAnimationTimer}
               />
             )}
 
@@ -6343,7 +6305,6 @@ export const SettingsPage: React.FC = () => {
                 settings={animationSettings}
                 updateDraft={updateAnimationDraft}
                 commitToggle={commitAnimationToggle}
-                restartTimer={handleRestartAnimationTimer}
               />
             )}
 
