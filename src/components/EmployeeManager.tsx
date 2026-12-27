@@ -41,6 +41,8 @@ import {
   subscribeToRoleRates,
   fetchDepartmentsFromFirestore,
   subscribeToDepartments,
+  formatRoleDisplayName,
+  formatUserDesignationDisplay,
 } from '../utils/branchRoleManager';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
@@ -249,12 +251,21 @@ export const EmployeeManager: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleDesignationSelect = (selectedName: string) => {
-    setDesignation(selectedName);
-    if (!selectedName) return;
-    const found = roleRates.find(r => r.name === selectedName);
+  const handleDesignationSelect = (selectedValue: string) => {
+    if (!selectedValue) {
+      setDesignation('');
+      setRoleId('');
+      return;
+    }
+    const foundById = roleRates.find(r => r.id === selectedValue);
+    const found = foundById || roleRates.find(r => r.name === selectedValue);
     if (found) {
+      const isDifferentRole =
+        !editingEmployee ||
+        (editingEmployee.roleId ? editingEmployee.roleId !== found.id : editingEmployee.designation !== found.name);
       setRoleId(found.id);
+      // Keep designation pure so PDFs never print the bracket variant label.
+      setDesignation(found.name);
       const nextClaimType: ClaimType = found.claimType || claimType;
       setClaimType(nextClaimType);
       if (found.department) {
@@ -262,17 +273,20 @@ export const EmployeeManager: React.FC = () => {
       }
       if (nextClaimType === 'OT') {
         if (found.isRatesLocked) {
-          if (!editingEmployee || editingEmployee.designation !== selectedName) {
+          if (isDifferentRole) {
             setIsRatesLocked(true);
           }
           setHourlyRate(found.hourlyRateWorkingDays ?? 0);
           setDaysPay(found.daysPaymentNonWorkingDays ?? 0);
-        } else if (!editingEmployee || editingEmployee.designation !== selectedName) {
+        } else if (isDifferentRole) {
           setIsRatesLocked(false);
           setHourlyRate('');
           setDaysPay('');
         }
       }
+    } else {
+      setDesignation(selectedValue);
+      setRoleId('');
     }
   };
 
@@ -313,6 +327,7 @@ export const EmployeeManager: React.FC = () => {
       branchCode: branchCode || undefined,
       department: department.trim(),
       roleId: roleId || undefined,
+      roleName: designation.trim() || undefined,
       claimType,
       assignedTemplateIds: getAssignedTemplateIdsForClaimType(claimType),
       shiftStartTime: claimType === 'OT' ? (shiftStartTime || '08:00') : undefined,
@@ -449,11 +464,13 @@ export const EmployeeManager: React.FC = () => {
   // Filtered employees
   const filtered = branchScopedEmployees.filter(emp => {
     const q = searchQuery.toLowerCase();
+    const displayDesig = formatUserDesignationDisplay(emp, roleRates, '').toLowerCase();
     const matchesSearch =
       emp.name.toLowerCase().includes(q) ||
       emp.employeeNumber.toLowerCase().includes(q) ||
       emp.department.toLowerCase().includes(q) ||
-      emp.designation.toLowerCase().includes(q);
+      emp.designation.toLowerCase().includes(q) ||
+      displayDesig.includes(q);
 
     const matchesRoleType =
       activeTabFilter === 'ALL'
@@ -463,10 +480,13 @@ export const EmployeeManager: React.FC = () => {
         : (emp.role !== 'admin' && emp.role !== 'super_admin');
 
     const matchesBranch = branchFilter === 'ALL' || emp.branch === branchFilter;
+    const filteredRole = roleFilter !== 'ALL' ? roleRates.find(r => r.id === roleFilter) : undefined;
     const matchesRoleRate =
       roleFilter === 'ALL' ||
       emp.roleId === roleFilter ||
-      (emp.designation && emp.designation.toLowerCase().includes(roleFilter.toLowerCase()));
+      (!emp.roleId && filteredRole
+        ? Boolean(emp.designation && emp.designation.trim().toLowerCase() === filteredRole.name.trim().toLowerCase())
+        : Boolean(emp.designation && emp.designation.toLowerCase().includes(roleFilter.toLowerCase())));
 
     return matchesSearch && matchesRoleType && matchesBranch && matchesRoleRate;
   });
@@ -612,10 +632,14 @@ export const EmployeeManager: React.FC = () => {
               searchPlaceholder="Search designation..."
               options={[
                 { value: 'ALL', label: 'All Roles' },
-                ...roleRates.map(r => ({
-                  value: r.id,
-                  label: r.name,
-                })),
+                ...roleRates.map(r => {
+                  const displayLabel = formatRoleDisplayName(r);
+                  return {
+                    value: r.id,
+                    label: displayLabel,
+                    searchText: `${displayLabel} ${r.name} ${r.variantLabel || ''}`,
+                  };
+                }),
               ]}
             />
           </FilterPopoverButton>
@@ -713,7 +737,7 @@ export const EmployeeManager: React.FC = () => {
               <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 hc-dark:border-neutral-800 hc-amber:border-amber-400/30 space-y-2 text-xs text-slate-600 dark:text-slate-300 hc-dark:text-neutral-200 hc-amber:text-amber-100/90">
                 <div className="flex items-center gap-2">
                   <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate font-medium">{emp.designation || 'Staff'}</span>
+                  <span className="truncate font-medium">{formatUserDesignationDisplay(emp, roleRates, 'Staff')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -910,11 +934,18 @@ export const EmployeeManager: React.FC = () => {
                   icon={<Briefcase className="w-4 h-4" />}
                   searchable
                   searchPlaceholder="Search designation..."
-                  value={designation}
+                  value={roleId && roleRates.some(r => r.id === roleId) ? roleId : (designation || '')}
                   onChange={val => handleDesignationSelect(val)}
                   options={[
-                    ...roleRates.map(r => ({ value: r.name, label: r.name })),
-                    ...(!roleRates.some(r => r.name === designation) && designation
+                    ...roleRates.map(r => {
+                      const displayLabel = formatRoleDisplayName(r);
+                      return {
+                        value: r.id,
+                        label: displayLabel,
+                        searchText: `${displayLabel} ${r.name} ${r.variantLabel || ''}`,
+                      };
+                    }),
+                    ...(!roleRates.some(r => r.id === roleId) && !roleRates.some(r => r.name === designation) && designation
                       ? [{ value: designation, label: designation }]
                       : []),
                   ]}

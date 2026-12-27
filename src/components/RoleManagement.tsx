@@ -7,6 +7,7 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   FileText,
   Lock,
   Unlock,
@@ -22,6 +23,9 @@ import {
   saveRoleRate,
   deleteRoleRate,
   toggleRoleRateLock,
+  formatRoleDisplayName,
+  findDuplicateRolesByName,
+  normalizeRoleVariantLabel,
 } from '../utils/branchRoleManager';
 import { subscribeToLeaveCategories } from '../services/leaveService';
 import { useAuth } from '../context/AuthContext';
@@ -43,6 +47,7 @@ export const RoleManagement: React.FC = () => {
 
   // Form Fields
   const [name, setName] = useState('');
+  const [variantLabel, setVariantLabel] = useState('');
   const [description, setDescription] = useState('');
   const [claimType, setClaimType] = useState<ClaimType>('OT');
   const [isRatesLocked, setIsRatesLocked] = useState<boolean>(false);
@@ -51,6 +56,11 @@ export const RoleManagement: React.FC = () => {
   const [opRate, setOpRate] = useState<number | ''>(0);
   const [isLeaveOverrideEnabled, setIsLeaveOverrideEnabled] = useState<boolean>(false);
   const [leaveOverrides, setLeaveOverrides] = useState<Record<string, RoleLeaveOverride>>({});
+
+  // Duplicate role name caution state
+  const [duplicateConfirmedKey, setDuplicateConfirmedKey] = useState<string>('');
+  const [isDuplicateCautionOpen, setIsDuplicateCautionOpen] = useState(false);
+  const variantInputRef = React.useRef<HTMLInputElement>(null);
 
   // Delete State
   const [roleToDelete, setRoleToDelete] = useState<RoleRate | null>(null);
@@ -104,6 +114,7 @@ export const RoleManagement: React.FC = () => {
   const openCreateModal = () => {
     setEditingRole(null);
     setName('');
+    setVariantLabel('');
     setDescription('');
     setClaimType('OT');
     setIsRatesLocked(false);
@@ -112,6 +123,8 @@ export const RoleManagement: React.FC = () => {
     setOpRate(0);
     setIsLeaveOverrideEnabled(false);
     setLeaveOverrides(buildMergedOverrides());
+    setDuplicateConfirmedKey('');
+    setIsDuplicateCautionOpen(false);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -119,6 +132,7 @@ export const RoleManagement: React.FC = () => {
   const openEditModal = (r: RoleRate) => {
     setEditingRole(r);
     setName(r.name);
+    setVariantLabel(normalizeRoleVariantLabel(r.variantLabel));
     setDescription(r.description || '');
     setClaimType(r.claimType || 'OT');
     setIsRatesLocked(Boolean(r.isRatesLocked));
@@ -127,6 +141,8 @@ export const RoleManagement: React.FC = () => {
     setOpRate(r.opRate ?? 0);
     setIsLeaveOverrideEnabled(Boolean(r.isLeaveOverrideEnabled));
     setLeaveOverrides(buildMergedOverrides(r.leaveOverrides));
+    setDuplicateConfirmedKey((r.name || '').trim().toLowerCase());
+    setIsDuplicateCautionOpen(false);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -140,12 +156,13 @@ export const RoleManagement: React.FC = () => {
       // Optimistically update roles list so UI responds instantly
       setRoles(prev => prev.map(item => (item.id === r.id ? { ...item, isRatesLocked: nextLockState } : item)));
       await toggleRoleRateLock(r.id, nextLockState);
+      const displayLabel = formatRoleDisplayName(r);
       await recordAuditLog({
         action: 'ROLE_RATE_LOCK_TOGGLE',
         actionLabel: nextLockState ? 'Locked Role Overtime Rates' : 'Unlocked Role Overtime Rates',
         targetType: 'role',
         targetId: r.id,
-        targetDescription: `${r.name} (${nextLockState ? 'Locked' : 'Unlocked'})`,
+        targetDescription: `${displayLabel} (${nextLockState ? 'Locked' : 'Unlocked'})`,
         beforeState: {
           isRatesLocked: r.isRatesLocked,
         },
@@ -155,7 +172,7 @@ export const RoleManagement: React.FC = () => {
         details: { isRatesLocked: nextLockState },
       });
       setActionSuccess(
-        `Role "${r.name}" policy is now ${
+        `Role "${displayLabel}" policy is now ${
           nextLockState
             ? "LOCKED (Day's Pay only on non-working days incl. Saturdays)"
             : 'UNLOCKED (Users can claim OT hours on non-working days)'
@@ -172,8 +189,11 @@ export const RoleManagement: React.FC = () => {
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const matchingExistingRoles = findDuplicateRolesByName(name, roles, editingRole?.id);
+  const hasDuplicateRoleName = matchingExistingRoles.length > 0;
+  const cleanVariantPreview = normalizeRoleVariantLabel(variantLabel);
+
+  const commitSaveRole = async (bypassDuplicatePrompt: boolean = false) => {
     if (isSaving) return;
     setFormError(null);
 
@@ -183,12 +203,35 @@ export const RoleManagement: React.FC = () => {
       return;
     }
 
-    const isDuplicate = roles.some(
-      r => r.id !== editingRole?.id && r.name.trim().toLowerCase() === cleanName.toLowerCase()
-    );
-    if (isDuplicate) {
-      setFormError(`A role named "${cleanName}" already exists.`);
-      return;
+    const cleanNameKey = cleanName.toLowerCase();
+    const cleanVariant = normalizeRoleVariantLabel(variantLabel);
+    const duplicates = findDuplicateRolesByName(cleanName, roles, editingRole?.id);
+
+    if (duplicates.length > 0) {
+      const confirmed = bypassDuplicatePrompt || duplicateConfirmedKey === cleanNameKey;
+      if (!confirmed) {
+        setIsDuplicateCautionOpen(true);
+        return;
+      }
+
+      if (!cleanVariant) {
+        setFormError(
+          `Another "${cleanName}" role already exists. Please enter a short identifier label (e.g. First Year) so this role appears as "${cleanName} (First Year)". It will not be printed on PDFs.`
+        );
+        setTimeout(() => variantInputRef.current?.focus(), 60);
+        return;
+      }
+
+      const exactDuplicateVariant = duplicates.some(
+        r => normalizeRoleVariantLabel(r.variantLabel).toLowerCase() === cleanVariant.toLowerCase()
+      );
+      if (exactDuplicateVariant) {
+        setFormError(
+          `A role named "${cleanName} (${cleanVariant})" already exists. Please choose a different identifier label.`
+        );
+        setTimeout(() => variantInputRef.current?.focus(), 60);
+        return;
+      }
     }
 
     if (claimType === 'OT' && isRatesLocked) {
@@ -246,6 +289,7 @@ export const RoleManagement: React.FC = () => {
       const payload: RoleRate = {
         id: editingRole?.id || `role_${Date.now()}`,
         name: cleanName,
+        variantLabel: cleanVariant || undefined,
         description: description.trim() || undefined,
         claimType: claimType,
         hourlyRateWorkingDays:
@@ -275,22 +319,24 @@ export const RoleManagement: React.FC = () => {
       };
 
       await saveRoleRate(payload);
+      const displayLabel = formatRoleDisplayName(payload);
 
       await recordAuditLog({
         action: editingRole ? 'ROLE_UPDATE' : 'ROLE_CREATE',
         actionLabel: editingRole ? 'Updated Role Policy' : 'Created New Staff Role',
         targetType: 'role',
         targetId: payload.id,
-        targetDescription: payload.name,
+        targetDescription: displayLabel,
         beforeState: editingRole || undefined,
         afterState: payload,
         details: {
           claimType: payload.claimType,
           isRatesLocked: payload.isRatesLocked,
+          ...(payload.variantLabel ? { variantLabel: payload.variantLabel } : {}),
         },
       });
 
-      setActionSuccess(`Role "${payload.name}" saved successfully!`);
+      setActionSuccess(`Role "${displayLabel}" saved successfully!`);
       setTimeout(() => setActionSuccess(null), 4000);
       setIsModalOpen(false);
     } catch (err: any) {
@@ -301,10 +347,30 @@ export const RoleManagement: React.FC = () => {
     }
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await commitSaveRole(false);
+  };
+
+  const handleConfirmDuplicateRole = async () => {
+    const cleanNameKey = name.trim().toLowerCase();
+    setDuplicateConfirmedKey(cleanNameKey);
+    setIsDuplicateCautionOpen(false);
+    if (normalizeRoleVariantLabel(variantLabel)) {
+      await commitSaveRole(true);
+    } else {
+      setFormError(
+        `Add a short identifier label below (e.g. First Year) so this role is shown as "${name.trim()} (First Year)". It will not be printed on PDFs.`
+      );
+      setTimeout(() => variantInputRef.current?.focus(), 60);
+    }
+  };
+
   const confirmDeleteRole = async () => {
     if (!roleToDelete || isDeleting) return;
     setIsDeleting(true);
     try {
+      const displayLabel = formatRoleDisplayName(roleToDelete);
       await deleteRoleRate(roleToDelete.id);
 
       await recordAuditLog({
@@ -312,11 +378,11 @@ export const RoleManagement: React.FC = () => {
         actionLabel: 'Deleted Staff Role Designation',
         targetType: 'role',
         targetId: roleToDelete.id,
-        targetDescription: roleToDelete.name,
+        targetDescription: displayLabel,
         beforeState: roleToDelete,
       });
 
-      setActionSuccess(`Role "${roleToDelete.name}" deleted successfully.`);
+      setActionSuccess(`Role "${displayLabel}" deleted successfully.`);
       setTimeout(() => setActionSuccess(null), 4000);
       setRoleToDelete(null);
     } catch (err: any) {
@@ -328,8 +394,11 @@ export const RoleManagement: React.FC = () => {
 
   const filteredRoles = roles.filter(r => {
     const q = searchQuery.toLowerCase();
+    const displayLabel = formatRoleDisplayName(r).toLowerCase();
     return (
       r.name.toLowerCase().includes(q) ||
+      displayLabel.includes(q) ||
+      (r.variantLabel && r.variantLabel.toLowerCase().includes(q)) ||
       (r.description && r.description.toLowerCase().includes(q))
     );
   });
@@ -405,7 +474,14 @@ export const RoleManagement: React.FC = () => {
                     <Briefcase className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm break-words">{role.name}</h3>
+                    <h3 className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm break-words">
+                      {formatRoleDisplayName(role)}
+                    </h3>
+                    {role.variantLabel && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        PDF prints as: <span className="font-semibold text-slate-700 dark:text-slate-200">{role.name}</span>
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-1.5 mt-1">
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded font-bold text-[10px] border ${
@@ -660,13 +736,78 @@ export const RoleManagement: React.FC = () => {
                   type="text"
                   required
                   value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Senior Technical Officer, Systems Engineer, Banking Associate"
+                  onChange={e => {
+                    const nextVal = e.target.value;
+                    setName(nextVal);
+                    if (nextVal.trim().toLowerCase() !== duplicateConfirmedKey) {
+                      setDuplicateConfirmedKey('');
+                    }
+                  }}
+                  placeholder="e.g. Trainee Staff Assistant, Senior Technical Officer"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white font-bold focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
                 />
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
-                  Staff members assigned to this role will inherit its claim type and policy.
+                  This exact role title is printed on official OT/OP PDF sheets.
                 </span>
+
+                {hasDuplicateRoleName && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="font-bold">
+                        &ldquo;{name.trim()}&rdquo; already exists ({matchingExistingRoles.map(r => formatRoleDisplayName(r)).join(', ')}).
+                      </p>
+                      <p className="text-[10px] text-amber-800/90 dark:text-amber-200/80 mt-0.5">
+                        You can still create a new role with this name (e.g., for different assigned leaves). Add a short identifier label below so it shows in brackets across the system — it will not be printed on PDFs.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Identifier Label (shown in brackets in UI, never printed on PDF) */}
+              <div
+                className={`rounded-xl transition ${
+                  hasDuplicateRoleName
+                    ? 'p-3 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700'
+                    : ''
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
+                    Identifier Label (in brackets)
+                    {hasDuplicateRoleName && <span className="text-rose-500 ml-0.5">*</span>}
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    Never printed on PDF
+                  </span>
+                </div>
+                <input
+                  ref={variantInputRef}
+                  type="text"
+                  maxLength={80}
+                  value={variantLabel}
+                  onChange={e => setVariantLabel(e.target.value)}
+                  placeholder="e.g. First Year, Second Year, Permanent"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white font-semibold focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+                />
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  <span>
+                    {name.trim() && cleanVariantPreview ? (
+                      <>
+                        Shown in app as:{' '}
+                        <strong className="text-purple-700 dark:text-purple-300">
+                          {name.trim()} ({cleanVariantPreview})
+                        </strong>
+                      </>
+                    ) : (
+                      'Optional unless another role has the same name.'
+                    )}
+                  </span>
+                  {name.trim() && cleanVariantPreview && (
+                    <span>PDF prints: {name.trim()}</span>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -1013,13 +1154,25 @@ export const RoleManagement: React.FC = () => {
         </div>
       )}
 
+      {/* Duplicate Role Caution Modal */}
+      <ConfirmationModal
+        isOpen={isDuplicateCautionOpen}
+        onClose={() => setIsDuplicateCautionOpen(false)}
+        onConfirm={handleConfirmDuplicateRole}
+        title="Role Already Exists"
+        message={`A role named "${name.trim()}" is already created (${matchingExistingRoles.map(r => formatRoleDisplayName(r)).join(', ')}). Do you still need to create a new role with the same name? If yes, add a short identifier label so it displays in brackets across the system (e.g. ${name.trim()} (First Year)). That bracket label will not be printed on PDFs.`}
+        confirmText="Yes, Create New Role"
+        cancelText="Cancel"
+        variant="warning"
+      />
+
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={!!roleToDelete}
         onClose={() => setRoleToDelete(null)}
         onConfirm={confirmDeleteRole}
         title="Delete Corporate Role"
-        message={`Are you sure you want to remove role "${roleToDelete?.name}"? Employees assigned to this role will retain their profile details.`}
+        message={`Are you sure you want to remove role "${roleToDelete ? formatRoleDisplayName(roleToDelete) : ''}"? Employees assigned to this role will retain their profile details.`}
         confirmText="Delete Role"
         variant="danger"
         isLoading={isDeleting}

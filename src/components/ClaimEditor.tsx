@@ -126,6 +126,7 @@ import {
   getLocalRoleRates,
   DEFAULT_ROLE_RATES,
   matchUserRoleRate,
+  formatUserDesignationDisplay,
 } from '../utils/branchRoleManager';
 import { sendClaimSubmittedEmailViaMake } from '../services/makeEmailService';
 import { refreshEmailActivitySettingsFromFirestore } from '../services/emailActivityService';
@@ -1375,22 +1376,24 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
   const formDesignationKey = normalizeRoleKey(designation);
   const relevantRoleNameKey = normalizeRoleKey(userRelevantRole?.name);
 
-  const isRoleLocked = Boolean(
-    userRelevantRole?.isRatesLocked ||
-    (targetRoleId && roleRates.some(r => r.id === targetRoleId && r.isRatesLocked)) ||
-    (relevantRoleNameKey && roleRates.some(r => normalizeRoleKey(r.name) === relevantRoleNameKey && r.isRatesLocked)) ||
-    (targetRoleNameKey && roleRates.some(r => normalizeRoleKey(r.name) === targetRoleNameKey && r.isRatesLocked)) ||
-    (targetDesignationKey && roleRates.some(r => normalizeRoleKey(r.name) === targetDesignationKey && r.isRatesLocked)) ||
-    (formDesignationKey && roleRates.some(r => {
-      const rn = normalizeRoleKey(r.name);
-      return Boolean(
-        r.isRatesLocked &&
-        (rn === formDesignationKey ||
-          (rn.length > 2 && formDesignationKey.includes(rn)) ||
-          (formDesignationKey.length > 2 && rn.includes(formDesignationKey)))
+  const matchedRoleById = targetRoleId ? roleRates.find(r => r.id === targetRoleId) : undefined;
+  const isRoleLocked = matchedRoleById
+    ? Boolean(matchedRoleById.isRatesLocked)
+    : Boolean(
+        userRelevantRole?.isRatesLocked ||
+        (relevantRoleNameKey && roleRates.some(r => normalizeRoleKey(r.name) === relevantRoleNameKey && r.isRatesLocked)) ||
+        (targetRoleNameKey && roleRates.some(r => normalizeRoleKey(r.name) === targetRoleNameKey && r.isRatesLocked)) ||
+        (targetDesignationKey && roleRates.some(r => normalizeRoleKey(r.name) === targetDesignationKey && r.isRatesLocked)) ||
+        (formDesignationKey && roleRates.some(r => {
+          const rn = normalizeRoleKey(r.name);
+          return Boolean(
+            r.isRatesLocked &&
+            (rn === formDesignationKey ||
+              (rn.length > 2 && formDesignationKey.includes(rn)) ||
+              (formDesignationKey.length > 2 && rn.includes(formDesignationKey)))
+          );
+        }))
       );
-    }))
-  );
 
   const isTargetUserRatesLocked = isUserExplicitlyLocked || isRoleLocked;
 
@@ -5647,15 +5650,16 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
               }}
               options={allUsers.map(u => {
                 const pf = u.employeeNumber || u.pfNumber || '';
+                const displayDesignation = formatUserDesignationDisplay(u, roleRates, '');
                 return {
                   value: u.id,
                   label: u.name,
                   code: pf || undefined,
                   sublabel:
                     u.claimType === 'OP'
-                      ? 'OP • Form 10610'
-                      : `OT • Form 10756 • Shift ${u.shiftStartTime || '08:00'}-${u.shiftEndTime || '16:45'} • Cap ${u.maxOtHoursPerDay || 2.0}h`,
-                  searchText: `${u.name} ${pf} ${u.branch || ''} ${u.claimType || 'OT'} ${u.designation || ''}`,
+                      ? `OP • Form 10610${displayDesignation ? ` • ${displayDesignation}` : ''}`
+                      : `OT • Form 10756 • ${displayDesignation || 'Staff'} • Cap ${u.maxOtHoursPerDay || 2.0}h`,
+                  searchText: `${u.name} ${pf} ${u.branch || ''} ${u.claimType || 'OT'} ${u.designation || ''} ${displayDesignation}`,
                 };
               })}
             />

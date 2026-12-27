@@ -80,6 +80,7 @@ import {
   fetchRoleRatesFromFirestore,
   matchUserRoleRate,
   subscribeToRoleRates,
+  formatUserDesignationDisplay,
 } from '../utils/branchRoleManager';
 import {
   subscribeToLeaveCategories,
@@ -2867,7 +2868,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black">Assigned operational unit</div>
                   </div>
                   <div className="md:col-span-7 text-sm font-medium text-slate-700 dark:text-slate-200 hc-light:text-black">
-                    {userProfile?.designation || 'Staff Member'} &middot;{' '}
+                    {formatUserDesignationDisplay(userProfile, roleRates, 'Staff Member')} &middot;{' '}
                     {userProfile?.department || 'Operations'}
                   </div>
                 </div>

@@ -427,6 +427,7 @@ service cloud.firestore {
     function isValidRoleRateFields(data) {
       return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
         && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
+        && isOptionalString(data, 'variantLabel', 80)
         && isOptionalString(data, 'description', 300)
         && isOptionalString(data, 'department', 120)
         && (!('claimType' in data) || data.claimType in ['OT', 'OP'])
@@ -445,7 +446,7 @@ service cloud.firestore {
     function isValidRoleRateCreate(data) {
       return data.keys().hasAll(['id', 'name'])
         && data.keys().hasOnly([
-          'id', 'name', 'description', 'department', 'claimType',
+          'id', 'name', 'variantLabel', 'description', 'department', 'claimType',
           'hourlyRateWorkingDays', 'daysPaymentNonWorkingDays', 'hourlyRateNonWorkingDays',
           'opRate', 'specialHourlyRate', 'isRatesLocked',
           'isLeaveOverrideEnabled', 'leaveOverrides', 'createdAt', 'updatedAt'
@@ -700,6 +701,7 @@ service cloud.firestore {
         && isOptionalString(data, 'branch', 120)
         && isOptionalString(data, 'branchCode', 40)
         && isOptionalString(data, 'roleId', 64)
+        && isOptionalString(data, 'roleName', 120)
         && isOptionalString(data, 'department', 120)
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
         && isOptionalNumber(data, 'maxOtHoursPerDay')
@@ -723,7 +725,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'name'])
         && data.keys().hasOnly([
           'id', 'name', 'employeeNumber', 'pfNumber', 'designation', 'branch',
-          'branchCode', 'roleId', 'department', 'createdAt', 'maxOtHoursPerDay',
+          'branchCode', 'roleId', 'roleName', 'department', 'createdAt', 'maxOtHoursPerDay',
           'shiftStartTime', 'shiftEndTime', 'hourlyRate', 'daysPay',
           'hourlyRateNonWorkingDays', 'totalRemuneration', 'isRatesLocked',
           'claimType', 'assignedTemplateIds', 'email', 'photoURL', 'role',

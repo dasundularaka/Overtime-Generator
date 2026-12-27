@@ -37,6 +37,11 @@ import {
 import { getCallingName } from '../utils/userNameHelper';
 import { useTheme } from '../context/ThemeContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { RoleRate } from '../types';
+import {
+  formatUserDesignationDisplay,
+  subscribeToRoleRates,
+} from '../utils/branchRoleManager';
 
 export type NavigationTab =
   | 'dashboard'
@@ -288,7 +293,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [roleRates, setRoleRates] = useState<RoleRate[]>([]);
   const isOnline = useOnlineStatus();
+
+  useEffect(() => {
+    const unsub = subscribeToRoleRates(setRoleRates);
+    return () => unsub();
+  }, []);
 
   // Desktop Dropdown State
   const [isAdminDropdownOpen, setIsAdminDropdownOpen] = useState(false);
@@ -863,7 +874,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Designation:</span>
-                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{userProfile.designation || 'Staff'}</span>
+                <span className="font-semibold text-slate-100 hc-light:text-black hc-amber:text-amber-300 truncate min-w-0 flex-1 text-right">{formatUserDesignationDisplay(userProfile, roleRates, 'Staff')}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 hc-light:text-slate-700 hc-amber:text-amber-200/80 shrink-0">Department:</span>

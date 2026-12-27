@@ -31,6 +31,7 @@ import {
   fetchRoleRatesFromFirestore,
   matchUserRoleRate,
   subscribeToRoleRates,
+  formatUserDesignationDisplay,
 } from '../utils/branchRoleManager';
 import {
   buildAuthoritativeDateMap,
@@ -613,7 +614,7 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
   const shiftStart = userProfile.shiftStartTime || settings.shiftStartTime || GENERAL_SHIFT_START;
   const shiftEnd = userProfile.shiftEndTime || settings.shiftEndTime || GENERAL_SHIFT_END;
   const systemRoleLabel = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'User';
-  const designationLabel = userProfile.designation || matchedRole?.name || 'Team Member';
+  const designationLabel = formatUserDesignationDisplay(userProfile, roleRates, matchedRole?.name || 'Team Member');
   const branchLabel = `${userProfile.branch || 'Head Office'}${userProfile.branchCode ? ` (${userProfile.branchCode})` : ''}`;
   const memberSince = userProfile.createdAt
     ? formatDisplayDate(userProfile.createdAt.split('T')[0])

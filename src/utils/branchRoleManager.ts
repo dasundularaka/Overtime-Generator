@@ -288,7 +288,11 @@ export async function fetchRoleRatesFromFirestore(): Promise<RoleRate[]> {
       saveLocalRoleRates(DEFAULT_ROLE_RATES);
       return DEFAULT_ROLE_RATES;
     }
-    list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    list.sort((a, b) => {
+      const nameCmp = (a.name || '').localeCompare(b.name || '');
+      if (nameCmp !== 0) return nameCmp;
+      return (a.variantLabel || '').localeCompare(b.variantLabel || '');
+    });
     saveLocalRoleRates(list);
     return list;
   } catch (e) {
@@ -317,7 +321,11 @@ export function subscribeToRoleRates(callback: (roles: RoleRate[]) => void): () 
           callback(getLocalRoleRates());
           return;
         }
-        list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        list.sort((a, b) => {
+          const nameCmp = (a.name || '').localeCompare(b.name || '');
+          if (nameCmp !== 0) return nameCmp;
+          return (a.variantLabel || '').localeCompare(b.variantLabel || '');
+        });
         saveLocalRoleRates(list);
         callback(list);
       },
@@ -380,6 +388,72 @@ export async function toggleRoleRateLock(roleId: string, isLocked: boolean): Pro
 }
 
 /**
+ * Normalizes a role's optional identifier/bracket label by trimming whitespace
+ * and removing accidental outer parentheses.
+ */
+export function normalizeRoleVariantLabel(label?: string | null): string {
+  const trimmed = (label || '').trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/^\((.*)\)$/, '$1').trim();
+}
+
+/**
+ * Formats a corporate role for UI display: "Role Name (Identifier)" when a variantLabel
+ * is present, otherwise plain "Role Name". NEVER use this value for PDF printing.
+ */
+export function formatRoleDisplayName(
+  role?: { name?: string; variantLabel?: string } | null
+): string {
+  const baseName = (role?.name || '').trim();
+  const variant = normalizeRoleVariantLabel(role?.variantLabel);
+  if (!baseName) return variant;
+  return variant ? `${baseName} (${variant})` : baseName;
+}
+
+/**
+ * Returns existing roles sharing the same base role name (case-insensitive),
+ * optionally excluding a role being edited.
+ */
+export function findDuplicateRolesByName(
+  roleName: string,
+  roles: RoleRate[],
+  excludeRoleId?: string
+): RoleRate[] {
+  const key = (roleName || '').trim().toLowerCase();
+  if (!key) return [];
+  return roles.filter(
+    r => r.id !== excludeRoleId && (r.name || '').trim().toLowerCase() === key
+  );
+}
+
+/**
+ * Resolves the UI display label for a user's or employee's designation, appending
+ * the matched role's variantLabel in brackets when available. NEVER use for PDF printing.
+ */
+export function formatUserDesignationDisplay(
+  profile?: { roleId?: string; roleName?: string; designation?: string } | null,
+  roleRates: RoleRate[] = [],
+  fallbackText: string = '—'
+): string {
+  if (!profile) return fallbackText;
+  const matched = matchUserRoleRate(profile, roleRates);
+  const rawDesignation = (profile.designation || '').trim();
+  if (matched) {
+    const variant = normalizeRoleVariantLabel(matched.variantLabel);
+    if (variant) {
+      const baseTitle = rawDesignation || (matched.name || '').trim();
+      const suffix = `(${variant})`;
+      if (baseTitle.toLowerCase().endsWith(suffix.toLowerCase())) {
+        return baseTitle;
+      }
+      return baseTitle ? `${baseTitle} (${variant})` : variant;
+    }
+    return rawDesignation || (matched.name || '').trim() || fallbackText;
+  }
+  return rawDesignation || (profile.roleName || '').trim() || fallbackText;
+}
+
+/**
  * Matches a UserProfile (or designation string) to its configured corporate RoleRate.
  */
 export function matchUserRoleRate(
@@ -401,6 +475,8 @@ export function matchUserRoleRate(
   if (title) {
     const byDesig = roleRates.find(r => (r.name || '').toLowerCase().trim() === title);
     if (byDesig) return byDesig;
+    const byDisplay = roleRates.find(r => formatRoleDisplayName(r).toLowerCase().trim() === title);
+    if (byDisplay) return byDisplay;
     const bySub = roleRates.find(r => {
       const rn = (r.name || '').toLowerCase().trim();
       return (rn.length > 2 && title.includes(rn)) || (title.length > 2 && rn.includes(title));

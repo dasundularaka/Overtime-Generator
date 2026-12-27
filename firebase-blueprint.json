@@ -955,6 +955,11 @@
           "type": "string",
           "maxLength": 120
         },
+        "variantLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional short identifier shown in brackets to distinguish roles with the same name in UI (never printed on PDF)"
+        },
         "description": {
           "type": "string",
           "maxLength": 300
@@ -1226,6 +1231,10 @@
         "roleId": {
           "type": "string",
           "maxLength": 64
+        },
+        "roleName": {
+          "type": "string",
+          "maxLength": 120
         },
         "department": {
           "type": "string",

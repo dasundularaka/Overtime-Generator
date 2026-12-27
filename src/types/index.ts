@@ -99,6 +99,7 @@ export interface Department {
 export interface RoleRate {
   id: string;
   name: string;
+  variantLabel?: string; // Short identifier shown in brackets (e.g. "First Year") to distinguish duplicate role names in UI; never printed on PDF
   description?: string;
   department?: string; // Assigned department for this role/designation
   claimType?: ClaimType; // Default claim type for this role ('OT' or 'OP')
@@ -170,6 +171,7 @@ export interface Employee {
   branch: string;
   branchCode?: string;
   roleId?: string;
+  roleName?: string;
   department: string;
   createdAt: string;
   maxOtHoursPerDay?: number;
