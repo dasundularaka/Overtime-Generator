@@ -36,6 +36,7 @@ enum OperationType {
 
 interface FirestoreErrorInfo {
   error: string;
+  errorCode?: string;
   operationType: OperationType;
   path: string | null;
   authInfo: {
@@ -56,8 +57,13 @@ function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const errCode =
+    error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : undefined;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
+    ...(errCode ? { errorCode: errCode } : {}),
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -589,17 +595,20 @@ export async function refreshAnimationSettingsFromFirestore(): Promise<ScreenAni
 }
 
 export function subscribeToScreenAnimationSettings(
-  onChange: (settings: ScreenAnimationSettings) => void
+  onChange: (settings: ScreenAnimationSettings) => void,
+  options?: { includePreviews?: boolean }
 ): () => void {
+  const includePreviews = options?.includePreviews !== false;
   let latestPersisted = getCachedAnimationSettings();
   let previewOverride: ScreenAnimationSettings | null = null;
   onChange(latestPersisted);
 
   const emit = () => {
-    onChange(previewOverride || latestPersisted);
+    onChange(includePreviews ? previewOverride || latestPersisted : latestPersisted);
   };
 
   const handlePreviewEvent = (event: Event) => {
+    if (!includePreviews) return;
     const custom = event as CustomEvent<ScreenAnimationSettings | null>;
     previewOverride = custom.detail ?? null;
     emit();
@@ -621,7 +630,9 @@ export function subscribeToScreenAnimationSettings(
   };
 
   if (typeof window !== 'undefined') {
-    window.addEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+    if (includePreviews) {
+      window.addEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+    }
     window.addEventListener(PERSISTED_EVENT_NAME, handlePersistedEvent);
     window.addEventListener('storage', handleStorageEvent);
   }
@@ -655,7 +666,9 @@ export function subscribeToScreenAnimationSettings(
   return () => {
     unsubFirestore();
     if (typeof window !== 'undefined') {
-      window.removeEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+      if (includePreviews) {
+        window.removeEventListener(PREVIEW_EVENT_NAME, handlePreviewEvent);
+      }
       window.removeEventListener(PERSISTED_EVENT_NAME, handlePersistedEvent);
       window.removeEventListener('storage', handleStorageEvent);
     }

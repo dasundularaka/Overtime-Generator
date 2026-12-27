@@ -579,12 +579,15 @@ export const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     if (!isSuperAdmin) return;
-    const unsubAnim = subscribeToScreenAnimationSettings((cfg) => {
-      setSavedAnimationSnapshot(cfg);
-      if (!isAnimationDirtyRef.current) {
-        setAnimationSettings(cfg);
-      }
-    });
+    const unsubAnim = subscribeToScreenAnimationSettings(
+      (cfg) => {
+        setSavedAnimationSnapshot(cfg);
+        if (!isAnimationDirtyRef.current) {
+          setAnimationSettings(cfg);
+        }
+      },
+      { includePreviews: false }
+    );
     return () => {
       unsubAnim();
       broadcastAnimationPreview(null);
@@ -5270,14 +5273,21 @@ export const SettingsPage: React.FC = () => {
             {isSuperAdmin && activeCategoryMeta.id === 'animations' && animationFeedback && (
               <div className="px-5 pt-4 sm:px-6">
                 <div
-                  className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                  role={animationFeedback.type === 'error' ? 'alert' : 'status'}
+                  className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
                     animationFeedback.type === 'success'
                       ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
                       : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{animationFeedback.text}</span>
+                  {animationFeedback.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                    {animationFeedback.text}
+                  </span>
                 </div>
               </div>
             )}
