@@ -202,6 +202,40 @@ export function dateTimeLocalValueToIso(localVal: string): string | undefined {
   return parsed.toISOString();
 }
 
+export function getTodayLocalDateStr(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function splitIsoToLocalParts(iso?: string): { date: string; time: string } {
+  const local = isoToDateTimeLocalValue(iso);
+  if (!local || !local.includes('T')) return { date: '', time: '' };
+  const [date, time] = local.split('T');
+  return { date: date || '', time: time || '' };
+}
+
+export function combineLocalPartsToIso(
+  dateStr: string,
+  timeStr: string,
+  fallbackTime: string = '00:00'
+): string | undefined {
+  const cleanDate = (dateStr || '').trim();
+  if (!cleanDate) return undefined;
+  const cleanTime = /^\d{2}:\d{2}$/.test((timeStr || '').trim())
+    ? timeStr.trim()
+    : fallbackTime;
+  return dateTimeLocalValueToIso(`${cleanDate}T${cleanTime}`);
+}
+
+export function getLocalDateWeekday(dateStr: string): string {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return '';
+  const [y, m, d] = dateStr.trim().split('-').map(Number);
+  const probe = new Date(y, m - 1, d);
+  if (Number.isNaN(probe.getTime())) return '';
+  return probe.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
 export function formatScheduleDateTime(iso?: string): string {
   if (!iso) return '';
   const ms = Date.parse(iso);

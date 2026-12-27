@@ -1,5 +1,13 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Clock, X, Check, ChevronUp, ChevronDown } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Clock, X, Check } from 'lucide-react';
+
+export interface TimePickerPreset {
+  label: string;
+  hour: number;
+  minute: number;
+  period: 'AM' | 'PM';
+}
 
 interface ScrollableTimePickerProps {
   value: string; // 24-hour format "HH:mm" (e.g. "08:30" or "17:00")
@@ -10,7 +18,11 @@ interface ScrollableTimePickerProps {
   disableSession?: 'AM' | 'PM' | null; // Strictly block selecting same session
   autoSession?: 'AM' | 'PM' | null; // Auto-selected session if first one was AM/PM
   className?: string;
+  triggerClassName?: string;
+  error?: boolean;
   isTimeIn?: boolean;
+  quickPresets?: TimePickerPreset[];
+  portalToBody?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
 }
 
@@ -55,7 +67,11 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
   disableSession = null,
   autoSession = null,
   className = '',
+  triggerClassName = '',
+  error = false,
   isTimeIn = false,
+  quickPresets,
+  portalToBody = false,
   onOpenChange,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -106,20 +122,29 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
     setSelectedPeriod(targetPeriod);
   }, [parsed, disableSession]);
 
-  // Click outside to close
+  // Click outside to close (skipped when portaled since backdrop handles closing)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (!portalToBody && containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         setIsOpen(false);
       }
     };
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('keydown', handleKeyDown, true);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isOpen]);
+  }, [isOpen, portalToBody]);
 
   // Auto-scroll selected hour & minute into view when popover opens
   useEffect(() => {
@@ -180,9 +205,11 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        className={`w-full py-1.5 px-2.5 rounded-xl border flex items-center justify-between text-xs font-mono transition shadow-2xs select-none ${
+        className={`w-full py-1.5 px-2.5 rounded-xl border flex items-center justify-between text-xs font-mono transition shadow-2xs select-none cursor-pointer ${
           disabled
             ? 'border-slate-200 dark:border-slate-700 hc-dark:border-white/40 hc-amber:border-amber-400/40 hc-light:border-black bg-slate-100 dark:bg-slate-800/80 hc-dark:bg-black hc-amber:bg-black text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-75'
+            : error
+            ? 'border-rose-400 dark:border-rose-500 ring-2 ring-rose-500/15 bg-white dark:bg-slate-950 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white'
             : isOpen
             ? 'border-indigo-500 ring-2 ring-indigo-500/20 hc-dark:border-white hc-amber:border-amber-300 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-slate-900 dark:text-white'
             : value
@@ -190,7 +217,7 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
               ? 'border-emerald-300 dark:border-emerald-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-emerald-50/20 dark:bg-emerald-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-emerald-950 dark:text-emerald-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-bold hover:border-emerald-400'
               : 'border-indigo-300 dark:border-indigo-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-indigo-50/20 dark:bg-indigo-950/30 hc-dark:bg-black hc-amber:bg-black hc-light:bg-white text-indigo-950 dark:text-indigo-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black font-bold hover:border-indigo-400'
             : 'border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black text-slate-400 dark:text-slate-500 hover:border-slate-300 dark:hover:border-slate-500'
-        }`}
+        } ${triggerClassName}`}
       >
         <div className="flex items-center gap-1.5 min-w-0 truncate">
           <Clock
@@ -236,9 +263,11 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
       </button>
 
       {/* Modern Scrollable Time Picker Centered Modal Dialog (Pops up in the middle) */}
-      {isOpen && (
+      {(() => {
+        if (!isOpen) return null;
+        const modalNode = (
         <div
-          className="fixed inset-0 z-[100] modal-backdrop-safe flex items-center justify-center bg-black/40 dark:bg-black/75 backdrop-blur-xs p-3 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[120] modal-backdrop-safe flex items-center justify-center bg-black/40 dark:bg-black/75 backdrop-blur-xs p-3 sm:p-4 animate-fade-in"
           onClick={() => setIsOpen(false)}
         >
           <div
@@ -284,10 +313,21 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
               </div>
             </div>
 
-          {/* Quick Presets for fast standard shift entry */}
+          {/* Quick Presets */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
             <span className="text-[10px] text-slate-400 dark:text-slate-400 hc-amber:text-amber-300 hc-light:text-black uppercase tracking-wider font-bold shrink-0">Quick:</span>
-            {isTimeIn ? (
+            {quickPresets && quickPresets.length > 0 ? (
+              quickPresets.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handlePreset(preset.hour, preset.minute, preset.period)}
+                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hc-dark:bg-black hc-dark:border hc-dark:border-white hc-amber:bg-black hc-amber:border hc-amber:border-amber-400 hc-light:bg-white hc-light:border hc-light:border-black hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-700 dark:hover:text-indigo-200 transition cursor-pointer shrink-0 font-mono tabular-nums"
+                >
+                  {preset.label}
+                </button>
+              ))
+            ) : isTimeIn ? (
               <>
                 <button
                   type="button"
@@ -458,7 +498,11 @@ export const ScrollableTimePicker: React.FC<ScrollableTimePickerProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+        return portalToBody && typeof document !== 'undefined'
+          ? createPortal(modalNode, document.body)
+          : modalNode;
+      })()}
     </div>
   );
 };

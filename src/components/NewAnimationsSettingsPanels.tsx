@@ -7,8 +7,10 @@ import {
   SweetsStyle,
   WatermarkStyle,
 } from '../types';
-import { dateTimeLocalValueToIso } from '../services/animationSettingsService';
-import { AnimationDurationControl } from './AnimationDurationControl';
+import {
+  AnimationDurationControl,
+  ScheduleDateTimeCards,
+} from './AnimationDurationControl';
 
 interface AnimationPanelProps {
   settings: ScreenAnimationSettings;
@@ -22,92 +24,79 @@ interface AnimationPanelProps {
 export const GlobalAnimationDurationBar: React.FC<{
   onApplyToAll: (schedule: { startAt?: string; endAt?: string }) => void;
 }> = ({ onApplyToAll }) => {
-  const [globalStart, setGlobalStart] = useState('');
-  const [globalEnd, setGlobalEnd] = useState('');
+  const [globalStartAt, setGlobalStartAt] = useState<string | undefined>(undefined);
+  const [globalEndAt, setGlobalEndAt] = useState<string | undefined>(undefined);
   const [rangeError, setRangeError] = useState<string | null>(null);
 
+  const isInvalidOrder = Boolean(
+    globalStartAt &&
+      globalEndAt &&
+      !Number.isNaN(Date.parse(globalStartAt)) &&
+      !Number.isNaN(Date.parse(globalEndAt)) &&
+      Date.parse(globalEndAt) <= Date.parse(globalStartAt)
+  );
+
   const handleApply = () => {
-    const startAt = dateTimeLocalValueToIso(globalStart);
-    const endAt = dateTimeLocalValueToIso(globalEnd);
-    if (startAt && endAt && Date.parse(endAt) <= Date.parse(startAt)) {
+    if (isInvalidOrder) {
       setRangeError('End date & time must be after Start date & time.');
       return;
     }
     setRangeError(null);
-    onApplyToAll({ startAt, endAt });
+    onApplyToAll({ startAt: globalStartAt, endAt: globalEndAt });
   };
 
   const handleClear = () => {
-    setGlobalStart('');
-    setGlobalEnd('');
+    setGlobalStartAt(undefined);
+    setGlobalEndAt(undefined);
     setRangeError(null);
     onApplyToAll({ startAt: undefined, endAt: undefined });
   };
 
   return (
-    <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 hc-dark:bg-black hc-light:bg-white space-y-2.5">
-      <div className="flex items-center gap-2">
-        <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
-          Set Start &amp; End Schedule for All Animations
-        </span>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
-        <div className="space-y-1">
-          <label
-            htmlFor="global-anim-start"
-            className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block"
-          >
-            Start Date &amp; Time
-          </label>
-          <input
-            id="global-anim-start"
-            type="datetime-local"
-            value={globalStart}
-            onChange={(e) => {
-              setGlobalStart(e.target.value);
-              setRangeError(null);
-            }}
-            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-          />
+    <div className="px-5 py-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 hc-dark:bg-black hc-light:bg-white space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 hc-light:text-black">
+            Set Start &amp; End Schedule for All Animations
+          </span>
         </div>
-        <div className="space-y-1">
-          <label
-            htmlFor="global-anim-end"
-            className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block"
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleApply}
+            className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            End Date &amp; Time
-          </label>
-          <input
-            id="global-anim-end"
-            type="datetime-local"
-            value={globalEnd}
-            min={globalStart || undefined}
-            onChange={(e) => {
-              setGlobalEnd(e.target.value);
-              setRangeError(null);
-            }}
-            className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 text-xs text-slate-900 dark:text-white dark:[color-scheme:dark] focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
-          />
+            Apply to All
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            className="h-9 px-3 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Clear All</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleApply}
-          className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-amber-300 hc-dark:text-black hc-light:bg-black text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-        >
-          Apply to All
-        </button>
-        <button
-          type="button"
-          onClick={handleClear}
-          className="h-9 px-3 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-        >
-          <X className="w-3.5 h-3.5" />
-          <span>Clear All</span>
-        </button>
       </div>
-      {rangeError && (
-        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{rangeError}</p>
+
+      <ScheduleDateTimeCards
+        idPrefix="global-anim"
+        startAt={globalStartAt}
+        endAt={globalEndAt}
+        invalidOrder={isInvalidOrder || Boolean(rangeError)}
+        onChangeSchedule={({ startAt, endAt }) => {
+          setGlobalStartAt(startAt);
+          setGlobalEndAt(endAt);
+          setRangeError(null);
+        }}
+      />
+
+      {(rangeError || isInvalidOrder) && (
+        <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+          {rangeError || 'End date & time must be after Start date & time.'}
+        </p>
       )}
     </div>
   );
