@@ -1617,9 +1617,9 @@ export const SettingsPage: React.FC = () => {
               id: 'animations' as const,
               group: 'workspace' as const,
               title: 'Screen Animations',
-              subtitle: 'Festive effects, banners & durations',
+              subtitle: 'Festive effects, banners & schedules',
               description:
-                'Configure global ambient animations, custom watermark banners, floating lanterns, and Super Admin display durations.',
+                'Configure global ambient animations, custom watermark banners, floating lanterns, and Super Admin start & end date/time schedules.',
               icon: Sparkles,
               iconAccentClass: 'text-amber-600',
               metaText: `${
@@ -1756,6 +1756,10 @@ export const SettingsPage: React.FC = () => {
       animationSettings.snow.enabled,
       animationSettings.fireworks.enabled,
       animationSettings.lamp.enabled,
+      animationSettings.hearts.enabled,
+      animationSettings.sweets.enabled,
+      animationSettings.watermark.enabled,
+      animationSettings.lanterns.enabled,
       themePreferences.mode,
       themePreferences.highContrastVariant,
       systemPrefersDark,
