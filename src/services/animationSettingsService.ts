@@ -3,11 +3,20 @@ import { auth, db } from '../firebase/config';
 import {
   FireworksAnimationConfig,
   FireworksStyle,
+  HeartsAnimationConfig,
+  HeartsStyle,
   LampAnimationConfig,
   LampStyle,
+  LanternStyle,
+  LanternsAnimationConfig,
+  ScreenAnimationKey,
   ScreenAnimationSettings,
   SnowAnimationConfig,
   SnowStyle,
+  SweetsAnimationConfig,
+  SweetsStyle,
+  WatermarkAnimationConfig,
+  WatermarkStyle,
 } from '../types';
 
 const CONFIG_COLLECTION = 'systemConfig';
@@ -68,6 +77,16 @@ function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export const ALL_ANIMATION_KEYS: ScreenAnimationKey[] = [
+  'snow',
+  'fireworks',
+  'lamp',
+  'hearts',
+  'sweets',
+  'watermark',
+  'lanterns',
+];
+
 export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
   id: CONFIG_DOC_ID,
   snow: {
@@ -77,6 +96,7 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     style: 'snowflake',
     transparency: 0.72,
     intervalSeconds: 0,
+    durationSeconds: 0,
   },
   fireworks: {
     enabled: false,
@@ -86,6 +106,7 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     transparency: 0.8,
     color: 'multicolor',
     intervalSeconds: 4,
+    durationSeconds: 0,
   },
   lamp: {
     enabled: false,
@@ -95,6 +116,46 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
     transparency: 0.92,
     color: '#F59E0B',
     intervalSeconds: 0,
+    durationSeconds: 0,
+  },
+  hearts: {
+    enabled: false,
+    speed: 1.0,
+    size: 18,
+    style: 'mixed',
+    color: 'multicolor',
+    transparency: 0.82,
+    intervalSeconds: 0,
+    durationSeconds: 0,
+  },
+  sweets: {
+    enabled: false,
+    speed: 0.9,
+    size: 24,
+    style: 'mixed',
+    transparency: 0.9,
+    intervalSeconds: 0,
+    durationSeconds: 0,
+  },
+  watermark: {
+    enabled: false,
+    text: 'Happy New Year!',
+    style: 'diagonal',
+    color: '#6366F1',
+    size: 1.0,
+    speed: 1.0,
+    transparency: 0.16,
+    durationSeconds: 0,
+  },
+  lanterns: {
+    enabled: false,
+    speed: 0.85,
+    size: 1.0,
+    style: 'mixed',
+    color: 'multicolor',
+    transparency: 0.9,
+    count: 10,
+    durationSeconds: 0,
   },
   updatedAt: '',
 };
@@ -102,6 +163,10 @@ export const DEFAULT_SCREEN_ANIMATION_SETTINGS: ScreenAnimationSettings = {
 const VALID_SNOW_STYLES: SnowStyle[] = ['snowflake', 'soft', 'crystal', 'mixed'];
 const VALID_FIREWORKS_STYLES: FireworksStyle[] = ['chrysanthemum', 'willow', 'ring', 'starburst'];
 const VALID_LAMP_STYLES: LampStyle[] = ['pahana', 'lantern', 'diya', 'beacon'];
+const VALID_HEARTS_STYLES: HeartsStyle[] = ['classic', 'double', 'outline', 'mixed'];
+const VALID_SWEETS_STYLES: SweetsStyle[] = ['kevum', 'kokis', 'aluwa', 'mixed'];
+const VALID_WATERMARK_STYLES: WatermarkStyle[] = ['diagonal', 'marquee', 'center', 'corners'];
+const VALID_LANTERN_STYLES: LanternStyle[] = ['sky', 'vesak', 'lotus', 'mixed'];
 
 function clamp(val: unknown, min: number, max: number, fallback: number, precision = 2): number {
   const num = Number(val);
@@ -118,12 +183,80 @@ function sanitizeColor(val: unknown, fallback: string): string {
   return trimmed;
 }
 
+function normalizeEnabledAt(val: unknown): string | undefined {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim().slice(0, 64);
+  if (!trimmed) return undefined;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return undefined;
+  return trimmed;
+}
+
+export function formatAnimationDuration(seconds?: number): string {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  if (s === 0) return 'Always On';
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  const parts: string[] = [];
+  if (hrs > 0) parts.push(`${hrs}h`);
+  if (mins > 0) parts.push(`${mins}m`);
+  if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);
+  return parts.join(' ');
+}
+
+export function formatCountdownClock(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function getAnimationRemainingSeconds(
+  cfg: { enabled: boolean; durationSeconds?: number; enabledAt?: string },
+  nowMs: number = Date.now()
+): number | null {
+  if (!cfg.enabled) return 0;
+  const duration = Math.max(0, Number(cfg.durationSeconds) || 0);
+  if (duration <= 0) return null; // continuous
+  if (!cfg.enabledAt) return duration;
+  const startMs = Date.parse(cfg.enabledAt);
+  if (Number.isNaN(startMs)) return duration;
+  const elapsedSec = Math.max(0, (nowMs - startMs) / 1000);
+  return Math.max(0, duration - elapsedSec);
+}
+
+export function isAnimationActiveByDuration(
+  cfg: { enabled: boolean; durationSeconds?: number; enabledAt?: string },
+  nowMs: number = Date.now()
+): boolean {
+  if (!cfg.enabled) return false;
+  const rem = getAnimationRemainingSeconds(cfg, nowMs);
+  return rem === null || rem > 0;
+}
+
 export function normalizeScreenAnimationSettings(
   raw?: Partial<ScreenAnimationSettings> | null
 ): ScreenAnimationSettings {
   const rawSnow = (raw?.snow || {}) as Partial<SnowAnimationConfig>;
   const rawFireworks = (raw?.fireworks || {}) as Partial<FireworksAnimationConfig>;
   const rawLamp = (raw?.lamp || {}) as Partial<LampAnimationConfig>;
+  const rawHearts = (raw?.hearts || {}) as Partial<HeartsAnimationConfig>;
+  const rawSweets = (raw?.sweets || {}) as Partial<SweetsAnimationConfig>;
+  const rawWatermark = (raw?.watermark || {}) as Partial<WatermarkAnimationConfig>;
+  const rawLanterns = (raw?.lanterns || {}) as Partial<LanternsAnimationConfig>;
+
+  const snowEnabledAt = normalizeEnabledAt(rawSnow.enabledAt);
+  const fireworksEnabledAt = normalizeEnabledAt(rawFireworks.enabledAt);
+  const lampEnabledAt = normalizeEnabledAt(rawLamp.enabledAt);
+  const heartsEnabledAt = normalizeEnabledAt(rawHearts.enabledAt);
+  const sweetsEnabledAt = normalizeEnabledAt(rawSweets.enabledAt);
+  const watermarkEnabledAt = normalizeEnabledAt(rawWatermark.enabledAt);
+  const lanternsEnabledAt = normalizeEnabledAt(rawLanterns.enabledAt);
 
   return {
     id: CONFIG_DOC_ID,
@@ -147,6 +280,8 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.snow.intervalSeconds,
         0
       ),
+      durationSeconds: clamp(rawSnow.durationSeconds, 0, 86400, 0, 0),
+      ...(snowEnabledAt ? { enabledAt: snowEnabledAt } : {}),
     },
     fireworks: {
       enabled:
@@ -172,6 +307,8 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.fireworks.intervalSeconds,
         0
       ),
+      durationSeconds: clamp(rawFireworks.durationSeconds, 0, 86400, 0, 0),
+      ...(fireworksEnabledAt ? { enabledAt: fireworksEnabledAt } : {}),
     },
     lamp: {
       enabled:
@@ -197,6 +334,106 @@ export function normalizeScreenAnimationSettings(
         DEFAULT_SCREEN_ANIMATION_SETTINGS.lamp.intervalSeconds,
         0
       ),
+      durationSeconds: clamp(rawLamp.durationSeconds, 0, 86400, 0, 0),
+      ...(lampEnabledAt ? { enabledAt: lampEnabledAt } : {}),
+    },
+    hearts: {
+      enabled:
+        rawHearts.enabled !== undefined
+          ? Boolean(rawHearts.enabled)
+          : DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.enabled,
+      speed: clamp(rawHearts.speed, 0.2, 3.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.speed),
+      size: clamp(rawHearts.size, 8, 36, DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.size, 0),
+      style: VALID_HEARTS_STYLES.includes(rawHearts.style as HeartsStyle)
+        ? (rawHearts.style as HeartsStyle)
+        : DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.style,
+      color: sanitizeColor(rawHearts.color, DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.color),
+      transparency: clamp(
+        rawHearts.transparency,
+        0.1,
+        1.0,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.transparency
+      ),
+      intervalSeconds: clamp(
+        rawHearts.intervalSeconds,
+        0,
+        120,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts.intervalSeconds,
+        0
+      ),
+      durationSeconds: clamp(rawHearts.durationSeconds, 0, 86400, 0, 0),
+      ...(heartsEnabledAt ? { enabledAt: heartsEnabledAt } : {}),
+    },
+    sweets: {
+      enabled:
+        rawSweets.enabled !== undefined
+          ? Boolean(rawSweets.enabled)
+          : DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.enabled,
+      speed: clamp(rawSweets.speed, 0.2, 3.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.speed),
+      size: clamp(rawSweets.size, 12, 42, DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.size, 0),
+      style: VALID_SWEETS_STYLES.includes(rawSweets.style as SweetsStyle)
+        ? (rawSweets.style as SweetsStyle)
+        : DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.style,
+      transparency: clamp(
+        rawSweets.transparency,
+        0.1,
+        1.0,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.transparency
+      ),
+      intervalSeconds: clamp(
+        rawSweets.intervalSeconds,
+        0,
+        120,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets.intervalSeconds,
+        0
+      ),
+      durationSeconds: clamp(rawSweets.durationSeconds, 0, 86400, 0, 0),
+      ...(sweetsEnabledAt ? { enabledAt: sweetsEnabledAt } : {}),
+    },
+    watermark: {
+      enabled:
+        rawWatermark.enabled !== undefined
+          ? Boolean(rawWatermark.enabled)
+          : DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.enabled,
+      text:
+        typeof rawWatermark.text === 'string'
+          ? rawWatermark.text.slice(0, 80)
+          : DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.text,
+      style: VALID_WATERMARK_STYLES.includes(rawWatermark.style as WatermarkStyle)
+        ? (rawWatermark.style as WatermarkStyle)
+        : DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.style,
+      color: sanitizeColor(rawWatermark.color, DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.color),
+      size: clamp(rawWatermark.size, 0.6, 2.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.size),
+      speed: clamp(rawWatermark.speed, 0.2, 3.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.speed),
+      transparency: clamp(
+        rawWatermark.transparency,
+        0.05,
+        0.85,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark.transparency
+      ),
+      durationSeconds: clamp(rawWatermark.durationSeconds, 0, 86400, 0, 0),
+      ...(watermarkEnabledAt ? { enabledAt: watermarkEnabledAt } : {}),
+    },
+    lanterns: {
+      enabled:
+        rawLanterns.enabled !== undefined
+          ? Boolean(rawLanterns.enabled)
+          : DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.enabled,
+      speed: clamp(rawLanterns.speed, 0.2, 3.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.speed),
+      size: clamp(rawLanterns.size, 0.6, 2.0, DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.size),
+      style: VALID_LANTERN_STYLES.includes(rawLanterns.style as LanternStyle)
+        ? (rawLanterns.style as LanternStyle)
+        : DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.style,
+      color: sanitizeColor(rawLanterns.color, DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.color),
+      transparency: clamp(
+        rawLanterns.transparency,
+        0.1,
+        1.0,
+        DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.transparency
+      ),
+      count: clamp(rawLanterns.count, 3, 20, DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns.count, 0),
+      durationSeconds: clamp(rawLanterns.durationSeconds, 0, 86400, 0, 0),
+      ...(lanternsEnabledAt ? { enabledAt: lanternsEnabledAt } : {}),
     },
     updatedAt: typeof raw?.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : '',
     ...(typeof raw?.updatedBy === 'string' && raw.updatedBy.trim()
@@ -397,6 +634,10 @@ export async function saveScreenAnimationSettings(
     snow: { ...normalized.snow },
     fireworks: { ...normalized.fireworks },
     lamp: { ...normalized.lamp },
+    hearts: { ...normalized.hearts },
+    sweets: { ...normalized.sweets },
+    watermark: { ...normalized.watermark },
+    lanterns: { ...normalized.lanterns },
     updatedAt: normalized.updatedAt || new Date().toISOString(),
     ...(normalized.updatedBy ? { updatedBy: normalized.updatedBy } : {}),
   };

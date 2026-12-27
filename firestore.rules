@@ -531,51 +531,118 @@ service cloud.firestore {
         && isOptionalString(data, 'updatedBy', 120);
     }
 
+    function isValidAnimationDuration(cfg) {
+      return (!('durationSeconds' in cfg) || ((cfg.durationSeconds is int || cfg.durationSeconds is float) && cfg.durationSeconds >= 0 && cfg.durationSeconds <= 86400))
+        && (!('enabledAt' in cfg) || (cfg.enabledAt is string && cfg.enabledAt.size() <= 64));
+    }
+
     function isValidSnowConfig(s) {
       return s is map
         && s.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
-        && s.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
+        && s.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
         && s.enabled is bool
         && (s.speed is int || s.speed is float) && s.speed >= 0.2 && s.speed <= 3.0
         && (s.size is int || s.size is float) && s.size >= 4 && s.size <= 24
         && s.style in ['snowflake', 'soft', 'crystal', 'mixed']
         && (s.transparency is int || s.transparency is float) && s.transparency >= 0.1 && s.transparency <= 1.0
-        && (s.intervalSeconds is int || s.intervalSeconds is float) && s.intervalSeconds >= 0 && s.intervalSeconds <= 120;
+        && (s.intervalSeconds is int || s.intervalSeconds is float) && s.intervalSeconds >= 0 && s.intervalSeconds <= 120
+        && isValidAnimationDuration(s);
     }
 
     function isValidFireworksConfig(f) {
       return f is map
         && f.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
-        && f.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && f.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
         && f.enabled is bool
         && (f.speed is int || f.speed is float) && f.speed >= 0.3 && f.speed <= 2.5
         && (f.size is int || f.size is float) && f.size >= 0.5 && f.size <= 2.0
         && f.style in ['chrysanthemum', 'willow', 'ring', 'starburst']
         && (f.transparency is int || f.transparency is float) && f.transparency >= 0.1 && f.transparency <= 1.0
         && f.color is string && f.color.size() > 0 && f.color.size() <= 32
-        && (f.intervalSeconds is int || f.intervalSeconds is float) && f.intervalSeconds >= 1 && f.intervalSeconds <= 60;
+        && (f.intervalSeconds is int || f.intervalSeconds is float) && f.intervalSeconds >= 1 && f.intervalSeconds <= 60
+        && isValidAnimationDuration(f);
     }
 
     function isValidLampConfig(l) {
       return l is map
         && l.keys().hasAll(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
-        && l.keys().hasOnly(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds'])
+        && l.keys().hasOnly(['enabled', 'brightness', 'size', 'style', 'transparency', 'color', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
         && l.enabled is bool
         && (l.brightness is int || l.brightness is float) && l.brightness >= 0.2 && l.brightness <= 2.0
         && (l.size is int || l.size is float) && l.size >= 0.5 && l.size <= 2.0
         && l.style in ['pahana', 'lantern', 'diya', 'beacon']
         && (l.transparency is int || l.transparency is float) && l.transparency >= 0.1 && l.transparency <= 1.0
         && l.color is string && l.color.size() > 0 && l.color.size() <= 32
-        && (l.intervalSeconds is int || l.intervalSeconds is float) && l.intervalSeconds >= 0 && l.intervalSeconds <= 120;
+        && (l.intervalSeconds is int || l.intervalSeconds is float) && l.intervalSeconds >= 0 && l.intervalSeconds <= 120
+        && isValidAnimationDuration(l);
+    }
+
+    function isValidHeartsConfig(h) {
+      return h is map
+        && h.keys().hasAll(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'intervalSeconds'])
+        && h.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && h.enabled is bool
+        && (h.speed is int || h.speed is float) && h.speed >= 0.2 && h.speed <= 3.0
+        && (h.size is int || h.size is float) && h.size >= 8 && h.size <= 36
+        && h.style in ['classic', 'double', 'outline', 'mixed']
+        && h.color is string && h.color.size() > 0 && h.color.size() <= 32
+        && (h.transparency is int || h.transparency is float) && h.transparency >= 0.1 && h.transparency <= 1.0
+        && (h.intervalSeconds is int || h.intervalSeconds is float) && h.intervalSeconds >= 0 && h.intervalSeconds <= 120
+        && isValidAnimationDuration(h);
+    }
+
+    function isValidSweetsConfig(sw) {
+      return sw is map
+        && sw.keys().hasAll(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds'])
+        && sw.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'transparency', 'intervalSeconds', 'durationSeconds', 'enabledAt'])
+        && sw.enabled is bool
+        && (sw.speed is int || sw.speed is float) && sw.speed >= 0.2 && sw.speed <= 3.0
+        && (sw.size is int || sw.size is float) && sw.size >= 12 && sw.size <= 42
+        && sw.style in ['kevum', 'kokis', 'aluwa', 'mixed']
+        && (sw.transparency is int || sw.transparency is float) && sw.transparency >= 0.1 && sw.transparency <= 1.0
+        && (sw.intervalSeconds is int || sw.intervalSeconds is float) && sw.intervalSeconds >= 0 && sw.intervalSeconds <= 120
+        && isValidAnimationDuration(sw);
+    }
+
+    function isValidWatermarkConfig(w) {
+      return w is map
+        && w.keys().hasAll(['enabled', 'text', 'style', 'color', 'size', 'speed', 'transparency'])
+        && w.keys().hasOnly(['enabled', 'text', 'style', 'color', 'size', 'speed', 'transparency', 'durationSeconds', 'enabledAt'])
+        && w.enabled is bool
+        && w.text is string && w.text.size() <= 80
+        && w.style in ['diagonal', 'marquee', 'center', 'corners']
+        && w.color is string && w.color.size() > 0 && w.color.size() <= 32
+        && (w.size is int || w.size is float) && w.size >= 0.6 && w.size <= 2.0
+        && (w.speed is int || w.speed is float) && w.speed >= 0.2 && w.speed <= 3.0
+        && (w.transparency is int || w.transparency is float) && w.transparency >= 0.05 && w.transparency <= 0.85
+        && isValidAnimationDuration(w);
+    }
+
+    function isValidLanternsConfig(lt) {
+      return lt is map
+        && lt.keys().hasAll(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'count'])
+        && lt.keys().hasOnly(['enabled', 'speed', 'size', 'style', 'color', 'transparency', 'count', 'durationSeconds', 'enabledAt'])
+        && lt.enabled is bool
+        && (lt.speed is int || lt.speed is float) && lt.speed >= 0.2 && lt.speed <= 3.0
+        && (lt.size is int || lt.size is float) && lt.size >= 0.6 && lt.size <= 2.0
+        && lt.style in ['sky', 'vesak', 'lotus', 'mixed']
+        && lt.color is string && lt.color.size() > 0 && lt.color.size() <= 32
+        && (lt.transparency is int || lt.transparency is float) && lt.transparency >= 0.1 && lt.transparency <= 1.0
+        && (lt.count is int || lt.count is float) && lt.count >= 3 && lt.count <= 20
+        && isValidAnimationDuration(lt);
     }
 
     function isValidAnimationSettings(data) {
       return data.keys().hasAll(['id', 'snow', 'fireworks', 'lamp', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'snow', 'fireworks', 'lamp', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['id', 'snow', 'fireworks', 'lamp', 'hearts', 'sweets', 'watermark', 'lanterns', 'updatedAt', 'updatedBy'])
         && data.id == 'animationSettings'
         && isValidSnowConfig(data.snow)
         && isValidFireworksConfig(data.fireworks)
         && isValidLampConfig(data.lamp)
+        && (!('hearts' in data) || isValidHeartsConfig(data.hearts))
+        && (!('sweets' in data) || isValidSweetsConfig(data.sweets))
+        && (!('watermark' in data) || isValidWatermarkConfig(data.watermark))
+        && (!('lanterns' in data) || isValidLanternsConfig(data.lanterns))
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
         && isOptionalString(data, 'updatedBy', 120);
     }

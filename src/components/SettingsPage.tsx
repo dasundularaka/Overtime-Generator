@@ -149,14 +149,25 @@ import {
   subscribeToEmailActivitySettings,
 } from '../services/emailActivityService';
 import {
+  ALL_ANIMATION_KEYS,
   broadcastAnimationPreview,
   DEFAULT_SCREEN_ANIMATION_SETTINGS,
+  formatAnimationDuration,
   getCachedAnimationSettings,
   saveScreenAnimationSettings,
   subscribeToScreenAnimationSettings,
   triggerFireworksTestBurst,
   triggerLampShinePulse,
 } from '../services/animationSettingsService';
+import { AnimationDurationControl } from './AnimationDurationControl';
+import {
+  GlobalAnimationDurationBar,
+  HeartsAnimationPanel,
+  LanternsAnimationPanel,
+  SweetsAnimationPanel,
+  WatermarkAnimationPanel,
+} from './NewAnimationsSettingsPanels';
+import { ScreenAnimationKey } from '../types';
 import { getCallingName } from '../utils/userNameHelper';
 import { HIGH_CONTRAST_ACCENTS, useTheme } from '../context/ThemeContext';
 
@@ -383,30 +394,47 @@ export const SettingsPage: React.FC = () => {
   const isAnimationDirtyRef = useRef(false);
 
   const hasUnsavedAnimations = useMemo(() => {
-    return (
-      JSON.stringify({
-        snow: animationSettings.snow,
-        fireworks: animationSettings.fireworks,
-        lamp: animationSettings.lamp,
-      }) !==
-      JSON.stringify({
-        snow: savedAnimationSnapshot.snow,
-        fireworks: savedAnimationSnapshot.fireworks,
-        lamp: savedAnimationSnapshot.lamp,
-      })
-    );
+    const pick = (cfg: ScreenAnimationSettings) => ({
+      snow: cfg.snow,
+      fireworks: cfg.fireworks,
+      lamp: cfg.lamp,
+      hearts: cfg.hearts,
+      sweets: cfg.sweets,
+      watermark: cfg.watermark,
+      lanterns: cfg.lanterns,
+    });
+    return JSON.stringify(pick(animationSettings)) !== JSON.stringify(pick(savedAnimationSnapshot));
   }, [animationSettings, savedAnimationSnapshot]);
 
   useEffect(() => {
     isAnimationDirtyRef.current = hasUnsavedAnimations;
   }, [hasUnsavedAnimations]);
 
+  const stampChangedAnimationTimers = (
+    prev: ScreenAnimationSettings,
+    next: ScreenAnimationSettings
+  ): ScreenAnimationSettings => {
+    const nowIso = new Date().toISOString();
+    const out: ScreenAnimationSettings = { ...next };
+    for (const key of ALL_ANIMATION_KEYS) {
+      const pItem = prev[key];
+      const nItem = next[key];
+      const turnedOn = !pItem.enabled && nItem.enabled;
+      const durationChangedWhileOn =
+        nItem.enabled && (pItem.durationSeconds || 0) !== (nItem.durationSeconds || 0);
+      if (turnedOn || durationChangedWhileOn) {
+        out[key] = { ...nItem, enabledAt: nowIso } as any;
+      }
+    }
+    return out;
+  };
+
   const updateAnimationDraft = (
     updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings
   ) => {
     setAnimationFeedback(null);
     setAnimationSettings((prev) => {
-      const next = updater(prev);
+      const next = stampChangedAnimationTimers(prev, updater(prev));
       broadcastAnimationPreview(next);
       return next;
     });
@@ -417,8 +445,9 @@ export const SettingsPage: React.FC = () => {
     setIsSavingAnimations(true);
     setAnimationFeedback(null);
     try {
+      const stamped = stampChangedAnimationTimers(savedAnimationSnapshot, animationSettings);
       const saved = await saveScreenAnimationSettings(
-        animationSettings,
+        stamped,
         userProfile?.name || currentUser?.email || 'Super Admin'
       );
       setAnimationSettings(saved);
@@ -432,16 +461,24 @@ export const SettingsPage: React.FC = () => {
         action: 'ANIMATION_SETTINGS_UPDATE',
         actionLabel: 'Updated Global Screen Animations Settings',
         targetType: 'settings',
-        targetDescription: `Snow (${saved.snow.enabled ? 'On' : 'Off'}), Fireworks (${saved.fireworks.enabled ? 'On' : 'Off'}), Lamp (${saved.lamp.enabled ? 'On' : 'Off'})`,
+        targetDescription: `Snow (${saved.snow.enabled ? 'On' : 'Off'}), Fireworks (${saved.fireworks.enabled ? 'On' : 'Off'}), Lamp (${saved.lamp.enabled ? 'On' : 'Off'}), Hearts (${saved.hearts.enabled ? 'On' : 'Off'}), Sweets (${saved.sweets.enabled ? 'On' : 'Off'}), Watermark (${saved.watermark.enabled ? 'On' : 'Off'}), Lanterns (${saved.lanterns.enabled ? 'On' : 'Off'})`,
         beforeState: {
           snow: savedAnimationSnapshot.snow,
           fireworks: savedAnimationSnapshot.fireworks,
           lamp: savedAnimationSnapshot.lamp,
+          hearts: savedAnimationSnapshot.hearts,
+          sweets: savedAnimationSnapshot.sweets,
+          watermark: savedAnimationSnapshot.watermark,
+          lanterns: savedAnimationSnapshot.lanterns,
         },
         afterState: {
           snow: saved.snow,
           fireworks: saved.fireworks,
           lamp: saved.lamp,
+          hearts: saved.hearts,
+          sweets: saved.sweets,
+          watermark: saved.watermark,
+          lanterns: saved.lanterns,
         },
       });
     } catch (err: any) {
@@ -466,6 +503,10 @@ export const SettingsPage: React.FC = () => {
       snow: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.snow },
       fireworks: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.fireworks },
       lamp: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.lamp },
+      hearts: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.hearts },
+      sweets: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.sweets },
+      watermark: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.watermark },
+      lanterns: { ...DEFAULT_SCREEN_ANIMATION_SETTINGS.lanterns },
     };
     setAnimationSettings(resetCopy);
     broadcastAnimationPreview(resetCopy);
@@ -476,7 +517,7 @@ export const SettingsPage: React.FC = () => {
     updater: (prev: ScreenAnimationSettings) => ScreenAnimationSettings,
     statusLabel?: string
   ) => {
-    const next = updater(animationSettings);
+    const next = stampChangedAnimationTimers(animationSettings, updater(animationSettings));
     setAnimationSettings(next);
     broadcastAnimationPreview(next);
     if (!isSuperAdmin) return;
@@ -507,6 +548,32 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  const handleRestartAnimationTimer = (key: ScreenAnimationKey) => {
+    const nowIso = new Date().toISOString();
+    void commitAnimationToggle(
+      (prev) => ({
+        ...prev,
+        [key]: { ...prev[key], enabledAt: nowIso },
+      }),
+      `Restarted ${key} animation timer.`
+    );
+  };
+
+  const handleApplyGlobalAnimationDuration = (seconds: number) => {
+    const nowIso = new Date().toISOString();
+    void commitAnimationToggle((prev) => {
+      const next: ScreenAnimationSettings = { ...prev };
+      for (const key of ALL_ANIMATION_KEYS) {
+        next[key] = {
+          ...prev[key],
+          durationSeconds: seconds,
+          ...(prev[key].enabled && seconds > 0 ? { enabledAt: nowIso } : {}),
+        } as any;
+      }
+      return next;
+    }, `Set duration to ${formatAnimationDuration(seconds)} for all animations.`);
+  };
+
   const handleTurnOffAllAnimations = () => {
     void commitAnimationToggle(
       (prev) => ({
@@ -514,6 +581,10 @@ export const SettingsPage: React.FC = () => {
         snow: { ...prev.snow, enabled: false },
         fireworks: { ...prev.fireworks, enabled: false },
         lamp: { ...prev.lamp, enabled: false },
+        hearts: { ...prev.hearts, enabled: false },
+        sweets: { ...prev.sweets, enabled: false },
+        watermark: { ...prev.watermark, enabled: false },
+        lanterns: { ...prev.lanterns, enabled: false },
       }),
       'All screen animations turned off and published.'
     );
@@ -1578,9 +1649,9 @@ export const SettingsPage: React.FC = () => {
               id: 'animations' as const,
               group: 'workspace' as const,
               title: 'Screen Animations',
-              subtitle: 'Snow, fireworks & shining lamp',
+              subtitle: 'Festive effects, banners & durations',
               description:
-                'Configure global ambient snow rainfall, celebratory fireworks, and shining oil lamp effects.',
+                'Configure global ambient animations, custom watermark banners, floating lanterns, and Super Admin display durations.',
               icon: Sparkles,
               iconAccentClass: 'text-amber-600',
               metaText: `${
@@ -1588,26 +1659,54 @@ export const SettingsPage: React.FC = () => {
                   animationSettings.snow.enabled,
                   animationSettings.fireworks.enabled,
                   animationSettings.lamp.enabled,
+                  animationSettings.hearts.enabled,
+                  animationSettings.sweets.enabled,
+                  animationSettings.watermark.enabled,
+                  animationSettings.lanterns.enabled,
                 ].filter(Boolean).length
-              } of 3 effects active`,
+              } of 7 effects active`,
               submenus: [
                 {
                   id: 'animations_snow',
                   title: 'Snow Raining',
                   description:
-                    'Control falling snow speed, flake size, crystal style, transparency, and interval.',
+                    'Control falling snow speed, flake size, crystal style, transparency, interval, and duration.',
                 },
                 {
                   id: 'animations_fireworks',
                   title: 'Fireworks Showing',
                   description:
-                    'Customize burst speed, scale, pattern style, color palette, transparency, and interval.',
+                    'Customize burst speed, scale, pattern style, color palette, transparency, interval, and duration.',
                 },
                 {
                   id: 'animations_lamp',
                   title: 'Lamp Shining',
                   description:
-                    'Tune lamp brightness, size, silhouette style, glow color, transparency, and interval.',
+                    'Tune lamp brightness, size, silhouette style, glow color, transparency, interval, and duration.',
+                },
+                {
+                  id: 'animations_hearts',
+                  title: 'Hearts Falling',
+                  description:
+                    'Configure falling hearts style, colors, speed, size, transparency, interval, and duration.',
+                },
+                {
+                  id: 'animations_sweets',
+                  title: 'Traditional Sweets',
+                  description:
+                    'Drop Konda Kevum, Kokis, and Aluwa sweets with custom speed, size, interval, and duration.',
+                },
+                {
+                  id: 'animations_watermark',
+                  title: 'Watermark Banners',
+                  description:
+                    'Display custom greeting words in diagonal grid, marquee ribbons, center display, or corners.',
+                },
+                {
+                  id: 'animations_lanterns',
+                  title: 'Floating Lanterns',
+                  description:
+                    'Release glowing Sky, Vesak Kooduwa, and Lotus lanterns with count, speed, colors, and duration.',
                 },
               ],
             },
@@ -5166,31 +5265,34 @@ export const SettingsPage: React.FC = () => {
 
             {/* ================= SCREEN ANIMATIONS SUBMENUS (SUPER ADMIN) ================= */}
             {isSuperAdmin && activeCategoryMeta.id === 'animations' && (
-              <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
-                  Changes preview live on your screen right away. Click{' '}
-                  <span className="font-semibold text-slate-900 dark:text-white hc-light:text-black">Save &amp; Publish</span> to apply
-                  across all users.
+              <>
+                <div className="px-5 py-3.5 sm:px-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 hc-dark:bg-black hc-light:bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600 dark:text-slate-300 hc-dark:text-zinc-200 hc-light:text-black leading-relaxed">
+                    Changes preview live on your screen right away. Click{' '}
+                    <span className="font-semibold text-slate-900 dark:text-white hc-light:text-black">Save &amp; Publish</span> to apply
+                    across all users.
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleTurnOffAllAnimations}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Power className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <span>Turn Off All</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetAnimationDefaults}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <span>Reset Defaults</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleTurnOffAllAnimations}
-                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                  >
-                    <Power className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                    <span>Turn Off All</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetAnimationDefaults}
-                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                    <span>Reset Defaults</span>
-                  </button>
-                </div>
-              </div>
+                <GlobalAnimationDurationBar onApplyToAll={handleApplyGlobalAnimationDuration} />
+              </>
             )}
 
             {isSuperAdmin && activeCategoryMeta.id === 'animations' && animationFeedback && (
@@ -5460,6 +5562,19 @@ export const SettingsPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
+                <AnimationDurationControl
+                  idPrefix="snow"
+                  enabled={animationSettings.snow.enabled}
+                  durationSeconds={animationSettings.snow.durationSeconds}
+                  enabledAt={animationSettings.snow.enabledAt}
+                  onChangeDuration={(sec) =>
+                    updateAnimationDraft((prev) => ({
+                      ...prev,
+                      snow: { ...prev.snow, durationSeconds: sec },
+                    }))
+                  }
+                  onRestartTimer={() => handleRestartAnimationTimer('snow')}
+                />
               </div>
             )}
 
@@ -5826,6 +5941,19 @@ export const SettingsPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
+                <AnimationDurationControl
+                  idPrefix="fireworks"
+                  enabled={animationSettings.fireworks.enabled}
+                  durationSeconds={animationSettings.fireworks.durationSeconds}
+                  enabledAt={animationSettings.fireworks.enabledAt}
+                  onChangeDuration={(sec) =>
+                    updateAnimationDraft((prev) => ({
+                      ...prev,
+                      fireworks: { ...prev.fireworks, durationSeconds: sec },
+                    }))
+                  }
+                  onRestartTimer={() => handleRestartAnimationTimer('fireworks')}
+                />
               </div>
             )}
 
@@ -6163,7 +6291,60 @@ export const SettingsPage: React.FC = () => {
                     </span>
                   </div>
                 </div>
+                <AnimationDurationControl
+                  idPrefix="lamp"
+                  enabled={animationSettings.lamp.enabled}
+                  durationSeconds={animationSettings.lamp.durationSeconds}
+                  enabledAt={animationSettings.lamp.enabledAt}
+                  onChangeDuration={(sec) =>
+                    updateAnimationDraft((prev) => ({
+                      ...prev,
+                      lamp: { ...prev.lamp, durationSeconds: sec },
+                    }))
+                  }
+                  onRestartTimer={() => handleRestartAnimationTimer('lamp')}
+                />
               </div>
+            )}
+
+            {/* 4. HEARTS FALLING */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_hearts' && (
+              <HeartsAnimationPanel
+                settings={animationSettings}
+                updateDraft={updateAnimationDraft}
+                commitToggle={commitAnimationToggle}
+                restartTimer={handleRestartAnimationTimer}
+              />
+            )}
+
+            {/* 5. TRADITIONAL SWEETS FALLING */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_sweets' && (
+              <SweetsAnimationPanel
+                settings={animationSettings}
+                updateDraft={updateAnimationDraft}
+                commitToggle={commitAnimationToggle}
+                restartTimer={handleRestartAnimationTimer}
+              />
+            )}
+
+            {/* 6. WATERMARK BANNERS */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_watermark' && (
+              <WatermarkAnimationPanel
+                settings={animationSettings}
+                updateDraft={updateAnimationDraft}
+                commitToggle={commitAnimationToggle}
+                restartTimer={handleRestartAnimationTimer}
+              />
+            )}
+
+            {/* 7. FLOATING LANTERNS */}
+            {isSuperAdmin && activeSubmenuMeta.id === 'animations_lanterns' && (
+              <LanternsAnimationPanel
+                settings={animationSettings}
+                updateDraft={updateAnimationDraft}
+                commitToggle={commitAnimationToggle}
+                restartTimer={handleRestartAnimationTimer}
+              />
             )}
 
             {/* ================= PRIVACY VERTICAL SUBMENUS ================= */}

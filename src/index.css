@@ -608,4 +608,39 @@ textarea {
   animation: lampHaloPulse 3.2s ease-in-out infinite;
 }
 
+@keyframes watermarkMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
 
+@keyframes watermarkCenterPulse {
+  0%, 100% {
+    transform: scale(0.98) rotate(-8deg);
+  }
+  50% {
+    transform: scale(1.03) rotate(-8deg);
+  }
+}
+
+@keyframes watermarkDiagonalDrift {
+  0% {
+    background-position: 0px 0px;
+  }
+  100% {
+    background-position: 280px 180px;
+  }
+}
+
+.animate-watermark-marquee {
+  display: flex;
+  width: max-content;
+  animation: watermarkMarquee 18s linear infinite;
+}
+
+.animate-watermark-center {
+  animation: watermarkCenterPulse 6s ease-in-out infinite;
+}

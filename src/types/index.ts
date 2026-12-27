@@ -511,6 +511,10 @@ export interface AppNotification {
 export type SnowStyle = 'snowflake' | 'soft' | 'crystal' | 'mixed';
 export type FireworksStyle = 'chrysanthemum' | 'willow' | 'ring' | 'starburst';
 export type LampStyle = 'pahana' | 'lantern' | 'diya' | 'beacon';
+export type HeartsStyle = 'classic' | 'double' | 'outline' | 'mixed';
+export type SweetsStyle = 'kevum' | 'kokis' | 'aluwa' | 'mixed';
+export type WatermarkStyle = 'diagonal' | 'marquee' | 'center' | 'corners';
+export type LanternStyle = 'sky' | 'vesak' | 'lotus' | 'mixed';
 
 export interface SnowAnimationConfig {
   enabled: boolean;
@@ -519,6 +523,8 @@ export interface SnowAnimationConfig {
   style: SnowStyle;
   transparency: number;
   intervalSeconds: number;
+  durationSeconds?: number;
+  enabledAt?: string;
 }
 
 export interface FireworksAnimationConfig {
@@ -529,6 +535,8 @@ export interface FireworksAnimationConfig {
   transparency: number;
   color: string;
   intervalSeconds: number;
+  durationSeconds?: number;
+  enabledAt?: string;
 }
 
 export interface LampAnimationConfig {
@@ -539,13 +547,75 @@ export interface LampAnimationConfig {
   transparency: number;
   color: string;
   intervalSeconds: number;
+  durationSeconds?: number;
+  enabledAt?: string;
 }
+
+export interface HeartsAnimationConfig {
+  enabled: boolean;
+  speed: number;
+  size: number;
+  style: HeartsStyle;
+  color: string;
+  transparency: number;
+  intervalSeconds: number;
+  durationSeconds?: number;
+  enabledAt?: string;
+}
+
+export interface SweetsAnimationConfig {
+  enabled: boolean;
+  speed: number;
+  size: number;
+  style: SweetsStyle;
+  transparency: number;
+  intervalSeconds: number;
+  durationSeconds?: number;
+  enabledAt?: string;
+}
+
+export interface WatermarkAnimationConfig {
+  enabled: boolean;
+  text: string;
+  style: WatermarkStyle;
+  color: string;
+  size: number;
+  speed: number;
+  transparency: number;
+  durationSeconds?: number;
+  enabledAt?: string;
+}
+
+export interface LanternsAnimationConfig {
+  enabled: boolean;
+  speed: number;
+  size: number;
+  style: LanternStyle;
+  color: string;
+  transparency: number;
+  count: number;
+  durationSeconds?: number;
+  enabledAt?: string;
+}
+
+export type ScreenAnimationKey =
+  | 'snow'
+  | 'fireworks'
+  | 'lamp'
+  | 'hearts'
+  | 'sweets'
+  | 'watermark'
+  | 'lanterns';
 
 export interface ScreenAnimationSettings {
   id: 'animationSettings';
   snow: SnowAnimationConfig;
   fireworks: FireworksAnimationConfig;
   lamp: LampAnimationConfig;
+  hearts: HeartsAnimationConfig;
+  sweets: SweetsAnimationConfig;
+  watermark: WatermarkAnimationConfig;
+  lanterns: LanternsAnimationConfig;
   updatedAt: string;
   updatedBy?: string;
 }

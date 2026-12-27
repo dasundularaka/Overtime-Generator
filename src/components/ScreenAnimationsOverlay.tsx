@@ -1,9 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getCachedAnimationSettings,
+  isAnimationActiveByDuration,
   subscribeToScreenAnimationSettings,
 } from '../services/animationSettingsService';
-import { FireworksStyle, LampStyle, ScreenAnimationSettings, SnowStyle } from '../types';
+import {
+  FireworksStyle,
+  HeartsStyle,
+  LampStyle,
+  LanternStyle,
+  ScreenAnimationSettings,
+  SnowStyle,
+  SweetsStyle,
+} from '../types';
+import {
+  drawFloatingLantern,
+  drawHeart,
+  drawTraditionalSweet,
+  HEART_PALETTE,
+  LANTERN_PALETTE,
+} from './animationDrawers';
+import { WatermarkBannerOverlay } from './WatermarkBannerOverlay';
 
 interface Snowflake {
   x: number;
@@ -45,6 +62,45 @@ interface FireworkParticle {
   color: string;
   sparkle: boolean;
   canSubBurst?: boolean;
+}
+
+interface HeartParticle {
+  x: number;
+  y: number;
+  sizeMul: number;
+  speedMul: number;
+  phase: number;
+  swayAmp: number;
+  swaySpeed: number;
+  rotation: number;
+  rotAmp: number;
+  variant: 0 | 1 | 2;
+  colorIdx: number;
+}
+
+interface SweetParticle {
+  x: number;
+  y: number;
+  sizeMul: number;
+  speedMul: number;
+  phase: number;
+  swayAmp: number;
+  swaySpeed: number;
+  rotation: number;
+  rotSpeed: number;
+  variant: 0 | 1 | 2;
+}
+
+interface LanternEntity {
+  x: number;
+  y: number;
+  scaleMul: number;
+  speedMul: number;
+  phase: number;
+  swayAmp: number;
+  swaySpeed: number;
+  variant: 0 | 1 | 2;
+  colorIdx: number;
 }
 
 const JEWEL_COLORS = [
@@ -354,20 +410,65 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
   const configRef = useRef<ScreenAnimationSettings>(config);
   const [lampPulseBoost, setLampPulseBoost] = useState(false);
   const [lampIntervalActive, setLampIntervalActive] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const canvasActive = !suppressed && (config.snow.enabled || config.fireworks.enabled);
+  const hasTimedEnabledAnimation = useMemo(() => {
+    const items = [
+      config.snow,
+      config.fireworks,
+      config.lamp,
+      config.hearts,
+      config.sweets,
+      config.watermark,
+      config.lanterns,
+    ];
+    return items.some((item) => item?.enabled && (Number(item.durationSeconds) || 0) > 0);
+  }, [config]);
+
+  useEffect(() => {
+    if (suppressed || !hasTimedEnabledAnimation) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [suppressed, hasTimedEnabledAnimation]);
+
+  const activeFlags = useMemo(
+    () => ({
+      snow: !suppressed && isAnimationActiveByDuration(config.snow, nowMs),
+      fireworks: !suppressed && isAnimationActiveByDuration(config.fireworks, nowMs),
+      lamp: !suppressed && isAnimationActiveByDuration(config.lamp, nowMs),
+      hearts: !suppressed && isAnimationActiveByDuration(config.hearts, nowMs),
+      sweets: !suppressed && isAnimationActiveByDuration(config.sweets, nowMs),
+      watermark: !suppressed && isAnimationActiveByDuration(config.watermark, nowMs),
+      lanterns: !suppressed && isAnimationActiveByDuration(config.lanterns, nowMs),
+    }),
+    [config, nowMs, suppressed]
+  );
+
+  const activeFlagsRef = useRef(activeFlags);
+  activeFlagsRef.current = activeFlags;
+
+  const canvasActive =
+    activeFlags.snow ||
+    activeFlags.fireworks ||
+    activeFlags.hearts ||
+    activeFlags.sweets ||
+    activeFlags.lanterns;
 
   useEffect(() => {
     return subscribeToScreenAnimationSettings((next) => {
       setConfig(next);
       configRef.current = next;
+      setNowMs(Date.now());
     });
   }, []);
 
   // Lamp periodic interval controller
   useEffect(() => {
     const lamp = config.lamp;
-    if (suppressed || !lamp.enabled) {
+    if (!activeFlags.lamp) {
       setLampIntervalActive(false);
       return;
     }
@@ -395,7 +496,7 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
       clearInterval(intervalHandle);
       if (offTimer) clearTimeout(offTimer);
     };
-  }, [suppressed, config.lamp.enabled, config.lamp.intervalSeconds]);
+  }, [activeFlags.lamp, config.lamp.intervalSeconds]);
 
   // Manual Lamp Shine Pulse trigger from Settings
   useEffect(() => {
@@ -463,6 +564,63 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
     };
     syncFlakeCount();
 
+    const hearts: HeartParticle[] = [];
+    const createHeart = (randomY: boolean): HeartParticle => ({
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -28 - Math.random() * 60,
+      sizeMul: 0.72 + Math.random() * 0.62,
+      speedMul: 0.72 + Math.random() * 0.65,
+      phase: Math.random() * Math.PI * 2,
+      swayAmp: 0.55 + Math.random() * 1.15,
+      swaySpeed: 0.8 + Math.random() * 1.1,
+      rotation: 0,
+      rotAmp: 0.14 + Math.random() * 0.24,
+      variant: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+      colorIdx: Math.floor(Math.random() * HEART_PALETTE.length),
+    });
+    const syncHeartCount = () => {
+      const target = Math.min(48, Math.max(18, Math.floor(width / 34)));
+      while (hearts.length < target) hearts.push(createHeart(true));
+      if (hearts.length > target) hearts.length = target;
+    };
+
+    const sweets: SweetParticle[] = [];
+    const createSweet = (randomY: boolean): SweetParticle => ({
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -36 - Math.random() * 80,
+      sizeMul: 0.78 + Math.random() * 0.48,
+      speedMul: 0.68 + Math.random() * 0.58,
+      phase: Math.random() * Math.PI * 2,
+      swayAmp: 0.45 + Math.random() * 0.95,
+      swaySpeed: 0.65 + Math.random() * 0.95,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.022,
+      variant: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+    });
+    const syncSweetCount = () => {
+      const target = Math.min(34, Math.max(14, Math.floor(width / 46)));
+      while (sweets.length < target) sweets.push(createSweet(true));
+      if (sweets.length > target) sweets.length = target;
+    };
+
+    const lanterns: LanternEntity[] = [];
+    const createLantern = (randomY: boolean): LanternEntity => ({
+      x: width * (0.06 + Math.random() * 0.88),
+      y: randomY ? Math.random() * height : height + 40 + Math.random() * 140,
+      scaleMul: 0.76 + Math.random() * 0.52,
+      speedMul: 0.68 + Math.random() * 0.6,
+      phase: Math.random() * Math.PI * 2,
+      swayAmp: 0.4 + Math.random() * 0.75,
+      swaySpeed: 0.55 + Math.random() * 0.65,
+      variant: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+      colorIdx: Math.floor(Math.random() * LANTERN_PALETTE.length),
+    });
+    const syncLanternCount = (desired: number) => {
+      const target = Math.min(20, Math.max(3, Math.round(desired || 10)));
+      while (lanterns.length < target) lanterns.push(createLantern(true));
+      if (lanterns.length > target) lanterns.length = target;
+    };
+
     const rockets: FireworkRocket[] = [];
     const particles: FireworkParticle[] = [];
 
@@ -477,7 +635,7 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
 
     const spawnRocket = () => {
       const fw = configRef.current.fireworks;
-      if (!fw.enabled) return;
+      if (!activeFlagsRef.current.fireworks || !fw.enabled) return;
       const { primary, secondary } = pickFireworkColors(fw.color);
       const startX = width * (0.14 + Math.random() * 0.72);
       const targetY = height * (0.14 + Math.random() * 0.34);
@@ -631,15 +789,19 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
       lastTime = now;
 
       const current = configRef.current;
+      const flags = activeFlagsRef.current;
       const snow = current.snow;
       const fw = current.fireworks;
+      const heartCfg = current.hearts;
+      const sweetCfg = current.sweets;
+      const lanternCfg = current.lanterns;
 
-      if (!fw.enabled) {
+      if (!flags.fireworks) {
         rockets.length = 0;
         particles.length = 0;
       }
 
-      if (!snow.enabled && !fw.enabled) {
+      if (!flags.snow && !flags.fireworks && !flags.hearts && !flags.sweets && !flags.lanterns) {
         ctx.clearRect(0, 0, width, height);
         return;
       }
@@ -647,7 +809,7 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
       ctx.clearRect(0, 0, width, height);
 
       // 1. Snow Raining Layer
-      if (snow.enabled) {
+      if (flags.snow) {
         syncFlakeCount();
         let cycleAlpha = 1;
         if (snow.intervalSeconds > 0) {
@@ -701,7 +863,7 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
       }
 
       // 2. Fireworks Showing Layer
-      if (fw.enabled) {
+      if (flags.fireworks) {
         const intervalMs = Math.max(1000, fw.intervalSeconds * 1000);
         if (now - lastFireworkSpawnAt >= intervalMs) {
           lastFireworkSpawnAt = now;
@@ -805,6 +967,157 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
         ctx.fill();
         ctx.restore();
       }
+
+      // 3. Hearts Falling Layer
+      if (flags.hearts) {
+        syncHeartCount();
+        let cycleAlpha = 1;
+        if (heartCfg.intervalSeconds > 0) {
+          const period = Math.max(5, heartCfg.intervalSeconds);
+          const activeWindow = Math.min(12, Math.max(3.5, period * 0.55));
+          const elapsedSec = ((now - startTime) / 1000) % period;
+          if (elapsedSec > activeWindow) {
+            cycleAlpha = 0;
+          } else if (elapsedSec < 1.2) {
+            cycleAlpha = elapsedSec / 1.2;
+          } else if (elapsedSec > activeWindow - 1.2) {
+            cycleAlpha = Math.max(0, (activeWindow - elapsedSec) / 1.2);
+          }
+        }
+        const timeSec = now / 1000;
+        for (let i = 0; i < hearts.length; i++) {
+          const h = hearts[i];
+          h.y += 1.35 * heartCfg.speed * h.speedMul * dt;
+          h.x += Math.sin(timeSec * h.swaySpeed + h.phase) * h.swayAmp * heartCfg.speed * 0.85 * dt;
+          h.rotation = Math.sin(timeSec * h.swaySpeed * 0.9 + h.phase) * h.rotAmp;
+
+          if (h.y > height + 40) {
+            h.y = -32;
+            h.x = Math.random() * width;
+          }
+          if (h.x > width + 36) h.x = -32;
+          if (h.x < -36) h.x = width + 32;
+
+          if (cycleAlpha <= 0.01) continue;
+          const styleToDraw: Exclude<HeartsStyle, 'mixed'> =
+            heartCfg.style === 'mixed'
+              ? h.variant === 0
+                ? 'classic'
+                : h.variant === 1
+                ? 'double'
+                : 'outline'
+              : heartCfg.style;
+          const colorToDraw =
+            heartCfg.color === 'multicolor'
+              ? HEART_PALETTE[h.colorIdx]
+              : heartCfg.color;
+          drawHeart(
+            ctx,
+            h.x,
+            h.y,
+            Math.max(7, heartCfg.size * h.sizeMul),
+            h.rotation,
+            colorToDraw,
+            styleToDraw,
+            heartCfg.transparency * cycleAlpha
+          );
+        }
+      }
+
+      // 4. Traditional Sweets Falling Layer (Kevum, Kokis, Aluwa)
+      if (flags.sweets) {
+        syncSweetCount();
+        let cycleAlpha = 1;
+        if (sweetCfg.intervalSeconds > 0) {
+          const period = Math.max(5, sweetCfg.intervalSeconds);
+          const activeWindow = Math.min(12, Math.max(3.5, period * 0.55));
+          const elapsedSec = ((now - startTime) / 1000) % period;
+          if (elapsedSec > activeWindow) {
+            cycleAlpha = 0;
+          } else if (elapsedSec < 1.2) {
+            cycleAlpha = elapsedSec / 1.2;
+          } else if (elapsedSec > activeWindow - 1.2) {
+            cycleAlpha = Math.max(0, (activeWindow - elapsedSec) / 1.2);
+          }
+        }
+        const timeSec = now / 1000;
+        for (let i = 0; i < sweets.length; i++) {
+          const sw = sweets[i];
+          sw.y += 1.2 * sweetCfg.speed * sw.speedMul * dt;
+          sw.x += Math.sin(timeSec * sw.swaySpeed + sw.phase) * sw.swayAmp * sweetCfg.speed * 0.65 * dt;
+          sw.rotation += sw.rotSpeed * sweetCfg.speed * dt;
+
+          if (sw.y > height + 50) {
+            sw.y = -42;
+            sw.x = Math.random() * width;
+          }
+          if (sw.x > width + 48) sw.x = -42;
+          if (sw.x < -48) sw.x = width + 42;
+
+          if (cycleAlpha <= 0.01) continue;
+          const styleToDraw: Exclude<SweetsStyle, 'mixed'> =
+            sweetCfg.style === 'mixed'
+              ? sw.variant === 0
+                ? 'kevum'
+                : sw.variant === 1
+                ? 'kokis'
+                : 'aluwa'
+              : sweetCfg.style;
+          drawTraditionalSweet(
+            ctx,
+            sw.x,
+            sw.y,
+            Math.max(11, sweetCfg.size * sw.sizeMul),
+            sw.rotation,
+            styleToDraw,
+            sweetCfg.transparency * cycleAlpha
+          );
+        }
+      }
+
+      // 5. Floating Lanterns Rising Layer (Sky, Vesak Kooduwa, Lotus)
+      if (flags.lanterns) {
+        syncLanternCount(lanternCfg.count);
+        const timeSec = now / 1000;
+        for (let i = 0; i < lanterns.length; i++) {
+          const lt = lanterns[i];
+          lt.y -= 0.72 * lanternCfg.speed * lt.speedMul * dt;
+          lt.x += Math.sin(timeSec * lt.swaySpeed + lt.phase) * lt.swayAmp * lanternCfg.speed * 0.5 * dt;
+          const swayAngle = Math.sin(timeSec * lt.swaySpeed + lt.phase) * 0.08;
+
+          if (lt.y < -85) {
+            lt.y = height + 70 + Math.random() * 40;
+            lt.x = width * (0.06 + Math.random() * 0.88);
+          }
+          if (lt.x > width + 60) lt.x = -55;
+          if (lt.x < -60) lt.x = width + 55;
+
+          const styleToDraw: Exclude<LanternStyle, 'mixed'> =
+            lanternCfg.style === 'mixed'
+              ? lt.variant === 0
+                ? 'sky'
+                : lt.variant === 1
+                ? 'vesak'
+                : 'lotus'
+              : lanternCfg.style;
+          const colorToDraw =
+            lanternCfg.color === 'multicolor'
+              ? LANTERN_PALETTE[lt.colorIdx]
+              : lanternCfg.color;
+          drawFloatingLantern(
+            ctx,
+            lt.x,
+            lt.y,
+            Math.max(0.5, lanternCfg.size * lt.scaleMul),
+            swayAngle,
+            colorToDraw,
+            styleToDraw,
+            lanternCfg.transparency,
+            timeSec,
+            lt.phase
+          );
+        }
+      }
     };
 
     rafId = requestAnimationFrame(renderFrame);
@@ -820,7 +1133,8 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
   }, [canvasActive]);
 
   const lamp = config.lamp;
-  const lampActive = !suppressed && lamp.enabled;
+  const lampActive = activeFlags.lamp;
+  const watermarkActive = activeFlags.watermark;
   const effectiveLampOpacity = useMemo(() => {
     if (!lampActive) return 0;
     if (lampPulseBoost) return Math.min(1, lamp.transparency + 0.12);
@@ -833,13 +1147,16 @@ export const ScreenAnimationsOverlay: React.FC<ScreenAnimationsOverlayProps> = (
   const effectiveBrightness = lampPulseBoost ? Math.min(2.0, lamp.brightness * 1.35) : lamp.brightness;
   const haloSizePx = Math.round(136 * lamp.size * (0.75 + effectiveBrightness * 0.35));
 
-  if (!canvasActive && !lampActive) {
+  if (!canvasActive && !lampActive && !watermarkActive) {
     return null;
   }
 
   return (
     <>
-      {/* Full-Screen Snow & Fireworks Canvas Overlay */}
+      {/* Watermark Banner Overlay */}
+      {watermarkActive && <WatermarkBannerOverlay config={config.watermark} />}
+
+      {/* Full-Screen Snow, Fireworks, Hearts, Traditional Sweets & Floating Lanterns Canvas Overlay */}
       {canvasActive && (
         <canvas
           ref={canvasRef}

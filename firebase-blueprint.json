@@ -830,7 +830,7 @@
     },
     "AnimationSettings": {
       "title": "Screen Animation Settings",
-      "description": "Global screen animation controls for Snow Raining, Fireworks Showing, and Lamp Shining managed by Super Admin",
+      "description": "Global screen animation controls for Snow Raining, Fireworks Showing, Lamp Shining, Hearts Falling, Traditional Sweets Falling, Watermark Banners, and Floating Lanterns with Super Admin duration settings",
       "type": "object",
       "properties": {
         "id": {
@@ -844,6 +844,18 @@
           "type": "object"
         },
         "lamp": {
+          "type": "object"
+        },
+        "hearts": {
+          "type": "object"
+        },
+        "sweets": {
+          "type": "object"
+        },
+        "watermark": {
+          "type": "object"
+        },
+        "lanterns": {
           "type": "object"
         },
         "updatedAt": {
