@@ -1042,6 +1042,22 @@
           "type": "string",
           "maxLength": 40
         },
+        "provinceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "provinceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "areaId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "areaName": {
+          "type": "string",
+          "maxLength": 120
+        },
         "address": {
           "type": "string",
           "maxLength": 300
@@ -1076,6 +1092,105 @@
         "id",
         "name",
         "branchCode"
+      ]
+    },
+    "Province": {
+      "title": "Province",
+      "description": "Geographic province managed by Super Admin for organizing areas and branches",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "code"
+      ]
+    },
+    "Area": {
+      "title": "Area",
+      "description": "Regional area assigned to a province, managed by Super Admin for branch categorization",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "provinceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "provinceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provinceId"
+      ]
+    },
+    "BranchGrade": {
+      "title": "Branch Grade",
+      "description": "Branch grade definition with optional category label (e.g., Grade A, Super Grade), managed by Super Admin",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "grade": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "grade"
       ]
     },
     "Department": {
@@ -1169,6 +1284,9 @@
             "settings",
             "auth",
             "branch",
+            "province",
+            "area",
+            "grade",
             "role",
             "department",
             "backup",
@@ -1356,7 +1474,25 @@
       "schema": {
         "$ref": "#/entities/Branch"
       },
-      "description": "Organizational branch locations, codes, and contact information"
+      "description": "Organizational branch locations, codes, province/area assignments, and contact information"
+    },
+    "/provinces/{provinceId}": {
+      "schema": {
+        "$ref": "#/entities/Province"
+      },
+      "description": "Provinces managed by Super Admin for organizing branch areas"
+    },
+    "/areas/{areaId}": {
+      "schema": {
+        "$ref": "#/entities/Area"
+      },
+      "description": "Areas assigned to provinces, managed by Super Admin"
+    },
+    "/grades/{gradeId}": {
+      "schema": {
+        "$ref": "#/entities/BranchGrade"
+      },
+      "description": "Branch grades and optional categories managed by Super Admin"
     },
     "/departments/{departmentId}": {
       "schema": {

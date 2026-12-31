@@ -75,10 +75,39 @@ export interface RoleLeaveOverride {
   isUnlimited: boolean;
 }
 
+export interface Province {
+  id: string;
+  name: string;
+  code: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Area {
+  id: string;
+  name: string;
+  provinceId: string;
+  provinceName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface BranchGrade {
+  id: string;
+  grade: string;
+  category?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Branch {
   id: string;
   name: string;
   branchCode: string;
+  provinceId?: string;
+  provinceName?: string;
+  areaId?: string;
+  areaName?: string;
   address?: string;
   telephone?: string;
   email?: string;
@@ -400,6 +429,16 @@ export type AuditActionType =
   | 'BRANCH_CREATE'
   | 'BRANCH_UPDATE'
   | 'BRANCH_DELETE'
+  // Provinces, Areas & Grades
+  | 'PROVINCE_CREATE'
+  | 'PROVINCE_UPDATE'
+  | 'PROVINCE_DELETE'
+  | 'AREA_CREATE'
+  | 'AREA_UPDATE'
+  | 'AREA_DELETE'
+  | 'GRADE_CREATE'
+  | 'GRADE_UPDATE'
+  | 'GRADE_DELETE'
   // Departments
   | 'DEPARTMENT_CREATE'
   | 'DEPARTMENT_DELETE'
@@ -455,7 +494,7 @@ export interface AuditLogEntry {
   userDepartment?: string;
   userRole?: UserRole;
   // Target Information
-  targetType: 'user' | 'claim' | 'template' | 'holiday' | 'leave' | 'settings' | 'auth' | 'branch' | 'role' | 'department' | 'backup' | 'notification';
+  targetType: 'user' | 'claim' | 'template' | 'holiday' | 'leave' | 'settings' | 'auth' | 'branch' | 'province' | 'area' | 'grade' | 'role' | 'department' | 'backup' | 'notification';
   targetId?: string;
   targetDescription: string;
   // Before vs After changes comparison

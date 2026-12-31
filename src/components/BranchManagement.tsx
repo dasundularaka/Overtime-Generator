@@ -24,25 +24,31 @@ import {
   Compass,
   Eye,
   Info,
+  Map as MapIcon,
 } from 'lucide-react';
-import { Branch } from '../types';
+import { Area, Branch, Province } from '../types';
 import {
   fetchBranchesFromFirestore,
   subscribeToBranches,
   saveBranch,
   deleteBranch,
 } from '../utils/branchRoleManager';
+import { subscribeToAreas, subscribeToProvinces } from '../services/locationCatalogService';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
 import { TableSkeleton, MobileCardListSkeleton } from './Skeleton';
+import { ModernSelect, ModernSelectOption } from './ModernSelect';
 import { useAuth } from '../context/AuthContext';
 
 export const BranchManagement: React.FC = () => {
   const { isAdmin } = useAuth();
 
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [provinces, setProvinces] = useState<Province[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [provinceFilter, setProvinceFilter] = useState('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // Popup / Details Modal State
@@ -56,6 +62,8 @@ export const BranchManagement: React.FC = () => {
   // Form Fields
   const [name, setName] = useState('');
   const [branchCode, setBranchCode] = useState('');
+  const [provinceId, setProvinceId] = useState('');
+  const [areaId, setAreaId] = useState('');
   const [address, setAddress] = useState('');
   const [telephone, setTelephone] = useState('');
   const [email, setEmail] = useState('');
@@ -68,6 +76,15 @@ export const BranchManagement: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubProv = subscribeToProvinces(setProvinces);
+    const unsubArea = subscribeToAreas(setAreas);
+    return () => {
+      unsubProv();
+      unsubArea();
+    };
+  }, []);
 
   useEffect(() => {
     fetchBranchesFromFirestore().then(list => {
@@ -86,6 +103,76 @@ export const BranchManagement: React.FC = () => {
     });
     return () => unsub();
   }, [selectedBranch?.id]);
+
+  const provinceById = useMemo(() => {
+    const map = new Map<string, Province>();
+    provinces.forEach(p => map.set(p.id, p));
+    return map;
+  }, [provinces]);
+
+  const areaById = useMemo(() => {
+    const map = new Map<string, Area>();
+    areas.forEach(a => map.set(a.id, a));
+    return map;
+  }, [areas]);
+
+  const getBranchProvinceName = (b: Branch): string =>
+    (b.provinceId && provinceById.get(b.provinceId)?.name) || b.provinceName || '';
+
+  const getBranchAreaName = (b: Branch): string =>
+    (b.areaId && areaById.get(b.areaId)?.name) || b.areaName || '';
+
+  const provinceSelectOptions: ModernSelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'None / Unassigned' },
+      ...provinces.map(p => ({
+        value: p.id,
+        label: p.name,
+        code: p.code,
+        searchText: `${p.name} ${p.code}`,
+      })),
+    ],
+    [provinces]
+  );
+
+  const provinceFilterOptions: ModernSelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'All Provinces' },
+      ...provinces.map(p => ({
+        value: p.id,
+        label: p.name,
+        code: p.code,
+        searchText: `${p.name} ${p.code}`,
+      })),
+    ],
+    [provinces]
+  );
+
+  const filteredAreaOptions: ModernSelectOption[] = useMemo(() => {
+    if (!provinceId) return [];
+    const matching = areas.filter(a => a.provinceId === provinceId);
+    return [
+      { value: '', label: 'None / Unassigned' },
+      ...matching.map(a => ({
+        value: a.id,
+        label: a.name,
+        sublabel: provinceById.get(a.provinceId)?.name || a.provinceName,
+        searchText: `${a.name} ${provinceById.get(a.provinceId)?.name || a.provinceName || ''}`,
+      })),
+    ];
+  }, [areas, provinceId, provinceById]);
+
+  const handleProvinceChange = (nextProvinceId: string) => {
+    setProvinceId(nextProvinceId);
+    if (!nextProvinceId) {
+      setAreaId('');
+      return;
+    }
+    const existingArea = areaById.get(areaId);
+    if (!existingArea || existingArea.provinceId !== nextProvinceId) {
+      setAreaId('');
+    }
+  };
 
   // Helper: Get clean telephone string for tel: link (sync to phone)
   const getCleanPhone = (phone?: string) => {
@@ -122,18 +209,23 @@ export const BranchManagement: React.FC = () => {
 
   const filteredBranches = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return sortedBranches;
     return sortedBranches.filter(b => {
+      if (provinceFilter && b.provinceId !== provinceFilter) return false;
+      if (!q) return true;
+      const provName = getBranchProvinceName(b).toLowerCase();
+      const areaName = getBranchAreaName(b).toLowerCase();
       return (
         b.name.toLowerCase().includes(q) ||
         b.branchCode.toLowerCase().includes(q) ||
+        provName.includes(q) ||
+        areaName.includes(q) ||
         (b.address && b.address.toLowerCase().includes(q)) ||
         (b.telephone && b.telephone.toLowerCase().includes(q)) ||
         (b.email && b.email.toLowerCase().includes(q)) ||
         (b.notes && b.notes.toLowerCase().includes(q))
       );
     });
-  }, [sortedBranches, searchQuery]);
+  }, [sortedBranches, searchQuery, provinceFilter, provinceById, areaById]);
 
   // Admin Modal Controls
   const openCreateModal = () => {
@@ -146,6 +238,8 @@ export const BranchManagement: React.FC = () => {
       return !isNaN(n) && n > acc ? n : acc;
     }, 0);
     setBranchCode(String(maxNum + 1).padStart(3, '0'));
+    setProvinceId('');
+    setAreaId('');
     setAddress('');
     setTelephone('');
     setEmail('');
@@ -160,6 +254,8 @@ export const BranchManagement: React.FC = () => {
     setEditingBranch(b);
     setName(b.name);
     setBranchCode(b.branchCode);
+    setProvinceId(b.provinceId || '');
+    setAreaId(b.areaId || '');
     setAddress(b.address || '');
     setTelephone(b.telephone || '');
     setEmail(b.email || '');
@@ -195,12 +291,30 @@ export const BranchManagement: React.FC = () => {
       return;
     }
 
+    const selectedProvince = provinceId ? provinceById.get(provinceId) : undefined;
+    const selectedArea = areaId ? areaById.get(areaId) : undefined;
+    if (selectedArea && provinceId && selectedArea.provinceId !== provinceId) {
+      setFormError('The selected area does not belong to the chosen province.');
+      return;
+    }
+
+    const resolvedProvinceId = provinceId || undefined;
+    const resolvedProvinceName = selectedProvince?.name || (provinceId && editingBranch?.provinceId === provinceId ? editingBranch?.provinceName : undefined);
+    const resolvedAreaId = provinceId && areaId ? areaId : undefined;
+    const resolvedAreaName = resolvedAreaId
+      ? selectedArea?.name || (editingBranch?.areaId === resolvedAreaId ? editingBranch?.areaName : undefined)
+      : undefined;
+
     setIsSaving(true);
     try {
       const payload: Branch = {
         id: editingBranch?.id || `br_${cleanCode.toLowerCase()}_${Date.now()}`,
         name: cleanName,
         branchCode: cleanCode,
+        provinceId: resolvedProvinceId,
+        provinceName: resolvedProvinceName,
+        areaId: resolvedAreaId,
+        areaName: resolvedAreaName,
         address: address.trim() || undefined,
         telephone: telephone.trim() || undefined,
         email: email.trim() || undefined,
@@ -222,6 +336,8 @@ export const BranchManagement: React.FC = () => {
         afterState: payload,
         details: {
           branchCode: payload.branchCode,
+          provinceName: payload.provinceName,
+          areaName: payload.areaName,
           telephone: payload.telephone,
           address: payload.address,
           mapLink: payload.mapLink,
@@ -323,16 +439,30 @@ export const BranchManagement: React.FC = () => {
           </div>
         </div>
 
-        {/* Search Input */}
-        <div className="mt-5 relative">
-          <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search branches by code, name, address, phone, or region..."
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black py-2 pl-10 pr-4 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-          />
+        {/* Search & Province Filter */}
+        <div className={`mt-5 grid grid-cols-1 gap-2.5 ${provinces.length > 0 ? 'sm:grid-cols-3' : ''}`}>
+          <div className={`relative ${provinces.length > 0 ? 'sm:col-span-2' : ''}`}>
+            <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search branches by code, name, province, area, address, or phone..."
+              className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black pl-10 pr-4 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+          {provinces.length > 0 && (
+            <ModernSelect
+              options={provinceFilterOptions}
+              value={provinceFilter}
+              onChange={setProvinceFilter}
+              modalTitle="Filter by Province"
+              placeholder="All Provinces"
+              size="sm"
+              ariaLabel="Filter branches by province"
+              icon={<MapIcon className="w-3.5 h-3.5" />}
+            />
+          )}
         </div>
       </div>
 
@@ -411,6 +541,11 @@ export const BranchManagement: React.FC = () => {
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
                       {b.name}
                     </h3>
+                    {(getBranchProvinceName(b) || getBranchAreaName(b)) && (
+                      <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-300 mt-0.5 truncate">
+                        {[getBranchProvinceName(b), getBranchAreaName(b)].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
                     {b.notes && (
                       <p className="text-[11px] text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70 mt-0.5 line-clamp-1">{b.notes}</p>
                     )}
@@ -523,6 +658,11 @@ export const BranchManagement: React.FC = () => {
                       <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 hc-amber:group-hover:text-amber-300 transition">
                         {b.name}
                       </div>
+                      {(getBranchProvinceName(b) || getBranchAreaName(b)) && (
+                        <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 hc-amber:text-amber-300 mt-0.5">
+                          {[getBranchProvinceName(b), getBranchAreaName(b)].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
                       {b.notes && (
                         <div className="text-[11px] text-slate-400 dark:text-slate-500 hc-amber:text-amber-300/70 mt-0.5 line-clamp-1">{b.notes}</div>
                       )}
@@ -703,6 +843,30 @@ export const BranchManagement: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Province & Area */}
+              {(getBranchProvinceName(selectedBranch) || getBranchAreaName(selectedBranch)) && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-3.5 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                      <MapIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-amber:text-amber-300" />
+                      Province
+                    </span>
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 mt-1">
+                      {getBranchProvinceName(selectedBranch) || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-amber:text-amber-300" />
+                      Area
+                    </span>
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 mt-1">
+                      {getBranchAreaName(selectedBranch) || '—'}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Physical Address */}
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-3.5 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black space-y-1">
@@ -896,6 +1060,55 @@ export const BranchManagement: React.FC = () => {
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-white font-mono font-bold focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                   />
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 block">Used for natural sorting</span>
+                </div>
+              </div>
+
+              {/* Province & Area (Dependent Selection) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="branch-province" className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                    Province
+                  </label>
+                  <ModernSelect
+                    id="branch-province"
+                    options={provinceSelectOptions}
+                    value={provinceId}
+                    onChange={handleProvinceChange}
+                    modalTitle="Select Province"
+                    placeholder={provinces.length > 0 ? 'Select province' : 'No provinces added'}
+                    searchPlaceholder="Search provinces..."
+                    emptyText="No provinces available."
+                    disabled={provinces.length === 0}
+                    icon={<MapIcon className="w-3.5 h-3.5" />}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="branch-area" className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200 mb-1">
+                    Area
+                  </label>
+                  <ModernSelect
+                    id="branch-area"
+                    options={filteredAreaOptions}
+                    value={areaId}
+                    onChange={setAreaId}
+                    modalTitle="Select Area"
+                    placeholder={
+                      !provinceId
+                        ? 'Select a province first'
+                        : filteredAreaOptions.length <= 1
+                        ? 'No areas in this province'
+                        : 'Select area'
+                    }
+                    searchPlaceholder="Search areas..."
+                    emptyText="No areas assigned to this province."
+                    disabled={!provinceId || filteredAreaOptions.length <= 1}
+                    icon={<MapPin className="w-3.5 h-3.5" />}
+                  />
+                  {provinceId && filteredAreaOptions.length <= 1 && (
+                    <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 block">
+                      No areas assigned to this province yet.
+                    </span>
+                  )}
                 </div>
               </div>
 

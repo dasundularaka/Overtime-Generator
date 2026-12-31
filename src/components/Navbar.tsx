@@ -23,6 +23,7 @@ import {
   Building2,
   Briefcase,
   Bell,
+  MapPin,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +50,7 @@ export type NavigationTab =
   | 'calendar'
   | 'users'
   | 'branches'
+  | 'locations'
   | 'roles'
   | 'employees'
   | 'history'
@@ -418,9 +420,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       badge: isOpUser ? 'OP Rates' : 'OT Rates',
       color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
     },
-    // Template Designer is exclusive to Super Admin
+    // Super Admin exclusive tools
     ...(isSuperAdmin
       ? [
+          {
+            id: 'locations' as NavigationTab,
+            label: 'Provinces, Areas, Grades',
+            description: 'Configure branch provinces, linked areas & grades',
+            icon: MapPin,
+            badge: 'Super Admin',
+            color: 'text-teal-400 bg-teal-500/10 border-teal-500/30',
+          },
           {
             id: 'designer' as NavigationTab,
             label: 'Template Designer',
@@ -1009,6 +1019,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                         },
                         ...(isSuperAdmin
                           ? [
+                              {
+                                id: 'locations' as NavigationTab,
+                                label: 'Provinces, Areas, Grades',
+                                desc: 'Locations & grades',
+                                icon: MapPin,
+                                color: 'text-teal-400 hc-light:text-black',
+                                activeBg: 'bg-teal-900/40 hc-light:bg-black hc-light:text-white border-teal-500 text-teal-200',
+                              },
                               {
                                 id: 'designer' as NavigationTab,
                                 label: 'Designer',

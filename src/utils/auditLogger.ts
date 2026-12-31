@@ -65,6 +65,13 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   targetEmail: 'Target Notification Email',
   method: 'Reset Verification Method',
   initialPassword: 'Default Temporary Password',
+  provinceId: 'Province ID',
+  provinceName: 'Province',
+  areaId: 'Area ID',
+  areaName: 'Area',
+  code: 'Code',
+  grade: 'Grade',
+  category: 'Category',
 };
 
 /**

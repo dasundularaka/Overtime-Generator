@@ -7,6 +7,7 @@ import { ClaimEditor } from './components/ClaimEditor';
 import { CalendarManager } from './components/CalendarManager';
 import { UserManagement } from './components/UserManagement';
 import { BranchManagement } from './components/BranchManagement';
+import { LocationCatalogManagement } from './components/LocationCatalogManagement';
 import { RoleManagement } from './components/RoleManagement';
 import { EmployeeManager } from './components/EmployeeManager';
 import { ClaimHistory } from './components/ClaimHistory';
@@ -43,6 +44,7 @@ const TAB_TITLES: Record<NavigationTab, { message: string; subMessage: string }>
   history: { message: 'Loading Claim History...', subMessage: 'Retrieving records and printable documents...' },
   calendar: { message: 'Loading Integrated Calendar...', subMessage: 'Checking gazetted, bank, and mercantile holidays...' },
   branches: { message: 'Loading Branch Network...', subMessage: 'Listing active branches and locations...' },
+  locations: { message: 'Loading Provinces, Areas & Grades...', subMessage: 'Syncing regional hierarchy and branch grades...' },
   roles: { message: 'Loading Role Policies...', subMessage: 'Syncing overtime limits and hourly rates...' },
   users: { message: 'Loading User Management...', subMessage: 'Verifying user access and permission roles...' },
   audit: { message: 'Loading Audit Trail...', subMessage: 'Fetching security logs and activity records...' },
@@ -229,7 +231,7 @@ function AppContent() {
     switchTimerRef.current = setTimeout(() => {
       try {
         if (onBeforeSwitch) onBeforeSwitch();
-        if (targetTab === 'designer' && !isSuperAdmin) {
+        if ((targetTab === 'designer' || targetTab === 'locations') && !isSuperAdmin) {
           setActiveTab('dashboard');
         } else {
           setActiveTab(targetTab);
@@ -256,7 +258,7 @@ function AppContent() {
   // Safeguard: non-super-admins cannot access designer; non-admins cannot stay on users, audit, roles, or employees tabs
   useEffect(() => {
     if (loading) return;
-    if (activeTab === 'designer' && !isSuperAdmin) {
+    if ((activeTab === 'designer' || activeTab === 'locations') && !isSuperAdmin) {
       transitionToTab('dashboard');
       return;
     }
@@ -490,6 +492,7 @@ function AppContent() {
 
             {activeTab === 'users' && isAdmin && <UserManagement />}
             {activeTab === 'branches' && <BranchManagement />}
+            {activeTab === 'locations' && isSuperAdmin && <LocationCatalogManagement />}
             {activeTab === 'roles' && isAdmin && <RoleManagement />}
             {activeTab === 'audit' && isAdmin && <AuditLogViewer />}
 

@@ -406,6 +406,10 @@ service cloud.firestore {
       return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
         && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
         && (!('branchCode' in data) || (data.branchCode is string && data.branchCode.size() > 0 && data.branchCode.size() <= 40))
+        && isOptionalString(data, 'provinceId', 64)
+        && isOptionalString(data, 'provinceName', 120)
+        && isOptionalString(data, 'areaId', 64)
+        && isOptionalString(data, 'areaName', 120)
         && isOptionalString(data, 'address', 300)
         && isOptionalString(data, 'telephone', 40)
         && isOptionalString(data, 'email', 160)
@@ -418,10 +422,53 @@ service cloud.firestore {
     function isValidBranchCreate(data) {
       return data.keys().hasAll(['id', 'name', 'branchCode'])
         && data.keys().hasOnly([
-          'id', 'name', 'branchCode', 'address', 'telephone', 'email',
-          'notes', 'mapLink', 'createdAt', 'updatedAt'
+          'id', 'name', 'branchCode', 'provinceId', 'provinceName', 'areaId', 'areaName',
+          'address', 'telephone', 'email', 'notes', 'mapLink', 'createdAt', 'updatedAt'
         ])
         && isValidBranchFields(data);
+    }
+
+    function isValidProvinceFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
+        && (!('code' in data) || (data.code is string && data.code.size() > 0 && data.code.size() <= 24))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidProvinceCreate(data) {
+      return data.keys().hasAll(['id', 'name', 'code'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'createdAt', 'updatedAt'])
+        && isValidProvinceFields(data);
+    }
+
+    function isValidAreaFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 120))
+        && (!('provinceId' in data) || (data.provinceId is string && data.provinceId.size() > 0 && data.provinceId.size() <= 64))
+        && isOptionalString(data, 'provinceName', 120)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidAreaCreate(data) {
+      return data.keys().hasAll(['id', 'name', 'provinceId'])
+        && data.keys().hasOnly(['id', 'name', 'provinceId', 'provinceName', 'createdAt', 'updatedAt'])
+        && isValidAreaFields(data);
+    }
+
+    function isValidGradeFields(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 64))
+        && (!('grade' in data) || (data.grade is string && data.grade.size() > 0 && data.grade.size() <= 40))
+        && isOptionalString(data, 'category', 80)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
+    }
+
+    function isValidGradeCreate(data) {
+      return data.keys().hasAll(['id', 'grade'])
+        && data.keys().hasOnly(['id', 'grade', 'category', 'createdAt', 'updatedAt'])
+        && isValidGradeFields(data);
     }
 
     function isValidRoleRateFields(data) {
@@ -486,7 +533,7 @@ service cloud.firestore {
         && isOptionalString(data, 'userBranch', 120)
         && isOptionalString(data, 'userDepartment', 120)
         && (!('userRole' in data) || data.userRole in ['super_admin', 'admin', 'user'])
-        && data.targetType in ['user', 'claim', 'template', 'holiday', 'leave', 'settings', 'auth', 'branch', 'role', 'department', 'backup', 'notification']
+        && data.targetType in ['user', 'claim', 'template', 'holiday', 'leave', 'settings', 'auth', 'branch', 'province', 'area', 'grade', 'role', 'department', 'backup', 'notification']
         && isOptionalNullableString(data, 'targetId', 128)
         && data.targetDescription is string && data.targetDescription.size() <= 300
         && (!('diff' in data) || (data.diff is list && data.diff.size() <= 100 && (data.diff.size() == 0 || data.diff[0] is map)))
@@ -905,6 +952,35 @@ service cloud.firestore {
       allow create: if isValidShortId(branchId) && isAdmin() && isValidBranchCreate(incoming());
       allow update: if isValidShortId(branchId) && isAdmin() && isValidBranchFields(incoming());
       allow delete: if isValidShortId(branchId) && isAdmin();
+    }
+
+    // Provinces (Super Admin managed)
+    match /provinces/{provinceId} {
+      allow get: if isValidShortId(provinceId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidShortId(provinceId) && isSuperAdmin() && isValidProvinceCreate(incoming());
+      allow update: if isValidShortId(provinceId) && isSuperAdmin() && isValidProvinceFields(incoming());
+      allow delete: if isValidShortId(provinceId) && isSuperAdmin();
+    }
+
+    // Areas assigned to provinces (Super Admin managed)
+    match /areas/{areaId} {
+      allow get: if isValidShortId(areaId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidShortId(areaId) && isValidAreaCreate(incoming()) && isSuperAdmin()
+        && exists(/databases/$(database)/documents/provinces/$(incoming().provinceId));
+      allow update: if isValidShortId(areaId) && isValidAreaFields(incoming()) && isSuperAdmin()
+        && (!('provinceId' in incoming()) || exists(/databases/$(database)/documents/provinces/$(incoming().provinceId)));
+      allow delete: if isValidShortId(areaId) && isSuperAdmin();
+    }
+
+    // Branch grades and optional categories (Super Admin managed)
+    match /grades/{gradeId} {
+      allow get: if isValidShortId(gradeId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidShortId(gradeId) && isSuperAdmin() && isValidGradeCreate(incoming());
+      allow update: if isValidShortId(gradeId) && isSuperAdmin() && isValidGradeFields(incoming());
+      allow delete: if isValidShortId(gradeId) && isSuperAdmin();
     }
 
     // Organizational roles & OT/OP policy rates
