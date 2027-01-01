@@ -25,15 +25,22 @@ import {
   Eye,
   Info,
   Map as MapIcon,
+  Award,
 } from 'lucide-react';
-import { Area, Branch, Province } from '../types';
+import { Area, Branch, BranchGrade, Province } from '../types';
 import {
   fetchBranchesFromFirestore,
   subscribeToBranches,
   saveBranch,
   deleteBranch,
 } from '../utils/branchRoleManager';
-import { subscribeToAreas, subscribeToProvinces } from '../services/locationCatalogService';
+import {
+  buildCatalogId,
+  saveGrade,
+  subscribeToAreas,
+  subscribeToGrades,
+  subscribeToProvinces,
+} from '../services/locationCatalogService';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
 import { TableSkeleton, MobileCardListSkeleton } from './Skeleton';
@@ -41,14 +48,16 @@ import { ModernSelect, ModernSelectOption } from './ModernSelect';
 import { useAuth } from '../context/AuthContext';
 
 export const BranchManagement: React.FC = () => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isSuperAdmin } = useAuth();
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [grades, setGrades] = useState<BranchGrade[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [provinceFilter, setProvinceFilter] = useState('');
+  const [gradeFilter, setGradeFilter] = useState('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // Popup / Details Modal State
@@ -64,6 +73,7 @@ export const BranchManagement: React.FC = () => {
   const [branchCode, setBranchCode] = useState('');
   const [provinceId, setProvinceId] = useState('');
   const [areaId, setAreaId] = useState('');
+  const [gradeId, setGradeId] = useState('');
   const [address, setAddress] = useState('');
   const [telephone, setTelephone] = useState('');
   const [email, setEmail] = useState('');
@@ -77,12 +87,21 @@ export const BranchManagement: React.FC = () => {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Inline Quick Add Grade State (Super Admin Only)
+  const [isAddingGrade, setIsAddingGrade] = useState(false);
+  const [newGradeName, setNewGradeName] = useState('');
+  const [newGradeCategory, setNewGradeCategory] = useState('');
+  const [isSavingGrade, setIsSavingGrade] = useState(false);
+  const [gradeCreateError, setGradeCreateError] = useState<string | null>(null);
+
   useEffect(() => {
     const unsubProv = subscribeToProvinces(setProvinces);
     const unsubArea = subscribeToAreas(setAreas);
+    const unsubGrades = subscribeToGrades(setGrades);
     return () => {
       unsubProv();
       unsubArea();
+      unsubGrades();
     };
   }, []);
 
@@ -116,11 +135,30 @@ export const BranchManagement: React.FC = () => {
     return map;
   }, [areas]);
 
+  const gradeById = useMemo(() => {
+    const map = new Map<string, BranchGrade>();
+    grades.forEach(g => map.set(g.id, g));
+    return map;
+  }, [grades]);
+
   const getBranchProvinceName = (b: Branch): string =>
     (b.provinceId && provinceById.get(b.provinceId)?.name) || b.provinceName || '';
 
   const getBranchAreaName = (b: Branch): string =>
     (b.areaId && areaById.get(b.areaId)?.name) || b.areaName || '';
+
+  const getBranchGradeName = (b: Branch): string =>
+    (b.gradeId && gradeById.get(b.gradeId)?.grade) || b.gradeName || '';
+
+  const getBranchGradeCategory = (b: Branch): string =>
+    (b.gradeId && gradeById.has(b.gradeId) ? gradeById.get(b.gradeId)?.category : b.gradeCategory) || '';
+
+  const getBranchGradeLabel = (b: Branch): string => {
+    const g = getBranchGradeName(b);
+    if (!g) return '';
+    const cat = getBranchGradeCategory(b);
+    return cat ? `Grade ${g} (${cat})` : `Grade ${g}`;
+  };
 
   const provinceSelectOptions: ModernSelectOption[] = useMemo(
     () => [
@@ -146,6 +184,32 @@ export const BranchManagement: React.FC = () => {
       })),
     ],
     [provinces]
+  );
+
+  const gradeSelectOptions: ModernSelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'None / Unassigned' },
+      ...grades.map(g => ({
+        value: g.id,
+        label: g.category ? `${g.grade} (${g.category})` : g.grade,
+        sublabel: g.category || undefined,
+        searchText: `${g.grade} ${g.category || ''}`,
+      })),
+    ],
+    [grades]
+  );
+
+  const gradeFilterOptions: ModernSelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'All Grades' },
+      ...grades.map(g => ({
+        value: g.id,
+        label: g.category ? `${g.grade} (${g.category})` : g.grade,
+        sublabel: g.category || undefined,
+        searchText: `${g.grade} ${g.category || ''}`,
+      })),
+    ],
+    [grades]
   );
 
   const filteredAreaOptions: ModernSelectOption[] = useMemo(() => {
@@ -211,21 +275,24 @@ export const BranchManagement: React.FC = () => {
     const q = searchQuery.toLowerCase().trim();
     return sortedBranches.filter(b => {
       if (provinceFilter && b.provinceId !== provinceFilter) return false;
+      if (gradeFilter && b.gradeId !== gradeFilter) return false;
       if (!q) return true;
       const provName = getBranchProvinceName(b).toLowerCase();
       const areaName = getBranchAreaName(b).toLowerCase();
+      const gradeLabel = getBranchGradeLabel(b).toLowerCase();
       return (
         b.name.toLowerCase().includes(q) ||
         b.branchCode.toLowerCase().includes(q) ||
         provName.includes(q) ||
         areaName.includes(q) ||
+        gradeLabel.includes(q) ||
         (b.address && b.address.toLowerCase().includes(q)) ||
         (b.telephone && b.telephone.toLowerCase().includes(q)) ||
         (b.email && b.email.toLowerCase().includes(q)) ||
         (b.notes && b.notes.toLowerCase().includes(q))
       );
     });
-  }, [sortedBranches, searchQuery, provinceFilter, provinceById, areaById]);
+  }, [sortedBranches, searchQuery, provinceFilter, gradeFilter, provinceById, areaById, gradeById]);
 
   // Admin Modal Controls
   const openCreateModal = () => {
@@ -240,12 +307,17 @@ export const BranchManagement: React.FC = () => {
     setBranchCode(String(maxNum + 1).padStart(3, '0'));
     setProvinceId('');
     setAreaId('');
+    setGradeId('');
     setAddress('');
     setTelephone('');
     setEmail('');
     setNotes('');
     setMapLink('');
     setFormError(null);
+    setIsAddingGrade(false);
+    setNewGradeName('');
+    setNewGradeCategory('');
+    setGradeCreateError(null);
     setIsModalOpen(true);
   };
 
@@ -256,13 +328,82 @@ export const BranchManagement: React.FC = () => {
     setBranchCode(b.branchCode);
     setProvinceId(b.provinceId || '');
     setAreaId(b.areaId || '');
+    setGradeId(b.gradeId || '');
     setAddress(b.address || '');
     setTelephone(b.telephone || '');
     setEmail(b.email || '');
     setNotes(b.notes || '');
     setMapLink(b.mapLink || '');
     setFormError(null);
+    setIsAddingGrade(false);
+    setNewGradeName('');
+    setNewGradeCategory('');
+    setGradeCreateError(null);
     setIsModalOpen(true);
+  };
+
+  const handleQuickCreateGrade = async () => {
+    if (!isSuperAdmin || isSavingGrade) return;
+    setGradeCreateError(null);
+
+    const cleanGrade = newGradeName.trim();
+    const cleanCategory = newGradeCategory.trim();
+
+    if (!cleanGrade) {
+      setGradeCreateError('Please enter a grade (e.g. A, B, C).');
+      return;
+    }
+    if (cleanGrade.length > 40) {
+      setGradeCreateError('Grade must be 40 characters or fewer.');
+      return;
+    }
+    if (cleanCategory.length > 80) {
+      setGradeCreateError('Category must be 80 characters or fewer.');
+      return;
+    }
+
+    const dup = grades.some(
+      g =>
+        g.grade.trim().toLowerCase() === cleanGrade.toLowerCase() &&
+        (g.category || '').trim().toLowerCase() === cleanCategory.toLowerCase()
+    );
+    if (dup) {
+      setGradeCreateError(
+        cleanCategory
+          ? `Grade "${cleanGrade}" (${cleanCategory}) already exists.`
+          : `Grade "${cleanGrade}" already exists.`
+      );
+      return;
+    }
+
+    setIsSavingGrade(true);
+    try {
+      const saved = await saveGrade({
+        id: buildCatalogId('grd', cleanGrade),
+        grade: cleanGrade,
+        category: cleanCategory || undefined,
+      });
+
+      await recordAuditLog({
+        action: 'GRADE_CREATE',
+        actionLabel: 'Added Grade from Branch Modal',
+        targetType: 'grade',
+        targetId: saved.id,
+        targetDescription: saved.category ? `${saved.grade} (${saved.category})` : saved.grade,
+        afterState: saved,
+      });
+
+      setGrades(prev => (prev.some(g => g.id === saved.id) ? prev : [...prev, saved]));
+      setGradeId(saved.id);
+      setNewGradeName('');
+      setNewGradeCategory('');
+      setIsAddingGrade(false);
+    } catch (err: any) {
+      console.error('Quick create grade error', err);
+      setGradeCreateError(err?.message || 'Failed to add grade.');
+    } finally {
+      setIsSavingGrade(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -305,6 +446,13 @@ export const BranchManagement: React.FC = () => {
       ? selectedArea?.name || (editingBranch?.areaId === resolvedAreaId ? editingBranch?.areaName : undefined)
       : undefined;
 
+    const selectedGrade = gradeId ? gradeById.get(gradeId) : undefined;
+    const resolvedGradeId = gradeId || undefined;
+    const resolvedGradeName = selectedGrade?.grade || (gradeId && editingBranch?.gradeId === gradeId ? editingBranch?.gradeName : undefined);
+    const resolvedGradeCategory = selectedGrade
+      ? (selectedGrade.category || undefined)
+      : (gradeId && editingBranch?.gradeId === gradeId ? editingBranch?.gradeCategory : undefined);
+
     setIsSaving(true);
     try {
       const payload: Branch = {
@@ -315,6 +463,9 @@ export const BranchManagement: React.FC = () => {
         provinceName: resolvedProvinceName,
         areaId: resolvedAreaId,
         areaName: resolvedAreaName,
+        gradeId: resolvedGradeId,
+        gradeName: resolvedGradeName,
+        gradeCategory: resolvedGradeCategory,
         address: address.trim() || undefined,
         telephone: telephone.trim() || undefined,
         email: email.trim() || undefined,
@@ -338,6 +489,8 @@ export const BranchManagement: React.FC = () => {
           branchCode: payload.branchCode,
           provinceName: payload.provinceName,
           areaName: payload.areaName,
+          gradeName: payload.gradeName,
+          gradeCategory: payload.gradeCategory,
           telephone: payload.telephone,
           address: payload.address,
           mapLink: payload.mapLink,
@@ -439,15 +592,31 @@ export const BranchManagement: React.FC = () => {
           </div>
         </div>
 
-        {/* Search & Province Filter */}
-        <div className={`mt-5 grid grid-cols-1 gap-2.5 ${provinces.length > 0 ? 'sm:grid-cols-3' : ''}`}>
-          <div className={`relative ${provinces.length > 0 ? 'sm:col-span-2' : ''}`}>
+        {/* Search, Province & Grade Filters */}
+        <div
+          className={`mt-5 grid grid-cols-1 gap-2.5 ${
+            provinces.length > 0 && grades.length > 0
+              ? 'sm:grid-cols-2 lg:grid-cols-4'
+              : provinces.length > 0 || grades.length > 0
+              ? 'sm:grid-cols-3'
+              : ''
+          }`}
+        >
+          <div
+            className={`relative ${
+              provinces.length > 0 && grades.length > 0
+                ? 'sm:col-span-2'
+                : provinces.length > 0 || grades.length > 0
+                ? 'sm:col-span-2'
+                : ''
+            }`}
+          >
             <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-400 dark:text-slate-500 hc-amber:text-amber-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search branches by code, name, province, area, address, or phone..."
+              placeholder="Search branches by code, name, province, area, grade, address, or phone..."
               className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black bg-white dark:bg-slate-800 hc-dark:bg-black hc-amber:bg-black pl-10 pr-4 text-xs text-slate-800 dark:text-slate-100 hc-dark:text-white hc-amber:text-amber-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
           </div>
@@ -461,6 +630,18 @@ export const BranchManagement: React.FC = () => {
               size="sm"
               ariaLabel="Filter branches by province"
               icon={<MapIcon className="w-3.5 h-3.5" />}
+            />
+          )}
+          {grades.length > 0 && (
+            <ModernSelect
+              options={gradeFilterOptions}
+              value={gradeFilter}
+              onChange={setGradeFilter}
+              modalTitle="Filter by Grade"
+              placeholder="All Grades"
+              size="sm"
+              ariaLabel="Filter branches by grade"
+              icon={<Award className="w-3.5 h-3.5" />}
             />
           )}
         </div>
@@ -538,9 +719,19 @@ export const BranchManagement: React.FC = () => {
 
                   {/* 2. BRANCH NAME (Second) */}
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
-                      {b.name}
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black tracking-tight">
+                        {b.name}
+                      </h3>
+                      {getBranchGradeName(b) && (
+                        <span
+                          className="inline-flex items-center justify-center min-w-[1.5rem] h-5 px-1.5 rounded-md text-[10px] font-black uppercase tracking-wide bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-700/80 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 hc-light:bg-black hc-light:text-white hc-light:border-black shrink-0"
+                          title={getBranchGradeLabel(b)}
+                        >
+                          {getBranchGradeName(b)}
+                        </span>
+                      )}
+                    </div>
                     {(getBranchProvinceName(b) || getBranchAreaName(b)) && (
                       <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-300 mt-0.5 truncate">
                         {[getBranchProvinceName(b), getBranchAreaName(b)].filter(Boolean).join(' · ')}
@@ -655,8 +846,18 @@ export const BranchManagement: React.FC = () => {
 
                     {/* Branch Name */}
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 hc-amber:group-hover:text-amber-300 transition">
-                        {b.name}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <div className="font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 hc-light:text-black text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 hc-amber:group-hover:text-amber-300 transition">
+                          {b.name}
+                        </div>
+                        {getBranchGradeName(b) && (
+                          <span
+                            className="inline-flex items-center justify-center min-w-[1.5rem] h-5 px-1.5 rounded-md text-[10px] font-black uppercase tracking-wide bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-700/80 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 hc-light:bg-black hc-light:text-white hc-light:border-black shrink-0"
+                            title={getBranchGradeLabel(b)}
+                          >
+                            {getBranchGradeName(b)}
+                          </span>
+                        )}
                       </div>
                       {(getBranchProvinceName(b) || getBranchAreaName(b)) && (
                         <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 hc-amber:text-amber-300 mt-0.5">
@@ -781,9 +982,19 @@ export const BranchManagement: React.FC = () => {
                   </span>
                   <span className="text-[11px] text-indigo-300 hc-amber:text-amber-300 font-medium">Corporate Branch Network</span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white hc-amber:text-amber-100 break-words">
-                  {selectedBranch.name}
-                </h2>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white hc-amber:text-amber-100 break-words">
+                    {selectedBranch.name}
+                  </h2>
+                  {getBranchGradeName(selectedBranch) && (
+                    <span
+                      className="inline-flex items-center justify-center min-w-[1.6rem] h-5 px-2 rounded-md text-[10px] font-black uppercase tracking-wide bg-amber-400/20 text-amber-200 border border-amber-300/40 hc-dark:bg-neutral-900 hc-dark:text-white hc-dark:border-white hc-amber:bg-amber-400 hc-amber:text-black hc-amber:border-amber-400 shrink-0"
+                      title={getBranchGradeLabel(selectedBranch)}
+                    >
+                      {getBranchGradeName(selectedBranch)}
+                    </span>
+                  )}
+                </div>
               </div>
               <button
                 onClick={() => setSelectedBranch(null)}
@@ -844,9 +1055,9 @@ export const BranchManagement: React.FC = () => {
                 </div>
               </div>
 
-              {/* Province & Area */}
-              {(getBranchProvinceName(selectedBranch) || getBranchAreaName(selectedBranch)) && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-3.5 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Province, Area & Grade */}
+              {(getBranchProvinceName(selectedBranch) || getBranchAreaName(selectedBranch) || getBranchGradeName(selectedBranch)) && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black p-3.5 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
                       <MapIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-amber:text-amber-300" />
@@ -863,6 +1074,19 @@ export const BranchManagement: React.FC = () => {
                     </span>
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 mt-1">
                       {getBranchAreaName(selectedBranch) || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400 hc-amber:text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                      <Award className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hc-amber:text-amber-300" />
+                      Grade
+                    </span>
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 hc-amber:text-amber-100 mt-1">
+                      {getBranchGradeName(selectedBranch)
+                        ? getBranchGradeCategory(selectedBranch)
+                          ? `${getBranchGradeName(selectedBranch)} (${getBranchGradeCategory(selectedBranch)})`
+                          : getBranchGradeName(selectedBranch)
+                        : '—'}
                     </p>
                   </div>
                 </div>
@@ -1110,6 +1334,132 @@ export const BranchManagement: React.FC = () => {
                     </span>
                   )}
                 </div>
+              </div>
+
+              {/* Branch Grade */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="branch-grade" className="block font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
+                    Branch Grade
+                  </label>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingGrade(prev => !prev);
+                        setGradeCreateError(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hc-dark:text-white hc-amber:text-amber-300 hover:text-indigo-800 dark:hover:text-indigo-300 transition cursor-pointer"
+                    >
+                      {isAddingGrade ? (
+                        <>
+                          <X className="w-3 h-3" />
+                          <span>Close</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3 h-3" />
+                          <span>Add Grade</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <ModernSelect
+                  id="branch-grade"
+                  options={gradeSelectOptions}
+                  value={gradeId}
+                  onChange={setGradeId}
+                  modalTitle="Select Branch Grade"
+                  placeholder={grades.length > 0 ? 'Select branch grade' : 'No grades added'}
+                  searchPlaceholder="Search grades..."
+                  emptyText="No grades available."
+                  disabled={grades.length === 0}
+                  icon={<Award className="w-3.5 h-3.5" />}
+                />
+                {grades.length === 0 && !isAddingGrade && (
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
+                    {isSuperAdmin
+                      ? 'Click "+ Add Grade" above to create a branch grade right now.'
+                      : 'Ask a Super Admin to add grades in Provinces, Areas, Grades.'}
+                  </span>
+                )}
+
+                {isSuperAdmin && isAddingGrade && (
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 space-y-2.5">
+                    <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 hc-amber:text-amber-200">
+                      New Branch Grade
+                    </div>
+                    {gradeCreateError && (
+                      <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-700 dark:text-rose-200 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{gradeCreateError}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label htmlFor="quick-grade-name" className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 mb-1">
+                          Grade <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="quick-grade-name"
+                          type="text"
+                          maxLength={40}
+                          value={newGradeName}
+                          onChange={e => setNewGradeName(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleQuickCreateGrade();
+                            }
+                          }}
+                          placeholder="e.g. A, B, C"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-2.5 py-1.5 text-xs text-slate-800 dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="quick-grade-category" className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 hc-amber:text-amber-200 mb-1">
+                          Category <span className="text-slate-400 font-normal">(Optional)</span>
+                        </label>
+                        <input
+                          id="quick-grade-category"
+                          type="text"
+                          maxLength={80}
+                          value={newGradeCategory}
+                          onChange={e => setNewGradeCategory(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleQuickCreateGrade();
+                            }
+                          }}
+                          placeholder="e.g. Super Grade"
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black px-2.5 py-1.5 text-xs text-slate-800 dark:text-white hc-amber:text-amber-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddingGrade(false);
+                          setGradeCreateError(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 hc-dark:border-white hc-amber:border-amber-400 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleQuickCreateGrade()}
+                        disabled={isSavingGrade}
+                        className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 hc-dark:bg-white hc-dark:text-black hc-amber:bg-amber-400 hc-amber:text-black text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {isSavingGrade ? 'Saving...' : 'Save & Select'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>

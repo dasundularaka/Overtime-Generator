@@ -108,6 +108,9 @@ export interface Branch {
   provinceName?: string;
   areaId?: string;
   areaName?: string;
+  gradeId?: string;
+  gradeName?: string;
+  gradeCategory?: string;
   address?: string;
   telephone?: string;
   email?: string;

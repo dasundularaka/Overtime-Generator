@@ -410,6 +410,9 @@ service cloud.firestore {
         && isOptionalString(data, 'provinceName', 120)
         && isOptionalString(data, 'areaId', 64)
         && isOptionalString(data, 'areaName', 120)
+        && isOptionalString(data, 'gradeId', 64)
+        && isOptionalString(data, 'gradeName', 40)
+        && isOptionalString(data, 'gradeCategory', 80)
         && isOptionalString(data, 'address', 300)
         && isOptionalString(data, 'telephone', 40)
         && isOptionalString(data, 'email', 160)
@@ -423,6 +426,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'name', 'branchCode'])
         && data.keys().hasOnly([
           'id', 'name', 'branchCode', 'provinceId', 'provinceName', 'areaId', 'areaName',
+          'gradeId', 'gradeName', 'gradeCategory',
           'address', 'telephone', 'email', 'notes', 'mapLink', 'createdAt', 'updatedAt'
         ])
         && isValidBranchFields(data);

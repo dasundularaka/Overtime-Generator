@@ -1058,6 +1058,18 @@
           "type": "string",
           "maxLength": 120
         },
+        "gradeId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "gradeName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "gradeCategory": {
+          "type": "string",
+          "maxLength": 80
+        },
         "address": {
           "type": "string",
           "maxLength": 300

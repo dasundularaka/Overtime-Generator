@@ -38,7 +38,7 @@ type CatalogTab = 'provinces' | 'areas' | 'grades';
 type DeleteTarget =
   | { type: 'province'; item: Province; areaCount: number; branchCount: number }
   | { type: 'area'; item: Area; branchCount: number }
-  | { type: 'grade'; item: BranchGrade };
+  | { type: 'grade'; item: BranchGrade; branchCount: number };
 
 export const LocationCatalogManagement: React.FC = () => {
   const { isSuperAdmin } = useAuth();
@@ -161,6 +161,14 @@ export const LocationCatalogManagement: React.FC = () => {
     const counts = new Map<string, number>();
     branches.forEach((b) => {
       if (b.areaId) counts.set(b.areaId, (counts.get(b.areaId) || 0) + 1);
+    });
+    return counts;
+  }, [branches]);
+
+  const branchesByGradeCount = useMemo(() => {
+    const counts = new Map<string, number>();
+    branches.forEach((b) => {
+      if (b.gradeId) counts.set(b.gradeId, (counts.get(b.gradeId) || 0) + 1);
     });
     return counts;
   }, [branches]);
@@ -558,6 +566,9 @@ export const LocationCatalogManagement: React.FC = () => {
       : [
           { label: 'Grade', value: deleteTarget.item.grade },
           { label: 'Category', value: deleteTarget.item.category || 'None' },
+          ...(deleteTarget.branchCount > 0
+            ? [{ label: 'Linked Branches', value: String(deleteTarget.branchCount), showCaution: true }]
+            : []),
         ]
     : undefined;
 
@@ -566,6 +577,8 @@ export const LocationCatalogManagement: React.FC = () => {
       ? ' Existing areas or branches linked to this province will keep their stored reference until reassigned.'
       : deleteTarget?.type === 'area' && deleteTarget.branchCount > 0
       ? ' Existing branches linked to this area will keep their stored reference until reassigned.'
+      : deleteTarget?.type === 'grade' && deleteTarget.branchCount > 0
+      ? ' Existing branches assigned this grade will keep their stored reference until reassigned.'
       : '';
 
   return (
@@ -878,39 +891,42 @@ export const LocationCatalogManagement: React.FC = () => {
             )}
           </div>
         ) : (
-          filteredGrades.map((g) => (
-            <div
-              key={g.id}
-              className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex items-start justify-between gap-3"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
-                  {g.grade}
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80">
-                  {g.category || 'No category specified'}
-                </p>
+          filteredGrades.map((g) => {
+            const branchCount = branchesByGradeCount.get(g.id) || 0;
+            return (
+              <div
+                key={g.id}
+                className="rounded-2xl bg-white dark:bg-slate-900 hc-dark:bg-black hc-amber:bg-black p-4 border border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 hc-light:border-black flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 truncate">
+                    {g.grade}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 tabular-nums">
+                    {g.category || 'No category specified'} &middot; {branchCount} {branchCount === 1 ? 'branch' : 'branches'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditGrade(g)}
+                    aria-label={`Edit grade ${g.grade}`}
+                    className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget({ type: 'grade', item: g, branchCount })}
+                    aria-label={`Delete grade ${g.grade}`}
+                    className="p-2 rounded-lg text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditGrade(g)}
-                  aria-label={`Edit grade ${g.grade}`}
-                  className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget({ type: 'grade', item: g })}
-                  aria-label={`Delete grade ${g.grade}`}
-                  className="p-2 rounded-lg text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -1134,46 +1150,53 @@ export const LocationCatalogManagement: React.FC = () => {
                 <tr className="bg-slate-50/80 dark:bg-slate-800/70 hc-dark:bg-neutral-900 hc-amber:bg-amber-950/40 border-b border-slate-200 dark:border-slate-800 hc-dark:border-white hc-amber:border-amber-400 text-slate-500 dark:text-slate-300 hc-dark:text-white hc-amber:text-amber-200 font-semibold uppercase text-[10px] tracking-wider">
                   <th className="py-3 px-4">Grade</th>
                   <th className="py-3 px-4">Category</th>
+                  <th className="py-3 px-4 text-right">Branches</th>
                   <th className="py-3 px-4">Updated</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 hc-dark:divide-white/25 hc-amber:divide-amber-400/30">
-                {filteredGrades.map((g) => (
-                  <tr key={g.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/30 transition">
-                    <td className="py-3 px-4 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm">
-                      {g.grade}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
-                      {g.category || <span className="text-slate-400 dark:text-slate-500">—</span>}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 tabular-nums">
-                      {formatDate(g.updatedAt || g.createdAt)}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditGrade(g)}
-                          aria-label={`Edit grade ${g.grade}`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                          title="Edit Grade"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ type: 'grade', item: g })}
-                          aria-label={`Delete grade ${g.grade}`}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
-                          title="Delete Grade"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filteredGrades.map((g) => {
+                  const branchCount = branchesByGradeCount.get(g.id) || 0;
+                  return (
+                    <tr key={g.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 hc-dark:hover:bg-neutral-900 hc-amber:hover:bg-amber-950/30 transition">
+                      <td className="py-3 px-4 font-bold text-slate-900 dark:text-white hc-amber:text-amber-100 text-sm">
+                        {g.grade}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 hc-amber:text-amber-200">
+                        {g.category || <span className="text-slate-400 dark:text-slate-500">—</span>}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        {branchCount}
+                      </td>
+                      <td className="py-3 px-4 text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatDate(g.updatedAt || g.createdAt)}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditGrade(g)}
+                            aria-label={`Edit grade ${g.grade}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                            title="Edit Grade"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ type: 'grade', item: g, branchCount })}
+                            aria-label={`Delete grade ${g.grade}`}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                            title="Delete Grade"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

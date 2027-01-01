@@ -71,6 +71,9 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   areaName: 'Area',
   code: 'Code',
   grade: 'Grade',
+  gradeId: 'Grade ID',
+  gradeName: 'Branch Grade',
+  gradeCategory: 'Grade Category',
   category: 'Category',
 };
 
