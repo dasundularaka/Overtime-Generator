@@ -189,6 +189,8 @@ export interface UserProfile {
   passwordResetRequestedAt?: string;
   passwordResetCompletedAt?: string;
   passwordResetAttempts?: number;
+  leaveBalanceResetDate?: string; // YYYY-MM-DD local date when job role last changed and leave balance reset
+  leaveBalanceResetAt?: string; // ISO timestamp when job role last changed and leave balance reset
   themePreference?: ThemePreferences;
   createdAt: string;
   updatedAt: string;
@@ -219,6 +221,8 @@ export interface Employee {
   email?: string;
   photoURL?: string;
   role?: UserRole;
+  leaveBalanceResetDate?: string;
+  leaveBalanceResetAt?: string;
   initialPassword?: string;
   passwordHash?: string;
 }

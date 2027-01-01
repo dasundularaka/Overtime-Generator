@@ -740,6 +740,22 @@ export const SettingsPage: React.FC = () => {
     [userProfile, roleRates]
   );
 
+  const leaveResetOptions = useMemo(
+    () =>
+      userProfile?.leaveBalanceResetDate
+        ? {
+            resetDate: userProfile.leaveBalanceResetDate,
+            resetAt: userProfile.leaveBalanceResetAt,
+          }
+        : null,
+    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt]
+  );
+
+  const isLeaveResetActiveForYear = Boolean(
+    leaveResetOptions?.resetDate &&
+      Number(leaveResetOptions.resetDate.slice(0, 4)) === leaveBalanceYear
+  );
+
   const myLeaveBalances = useMemo(
     () =>
       computeUserLeaveBalances(
@@ -748,9 +764,10 @@ export const SettingsPage: React.FC = () => {
         leaveBalanceYear,
         undefined,
         matchedUserRole,
-        holidayDateSetForLeave
+        holidayDateSetForLeave,
+        leaveResetOptions
       ),
-    [userClaimsForLeave, leaveCategories, leaveBalanceYear, matchedUserRole, holidayDateSetForLeave]
+    [userClaimsForLeave, leaveCategories, leaveBalanceYear, matchedUserRole, holidayDateSetForLeave, leaveResetOptions]
   );
 
   const myMonthlyLateEarly = useMemo(
@@ -3025,6 +3042,16 @@ export const SettingsPage: React.FC = () => {
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Calculated live from your submitted and saved timesheet claims for {leaveBalanceYear}.
+                      {isLeaveResetActiveForYear && leaveResetOptions?.resetDate && (
+                        <>
+                          {' '}
+                          Balance reset on{' '}
+                          <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 hc-light:text-black">
+                            {leaveResetOptions.resetDate}
+                          </span>{' '}
+                          due to role change (past leaves remain saved in history).
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

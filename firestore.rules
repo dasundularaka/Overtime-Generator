@@ -188,6 +188,8 @@ service cloud.firestore {
         && isOptionalNullableString(data, 'passwordResetRequestedAt', 64)
         && isOptionalNullableString(data, 'passwordResetCompletedAt', 64)
         && isOptionalNumber(data, 'passwordResetAttempts')
+        && (!('leaveBalanceResetDate' in data) || data.leaveBalanceResetDate == null || (data.leaveBalanceResetDate is string && data.leaveBalanceResetDate.size() == 10 && data.leaveBalanceResetDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && isOptionalNullableString(data, 'leaveBalanceResetAt', 64)
         && (!('themePreference' in data) || (data.themePreference is map && data.themePreference.size() <= 16))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
@@ -208,6 +210,7 @@ service cloud.firestore {
           'welcomeEmailSubject', 'welcomeEmailMessageId',
           'passwordResetToken', 'passwordResetCode', 'passwordResetExpiresAt',
           'passwordResetRequestedAt', 'passwordResetCompletedAt', 'passwordResetAttempts',
+          'leaveBalanceResetDate', 'leaveBalanceResetAt',
           'themePreference', 'createdAt', 'updatedAt'
         ])
         && isValidUserFields(data);

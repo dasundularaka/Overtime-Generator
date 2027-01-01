@@ -4002,6 +4002,17 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }).length;
   }, [rows, holidayMap, isOpClaim]);
 
+  const targetLeaveResetOptions = useMemo(
+    () =>
+      targetProfile?.leaveBalanceResetDate
+        ? {
+            resetDate: targetProfile.leaveBalanceResetDate,
+            resetAt: targetProfile.leaveBalanceResetAt,
+          }
+        : null,
+    [targetProfile?.leaveBalanceResetDate, targetProfile?.leaveBalanceResetAt]
+  );
+
   const userLeaveBalances = useMemo(() => {
     return computeUserLeaveBalances(
       userClaimsHistory,
@@ -4009,9 +4020,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       claimYear,
       rows,
       userRelevantRole,
-      holidayDateSet
+      holidayDateSet,
+      targetLeaveResetOptions
     );
-  }, [userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole, holidayDateSet]);
+  }, [userClaimsHistory, leaveCategories, claimYear, rows, userRelevantRole, holidayDateSet, targetLeaveResetOptions]);
 
   const getLeaveCategoryAvailability = (
     catName: string,

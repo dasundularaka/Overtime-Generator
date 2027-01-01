@@ -36,6 +36,8 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   shiftStartTime: 'Standard Shift Start Time',
   shiftEndTime: 'Standard Shift End Time',
   assignedTemplateIds: 'Assigned Claim Templates',
+  leaveBalanceResetDate: 'Leave Balance Reset Date',
+  leaveBalanceResetAt: 'Leave Balance Reset Timestamp',
   telephone: 'Telephone Number',
   address: 'Physical Address',
   notes: 'Internal Notes',

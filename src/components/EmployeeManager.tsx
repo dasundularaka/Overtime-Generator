@@ -49,6 +49,7 @@ import { ConfirmationModal } from './ConfirmationModal';
 import { CardGridSkeleton } from './Skeleton';
 import { SearchableBranchSelect } from './SearchableBranchSelect';
 import { sanitizeFirestoreData } from '../utils/firestoreUtils';
+import { getLocalDateKey, hasJobRoleChanged } from '../services/leaveService';
 import { ModernSelect } from './ModernSelect';
 import { FilterPopoverButton } from './FilterPopoverButton';
 
@@ -317,6 +318,15 @@ export const EmployeeManager: React.FC = () => {
     const isNew = !editingEmployee;
 
     const saveLockedRates = claimType === 'OT' && isModalEffectiveLocked;
+    const jobRoleChanged = Boolean(
+      editingEmployee &&
+        hasJobRoleChanged(editingEmployee, {
+          roleId: roleId || undefined,
+          roleName: designation.trim() || undefined,
+          designation: designation.trim(),
+        })
+    );
+    const now = new Date();
     const payload: Employee & Record<string, any> = {
       id: editingEmployee?.id || 'emp_' + Date.now(),
       name: name.trim(),
@@ -333,6 +343,19 @@ export const EmployeeManager: React.FC = () => {
       shiftStartTime: claimType === 'OT' ? (shiftStartTime || '08:00') : undefined,
       shiftEndTime: claimType === 'OT' ? (shiftEndTime || '16:45') : undefined,
       isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
+      ...(jobRoleChanged
+        ? {
+            leaveBalanceResetDate: getLocalDateKey(now),
+            leaveBalanceResetAt: now.toISOString(),
+          }
+        : editingEmployee?.leaveBalanceResetDate
+        ? {
+            leaveBalanceResetDate: editingEmployee.leaveBalanceResetDate,
+            ...(editingEmployee.leaveBalanceResetAt
+              ? { leaveBalanceResetAt: editingEmployee.leaveBalanceResetAt }
+              : {}),
+          }
+        : {}),
       ...(saveLockedRates
         ? {
             hourlyRate: Number(hourlyRate) || 0,
@@ -340,7 +363,7 @@ export const EmployeeManager: React.FC = () => {
             hourlyRateNonWorkingDays: 0,
           }
         : {}),
-      createdAt: editingEmployee?.createdAt || new Date().toISOString(),
+      createdAt: editingEmployee?.createdAt || now.toISOString(),
       role: editingEmployee?.role || 'user',
       ...(isNew ? {
         initialPassword: cleanPf,

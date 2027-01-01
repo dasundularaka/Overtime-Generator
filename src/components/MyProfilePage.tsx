@@ -347,6 +347,22 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
     return s;
   }, [calendarHolidays]);
 
+  const leaveResetOptions = useMemo(
+    () =>
+      userProfile?.leaveBalanceResetDate
+        ? {
+            resetDate: userProfile.leaveBalanceResetDate,
+            resetAt: userProfile.leaveBalanceResetAt,
+          }
+        : null,
+    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt]
+  );
+
+  const isLeaveResetActiveForSelectedYear = Boolean(
+    leaveResetOptions?.resetDate &&
+      Number(leaveResetOptions.resetDate.slice(0, 4)) === selectedLeaveYear
+  );
+
   // Annual Leave Balances for Current Year (working-day-only, clamped >= 0, A-Z)
   const leaveBalances = useMemo(
     () =>
@@ -356,9 +372,10 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
         currentYear,
         undefined,
         matchedRole,
-        holidayDateSet
+        holidayDateSet,
+        leaveResetOptions
       ),
-    [userClaims, leaveCategories, currentYear, matchedRole, holidayDateSet]
+    [userClaims, leaveCategories, currentYear, matchedRole, holidayDateSet, leaveResetOptions]
   );
 
   const leaveTotals = useMemo(() => {
@@ -400,9 +417,10 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
             selectedLeaveYear,
             undefined,
             matchedRole,
-            holidayDateSet
+            holidayDateSet,
+            leaveResetOptions
           ),
-    [selectedLeaveYear, currentYear, leaveBalances, userClaims, leaveCategories, matchedRole, holidayDateSet]
+    [selectedLeaveYear, currentYear, leaveBalances, userClaims, leaveCategories, matchedRole, holidayDateSet, leaveResetOptions]
   );
 
   const usedLeaveEntriesByCategory = useMemo(() => {
@@ -410,7 +428,8 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
       userClaims,
       leaveCategories,
       selectedLeaveYear,
-      holidayDateSet
+      holidayDateSet,
+      leaveResetOptions
     );
     const grouped = new Map<string, UsedLeaveDetailEntry[]>();
     allEntries.forEach((entry) => {
@@ -1211,6 +1230,16 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Working days only &bull; Select any category card to view used leave dates &amp; details
+                    {isLeaveResetActiveForSelectedYear && leaveResetOptions?.resetDate && (
+                      <>
+                        {' '}
+                        &bull; Balance reset on{' '}
+                        <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                          {leaveResetOptions.resetDate}
+                        </span>{' '}
+                        (role change; past leaves kept in history)
+                      </>
+                    )}
                   </p>
                 </div>
 
@@ -1714,6 +1743,11 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                                     ({entry.rawLeaveType})
                                   </span>
                                 )}
+                                {entry.isBeforeRoleReset && (
+                                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 hc-amber:text-amber-300/80">
+                                    &middot; Saved before role change (not deducted)
+                                  </span>
+                                )}
                               </div>
 
                               {entry.halfDayTrigger === 'quota_exceeded' && (
@@ -1723,7 +1757,18 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                               )}
                             </div>
 
-                            <span className="font-mono text-xs font-bold tabular-nums text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 px-2 py-0.5 rounded-lg shrink-0">
+                            <span
+                              className={`font-mono text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg border shrink-0 ${
+                                entry.isBeforeRoleReset
+                                  ? 'text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 line-through'
+                                  : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border-rose-200/80 dark:border-rose-800/60'
+                              }`}
+                              title={
+                                entry.isBeforeRoleReset
+                                  ? 'Kept in history from previous role; not deducted after balance reset'
+                                  : undefined
+                              }
+                            >
                               -{formatLeaveDays(entry.deduction)} d
                             </span>
                           </div>

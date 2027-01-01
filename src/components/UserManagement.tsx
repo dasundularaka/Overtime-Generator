@@ -50,6 +50,7 @@ import {
   sendRoleChangedEmailViaMake,
 } from '../services/makeEmailService';
 import { refreshEmailActivitySettingsFromFirestore } from '../services/emailActivityService';
+import { getLocalDateKey, hasJobRoleChanged } from '../services/leaveService';
 import { generateStandardPfNumber, formatPfNumber, isValidPfNumber } from '../utils/pfHelper';
 import { upsertStoredAccount, deleteStoredAccount } from '../utils/localAuthManager';
 import { deleteEmployee } from '../utils/storage';
@@ -557,6 +558,16 @@ export const UserManagement: React.FC = () => {
         // Update existing user profile in Firestore
         const isEditingOwner = editingUser.email?.toLowerCase() === 'dasundularaka@gmail.com';
         const effectiveSaveRole: UserRole = isEditingOwner ? 'super_admin' : role;
+        const jobRoleChanged = hasJobRoleChanged(editingUser, {
+          roleId: roleId || undefined,
+          roleName: designation.trim() || undefined,
+          designation: designation.trim(),
+        });
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const resetDateKey = jobRoleChanged ? getLocalDateKey(now) : undefined;
+        const resetAtIso = jobRoleChanged ? nowIso : undefined;
+
         const userRef = doc(db, 'users', editingUser.id);
         const updatedData: Record<string, any> = {
           name: name.trim(),
@@ -582,7 +593,13 @@ export const UserManagement: React.FC = () => {
           defaultWeekdayReason: defaultWeekdayReason.trim() ? defaultWeekdayReason.trim() : deleteField(),
           defaultSaturdayReason: isOtClaimType && defaultSaturdayReason.trim() ? defaultSaturdayReason.trim() : deleteField(),
           defaultHolidayReason: isOtClaimType && defaultHolidayReason.trim() ? defaultHolidayReason.trim() : deleteField(),
-          updatedAt: new Date().toISOString(),
+          ...(jobRoleChanged
+            ? {
+                leaveBalanceResetDate: resetDateKey,
+                leaveBalanceResetAt: resetAtIso,
+              }
+            : {}),
+          updatedAt: nowIso,
         };
 
         const cleanUpdated = sanitizeFirestoreData(updatedData);
@@ -612,6 +629,12 @@ export const UserManagement: React.FC = () => {
           defaultWeekdayReason: defaultWeekdayReason.trim() || undefined,
           defaultSaturdayReason: isOtClaimType ? (defaultSaturdayReason.trim() || undefined) : undefined,
           defaultHolidayReason: isOtClaimType ? (defaultHolidayReason.trim() || undefined) : undefined,
+          ...(jobRoleChanged
+            ? {
+                leaveBalanceResetDate: resetDateKey,
+                leaveBalanceResetAt: resetAtIso,
+              }
+            : {}),
           updatedAt: updatedData.updatedAt,
         };
 
@@ -710,6 +733,13 @@ export const UserManagement: React.FC = () => {
               field: 'Designation',
               before: prevDesigLabel,
               after: nextDesigLabel,
+            });
+          }
+          if (jobRoleChanged) {
+            changes.push({
+              field: 'Leave Balance',
+              before: 'Previous role cycle',
+              after: `Reset on ${resetDateKey} (past leaves preserved in history)`,
             });
           }
           if ((editingUser.claimType || 'OT') !== claimType) {

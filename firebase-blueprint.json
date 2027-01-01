@@ -169,6 +169,17 @@
         "passwordResetAttempts": {
           "type": "number"
         },
+        "leaveBalanceResetDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Local YYYY-MM-DD date when the user's job role changed and leave balance reset"
+        },
+        "leaveBalanceResetAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp when the user's job role changed and leave balance reset"
+        },
         "themePreference": {
           "type": "object"
         },

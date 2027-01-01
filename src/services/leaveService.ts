@@ -588,11 +588,70 @@ export function isWorkingDayForLeave(
   return true;
 }
 
+export interface LeaveResetOptions {
+  resetDate?: string;
+  resetAt?: string;
+}
+
+/**
+ * Returns local calendar date formatted as YYYY-MM-DD (avoids UTC day-shift issues).
+ */
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Detects whether an employee's job role / designation actually changed.
+ * Ignores linking a roleId when the designation title itself did not change.
+ */
+export function hasJobRoleChanged(
+  prev: { roleId?: string; roleName?: string; designation?: string },
+  next: { roleId?: string; roleName?: string; designation?: string }
+): boolean {
+  const prevId = (prev.roleId || '').trim();
+  const nextId = (next.roleId || '').trim();
+  if (prevId && nextId) {
+    return prevId !== nextId;
+  }
+  const prevTitle = (prev.roleName || prev.designation || '').trim().toLowerCase();
+  const nextTitle = (next.roleName || next.designation || '').trim().toLowerCase();
+  if (!prevTitle && !nextTitle) return false;
+  return prevTitle !== nextTitle;
+}
+
+/**
+ * Returns true when a leave entry occurred before a role-change leave balance reset
+ * within the same calendar year. Previous and future years are never altered.
+ */
+export function isEntryBeforeLeaveReset(
+  dateStr: string,
+  claimTimestampMs: number,
+  year: number,
+  reset?: LeaveResetOptions | null
+): boolean {
+  const resetDate = (reset?.resetDate || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(resetDate)) return false;
+  if (Number(resetDate.slice(0, 4)) !== year) return false;
+  if (dateStr < resetDate) return true;
+  if (dateStr === resetDate && reset?.resetAt) {
+    const resetAtMs = new Date(reset.resetAt).getTime();
+    if (Number.isFinite(resetAtMs) && claimTimestampMs > 0 && claimTimestampMs <= resetAtMs) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Computes Total, Used, and Balance leaves per category for a user in a given year.
  * Accepts optional liveRowsOverlay (from an open ClaimEditor draft), matched RoleRate
- * ("Different than Usual" overrides), and holidayDates Set.
+ * ("Different than Usual" overrides), holidayDates Set, and role-change resetOptions.
  * Leaves on weekends or holidays are ignored (never deducted).
+ * Leaves taken before a role-change reset stay saved in history but are not deducted
+ * from the new role's reset balance.
  * Deducts 1.0 for full leaves and 0.5 for Half Day sessions, clamped to >= 0.
  */
 export function computeUserLeaveBalances(
@@ -601,7 +660,8 @@ export function computeUserLeaveBalances(
   year: number,
   liveRowsOverlay?: OvertimeRow[],
   roleRate?: RoleRate | null,
-  holidayDates?: Set<string>
+  holidayDates?: Set<string>,
+  resetOptions?: LeaveResetOptions | null
 ): LeaveBalanceItem[] {
   const dateMap = buildAuthoritativeDateMap(claims, year);
 
@@ -612,8 +672,17 @@ export function computeUserLeaveBalances(
       if (!dateStr || Number(dateStr.slice(0, 4)) !== year) continue;
       const existing = dateMap.get(dateStr);
       if (existing) {
-        dateMap.set(dateStr, { claim: existing.claim, row, isClaimedRow: existing.isClaimedRow });
+        const isSameLeaveAsSaved =
+          Boolean(existing.row.isLeave) === Boolean(row.isLeave) &&
+          (existing.row.leaveType || '') === (row.leaveType || '') &&
+          (existing.row.halfDaySession || '') === (row.halfDaySession || '') &&
+          (existing.row.halfDayLeaveType || '') === (row.halfDayLeaveType || '');
+        const overlayClaim = isSameLeaveAsSaved
+          ? existing.claim
+          : { ...existing.claim, updatedAt: new Date().toISOString() };
+        dateMap.set(dateStr, { claim: overlayClaim, row, isClaimedRow: existing.isClaimedRow });
       } else if (row.isLeave || row.halfDaySession) {
+        const nowIso = new Date().toISOString();
         dateMap.set(dateStr, {
           claim: {
             id: 'live',
@@ -634,8 +703,8 @@ export function computeUserLeaveBalances(
             totalDecimalHours: 0,
             otDaysCount: 0,
             status: 'draft',
-            createdAt: '',
-            updatedAt: '',
+            createdAt: nowIso,
+            updatedAt: nowIso,
           },
           row,
           isClaimedRow: false,
@@ -645,10 +714,13 @@ export function computeUserLeaveBalances(
   }
 
   const usedByCatId = new Map<string, number>();
-  dateMap.forEach(({ row }, dateStr) => {
+  dateMap.forEach(({ claim, row }, dateStr) => {
     if (!row) return;
     // Leaves apply strictly to working days — never deduct on weekends or holidays
     if (!isWorkingDayForLeave(dateStr, row, holidayDates)) return;
+    // Pre-role-change leaves stay preserved in history but do not deduct from the reset balance
+    const claimTs = new Date(claim?.updatedAt || claim?.createdAt || 0).getTime() || 0;
+    if (isEntryBeforeLeaveReset(dateStr, claimTs, year, resetOptions)) return;
 
     if (row.isLeave) {
       if (!(row.leaveType || '').trim()) return;
@@ -706,18 +778,20 @@ export interface UsedLeaveDetailEntry {
   claimStatus: ClaimRecord['status'];
   claimType: ClaimRecord['claimType'];
   updatedAt: string;
+  isBeforeRoleReset?: boolean;
 }
 
 /**
  * Returns every working-day used leave record for a user in a given year,
- * using the exact same authoritative date resolution and category matching
- * rules as computeUserLeaveBalances so detail totals always equal balance.used.
+ * preserving pre-role-change leaves (marked with isBeforeRoleReset: true)
+ * so historical leaves remain visible as usual after a balance reset.
  */
 export function getUserUsedLeaveEntries(
   claims: ClaimRecord[],
   categories: LeaveCategory[],
   year: number,
-  holidayDates?: Set<string>
+  holidayDates?: Set<string>,
+  resetOptions?: LeaveResetOptions | null
 ): UsedLeaveDetailEntry[] {
   const dateMap = buildAuthoritativeDateMap(claims, year);
   const entries: UsedLeaveDetailEntry[] = [];
@@ -727,6 +801,8 @@ export function getUserUsedLeaveEntries(
     if (!isWorkingDayForLeave(dateStr, row, holidayDates)) return;
 
     const dow = (row.dayOfWeek || getDayOfWeek(dateStr)).trim();
+    const claimTs = new Date(claim.updatedAt || claim.createdAt || 0).getTime() || 0;
+    const isBeforeRoleReset = isEntryBeforeLeaveReset(dateStr, claimTs, year, resetOptions);
 
     if (row.isLeave) {
       const rawType = (row.leaveType || '').trim();
@@ -753,6 +829,7 @@ export function getUserUsedLeaveEntries(
         claimStatus: claim.status,
         claimType: claim.claimType || 'OT',
         updatedAt: claim.updatedAt || claim.createdAt || '',
+        isBeforeRoleReset,
       });
       return;
     }
@@ -783,6 +860,7 @@ export function getUserUsedLeaveEntries(
         claimStatus: claim.status,
         claimType: claim.claimType || 'OT',
         updatedAt: claim.updatedAt || claim.createdAt || '',
+        isBeforeRoleReset,
       });
     }
   });
