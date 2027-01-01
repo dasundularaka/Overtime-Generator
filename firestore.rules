@@ -657,7 +657,7 @@ service cloud.firestore {
         && isOptionalString(data, 'targetBranch', 120)
         && isOptionalString(data, 'targetBranchCode', 40)
         && isOptionalNumber(data, 'recipientCount')
-        && (!('emailDispatchStatus' in data) || (data.emailDispatchStatus in ['not_requested', 'sent', 'partial', 'failed']))
+        && (!('emailDispatchStatus' in data) || (data.emailDispatchStatus in ['not_requested', 'pending', 'sent', 'partial', 'failed']))
         && isOptionalNumber(data, 'emailDispatchedCount')
         && isOptionalString(data, 'senderEmail', 160);
     }
@@ -685,8 +685,8 @@ service cloud.firestore {
         || ('targetScope' in data && data.targetScope == 'branch' && (
           currentUserBranch() == '' ||
           !('targetBranch' in data) ||
-          data.targetBranch == currentUserBranch() ||
-          ('targetBranchCode' in data && currentUserBranchCode() != '' && data.targetBranchCode == currentUserBranchCode())
+          data.targetBranch.lower() == currentUserBranch().lower() ||
+          ('targetBranchCode' in data && currentUserBranchCode() != '' && data.targetBranchCode.lower() == currentUserBranchCode().lower())
         ))
         || ('targetUserIds' in data && data.targetUserIds is list && request.auth.uid in data.targetUserIds)
         || ('senderId' in data && data.senderId == request.auth.uid);

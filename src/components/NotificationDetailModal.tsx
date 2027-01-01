@@ -36,6 +36,7 @@ interface NotificationDetailModalProps {
   extraUserIds?: string[];
   currentUserProfile?: (ReaderProfileSummary & Partial<UserProfile>) | null;
   isAdminView?: boolean;
+  isSuperAdmin?: boolean;
   allUsers?: UserProfile[];
   canDelete?: boolean;
   onClose: () => void;
@@ -48,6 +49,7 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
   extraUserIds,
   currentUserProfile,
   isAdminView = false,
+  isSuperAdmin = false,
   allUsers,
   canDelete = false,
   onClose,
@@ -92,7 +94,9 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
           })
         );
       },
-      () => {}
+      (err) => {
+        console.warn('NotificationDetailModal users listener error:', err);
+      }
     );
     return () => unsub();
   }, [notification?.id, showAdminReceipts, allUsers]);
@@ -163,7 +167,11 @@ export const NotificationDetailModal: React.FC<NotificationDetailModalProps> = (
     setDeleteError(null);
     setIsDeleting(true);
     try {
-      await deleteNotificationById(notification);
+      await deleteNotificationById(notification, {
+        userProfile: (currentUserProfile as UserProfile) || null,
+        fallbackUid: currentUserId,
+        isSuperAdmin,
+      });
       setConfirmingDelete(false);
       onDeleted?.(notification.id);
       onClose();

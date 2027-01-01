@@ -57,7 +57,7 @@ import { NotificationDetailModal } from './NotificationDetailModal';
 import { ConfirmationModal } from './ConfirmationModal';
 import { Skeleton } from './Skeleton';
 import { getCallingName } from '../utils/userNameHelper';
-import { showIslandError, showIslandSuccess } from '../utils/dynamicIslandBus';
+import { showIslandError, showIslandSuccess, showIslandWarning } from '../utils/dynamicIslandBus';
 
 interface SearchableTargetBranchDropdownProps {
   branches: Branch[];
@@ -665,7 +665,9 @@ export const NotificationCenter: React.FC = () => {
           });
           setAllUsers(list);
         },
-        () => {}
+        (err) => {
+          console.warn('NotificationCenter users listener error:', err);
+        }
       );
     }
     return () => {
@@ -830,12 +832,21 @@ export const NotificationCenter: React.FC = () => {
       });
 
       setIsBroadcastOpen(false);
-      showIslandSuccess(
-        result.emailError
-          ? `"${result.notification.heading}" sent (Email note: ${result.emailError}).`
-          : `"${result.notification.heading}" sent successfully.`,
-        'Notification Sent'
-      );
+      if (result.emailFailedCount > 0 || result.emailError) {
+        showIslandWarning(
+          result.emailSentCount > 0
+            ? `"${result.notification.heading}" sent in-app. Emails: ${result.emailSentCount} sent, ${result.emailFailedCount} failed.`
+            : `"${result.notification.heading}" saved, but email delivery failed (${result.emailError || 'webhook error'}).`,
+          result.emailSentCount > 0 ? 'Partial Email Delivery' : 'Email Delivery Failed'
+        );
+      } else {
+        showIslandSuccess(
+          sendViaEmail && result.emailSentCount > 0
+            ? `"${result.notification.heading}" sent (${result.emailSentCount} email${result.emailSentCount === 1 ? '' : 's'} dispatched).`
+            : `"${result.notification.heading}" sent successfully.`,
+          'Notification Sent'
+        );
+      }
     } catch (err: any) {
       setFormError(err?.message || 'Failed to send notification.');
     } finally {
@@ -1037,6 +1048,33 @@ export const NotificationCenter: React.FC = () => {
                 <span className="font-medium text-slate-700 dark:text-slate-200 hc-dark:text-white hc-amber:text-amber-200 hc-light:text-black truncate">
                   {getNotificationSenderRoleLabel(notif.senderRole, notif)}
                 </span>
+              )}
+              {mode === 'sent' && notif.sendViaEmail && (
+                <>
+                  <span aria-hidden="true">&middot;</span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-medium ${
+                      notif.emailDispatchStatus === 'failed'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : notif.emailDispatchStatus === 'partial'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : notif.emailDispatchStatus === 'pending'
+                        ? 'text-indigo-600 dark:text-indigo-300'
+                        : 'text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    <Mail className="w-3 h-3 shrink-0" />
+                    <span>
+                      {notif.emailDispatchStatus === 'pending'
+                        ? 'Sending emails...'
+                        : notif.emailDispatchStatus === 'failed'
+                        ? 'Email failed'
+                        : notif.emailDispatchStatus === 'partial'
+                        ? `Email partial (${notif.emailDispatchedCount || 0})`
+                        : `Email sent (${notif.emailDispatchedCount || 0})`}
+                    </span>
+                  </span>
+                </>
               )}
             </div>
 
@@ -1690,6 +1728,7 @@ export const NotificationCenter: React.FC = () => {
         extraUserIds={extraUserIds}
         currentUserProfile={userProfile}
         isAdminView={isAdmin}
+        isSuperAdmin={isSuperAdmin}
         allUsers={allUsers}
         canDelete={canUserDeleteNotification(
           selectedNotification,

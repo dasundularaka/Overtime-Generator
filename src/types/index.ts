@@ -542,7 +542,7 @@ export interface AppNotification {
   recipientCount?: number;
   sendViaApp: boolean;
   sendViaEmail: boolean;
-  emailDispatchStatus?: 'not_requested' | 'sent' | 'partial' | 'failed';
+  emailDispatchStatus?: 'not_requested' | 'pending' | 'sent' | 'partial' | 'failed';
   emailDispatchedCount?: number;
   senderId: string;
   senderName: string;

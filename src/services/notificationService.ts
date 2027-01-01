@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { auth, db } from '../firebase/config';
 import { OperationType, handleFirestoreError } from '../firebase/errors';
 import {
   AppNotification,
@@ -557,13 +557,42 @@ function broadcastSharedNotifications(
   });
 }
 
+function getFirestoreErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    return String((err as { code?: unknown }).code || '').toLowerCase();
+  }
+  return '';
+}
+
+function isMissingIndexError(err: unknown): boolean {
+  const code = getFirestoreErrorCode(err);
+  if (code === 'failed-precondition') return true;
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  return msg.includes('requires an index') || msg.includes('failed-precondition');
+}
+
+function isNonRetryableFirestoreError(err: unknown): boolean {
+  const code = getFirestoreErrorCode(err);
+  return (
+    code === 'permission-denied' ||
+    code === 'not-found' ||
+    code === 'invalid-argument' ||
+    code === 'unimplemented'
+  );
+}
+
+interface PersistReadResult {
+  ok: boolean;
+  permanent?: boolean;
+}
+
 async function persistReadReceiptToFirestore(
   notificationId: string,
   allUserIds: string[],
   primaryUserId: string,
   receipt: NotificationReadReceipt,
   existingReceipts?: Record<string, NotificationReadReceipt> | null
-): Promise<boolean> {
+): Promise<PersistReadResult> {
   const ref = doc(db, NOTIFICATIONS_COLLECTION, notificationId);
   const sanitizedReceipt = sanitizeFirestoreData(receipt);
 
@@ -575,33 +604,46 @@ async function persistReadReceiptToFirestore(
       new FieldPath('readReceipts', primaryUserId),
       sanitizedReceipt
     );
-    return true;
+    return { ok: true };
   } catch (primaryErr) {
-    // Fallback for legacy documents where `readReceipts` was null or non-map
-    try {
-      const safeReceipts =
-        existingReceipts && typeof existingReceipts === 'object' ? { ...existingReceipts } : {};
-      safeReceipts[primaryUserId] = sanitizedReceipt;
-      await updateDoc(ref, {
-        readBy: arrayUnion(...allUserIds),
-        readReceipts: sanitizeFirestoreData(safeReceipts),
-      });
-      return true;
-    } catch (fallbackErr) {
-      console.warn(
-        'Could not mark notification read in Firestore:',
-        `${NOTIFICATIONS_COLLECTION}/${notificationId}`,
-        primaryErr,
-        fallbackErr
-      );
-      return false;
+    const primaryCode = getFirestoreErrorCode(primaryErr);
+
+    // Only fall back to rewriting `readReceipts` if the field path update itself failed due to malformed/null legacy map.
+    // Never rewrite the full map on network, permission, or not-found errors (avoids clobbering concurrent readers).
+    if (primaryCode === 'invalid-argument') {
+      try {
+        const safeReceipts =
+          existingReceipts && typeof existingReceipts === 'object' ? { ...existingReceipts } : {};
+        safeReceipts[primaryUserId] = sanitizedReceipt;
+        await updateDoc(ref, {
+          readBy: arrayUnion(...allUserIds),
+          readReceipts: sanitizeFirestoreData(safeReceipts),
+        });
+        return { ok: true };
+      } catch (fallbackErr) {
+        console.warn(
+          'Could not mark notification read in Firestore:',
+          `${NOTIFICATIONS_COLLECTION}/${notificationId}`,
+          primaryErr,
+          fallbackErr
+        );
+        return { ok: false, permanent: isNonRetryableFirestoreError(fallbackErr) };
+      }
     }
+
+    console.warn(
+      'Could not mark notification read in Firestore:',
+      `${NOTIFICATIONS_COLLECTION}/${notificationId}`,
+      primaryErr
+    );
+    return { ok: false, permanent: isNonRetryableFirestoreError(primaryErr) };
   }
 }
 
 async function flushOfflineNotificationQueues(): Promise<void> {
   if (sharedFlushingOfflineQueue) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!auth.currentUser) return;
 
   sharedFlushingOfflineQueue = true;
   try {
@@ -611,8 +653,12 @@ async function flushOfflineNotificationQueues(): Promise<void> {
       for (const rec of pendingSys) {
         try {
           await setDoc(doc(db, NOTIFICATIONS_COLLECTION, rec.id), sanitizeFirestoreData(rec));
-        } catch {
-          failed.push(rec);
+        } catch (err) {
+          if (!isNonRetryableFirestoreError(err)) {
+            failed.push(rec);
+          } else {
+            console.warn('Dropped non-retryable queued system notification:', rec.id, err);
+          }
         }
       }
       writePendingSystemWrites(failed);
@@ -623,14 +669,14 @@ async function flushOfflineNotificationQueues(): Promise<void> {
       const failedReads: StoredPendingRead[] = [];
       for (const entry of pendingReadList) {
         const existing = sharedNotificationsList.find((n) => n.id === entry.notificationId);
-        const ok = await persistReadReceiptToFirestore(
+        const res = await persistReadReceiptToFirestore(
           entry.notificationId,
           entry.userIds,
           entry.primaryUserId,
           entry.receipt,
           existing?.readReceipts
         );
-        if (!ok) {
+        if (!res.ok && !res.permanent) {
           failedReads.push(entry);
         }
       }
@@ -657,10 +703,43 @@ function stopSharedNotificationListener(): void {
   sharedIsFirstSnapshot = true;
 }
 
+/**
+ * Clears all in-memory and cached notification state on logout so a subsequent user
+ * in the same browser never inherits the previous user's notifications or pending queues.
+ */
+export function resetNotificationState(): void {
+  stopSharedNotificationListener();
+  sharedNotificationsList = [];
+  sharedHasServerSnapshot = false;
+  sharedUseUnorderedFallback = false;
+  sharedRetryCount = 0;
+  pendingCreates.clear();
+  pendingReads.clear();
+  pendingDeletes.clear();
+  recentSystemEventMap.clear();
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(LOCAL_NOTIFICATIONS_CACHE_KEY);
+      window.localStorage.removeItem(PENDING_SYS_NOTIFS_KEY);
+      window.localStorage.removeItem(PENDING_READS_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  notificationSubscribers.forEach((cb) => {
+    try {
+      cb([], []);
+    } catch {
+      // ignore individual listener failure
+    }
+  });
+}
+
 function handleWindowOnlineForNotifications(): void {
   void flushOfflineNotificationQueues();
   if (notificationSubscribers.size > 0 && !sharedFirestoreUnsub) {
     sharedRetryCount = 0;
+    sharedUseUnorderedFallback = false;
     startSharedNotificationListener();
   }
 }
@@ -753,8 +832,12 @@ function startSharedNotificationListener(): void {
           sharedFirestoreUnsub = null;
         }
 
-        // If the ordered query failed (e.g. missing index or malformed field), switch to unordered fallback immediately
-        if (!sharedUseUnorderedFallback && notificationSubscribers.size > 0) {
+        // Only switch to unordered fallback when Firestore specifically reports a missing index
+        if (
+          !sharedUseUnorderedFallback &&
+          isMissingIndexError(error) &&
+          notificationSubscribers.size > 0
+        ) {
           sharedUseUnorderedFallback = true;
           startSharedNotificationListener();
           return;
@@ -790,13 +873,18 @@ function startSharedNotificationListener(): void {
 export async function refreshNotificationsFromFirestore(): Promise<AppNotification[]> {
   await flushOfflineNotificationQueues();
 
+  sharedUseUnorderedFallback = false;
   let snap;
   try {
     snap = await getDocs(
       query(collection(db, NOTIFICATIONS_COLLECTION), orderBy('createdAt', 'desc'), limit(150))
     );
-  } catch {
-    snap = await getDocs(query(collection(db, NOTIFICATIONS_COLLECTION), limit(150)));
+  } catch (err) {
+    if (isMissingIndexError(err)) {
+      snap = await getDocs(query(collection(db, NOTIFICATIONS_COLLECTION), limit(150)));
+    } else {
+      throw err;
+    }
   }
 
   const rawList = snap.docs.map((d) =>
@@ -945,6 +1033,12 @@ export async function sendSystemNotification(
   );
   broadcastSharedNotifications(optimisticNext, input.suppressIslandPopup ? [] : [record]);
 
+  if (!auth.currentUser) {
+    const existingPending = readPendingSystemWrites().filter((item) => item.id !== id);
+    writePendingSystemWrites([record, ...existingPending]);
+    return record;
+  }
+
   try {
     await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(record));
   } catch (error) {
@@ -1090,7 +1184,7 @@ export async function sendNotification(
     recipientCount: resolvedRecipients.length,
     sendViaApp: input.sendViaApp,
     sendViaEmail: input.sendViaEmail,
-    emailDispatchStatus: input.sendViaEmail ? 'sent' : 'not_requested',
+    emailDispatchStatus: input.sendViaEmail ? 'pending' : 'not_requested',
     emailDispatchedCount: 0,
     senderId: normalizedSenderId,
     senderName: getCallingName(input.sender, 'Administrator').slice(0, 120),
@@ -1102,17 +1196,45 @@ export async function sendNotification(
     createdAt: nowIso,
   };
 
+  // Validate email recipients before writing if email-only notification
+  const recipientsWithEmail = input.sendViaEmail
+    ? resolvedRecipients.filter((u) => typeof u.email === 'string' && u.email.includes('@'))
+    : [];
+  if (input.sendViaEmail && !input.sendViaApp && recipientsWithEmail.length === 0) {
+    throw new Error('No selected recipients have valid email addresses.');
+  }
+
+  // Persist to Firestore FIRST so in-app alerts deliver immediately and emails are never sent for a failed save
+  pendingCreates.set(id, {
+    record: notificationRecord,
+    expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
+  });
+
+  const docPath = `${NOTIFICATIONS_COLLECTION}/${id}`;
+  try {
+    await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(notificationRecord));
+  } catch (error) {
+    pendingCreates.delete(id);
+    handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+
+  // Broadcast immediately to local shared subscribers so UI reflects the new notification without waiting for emails
+  const baseList =
+    sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
+  const initialNextList = reconcileWithPending(
+    [notificationRecord, ...baseList.filter((item) => item.id !== notificationRecord.id)],
+    false
+  );
+  broadcastSharedNotifications(initialNextList, input.sendViaApp ? [notificationRecord] : []);
+
   let emailSentCount = 0;
   let emailFailedCount = 0;
   let emailError: string | undefined;
 
   if (input.sendViaEmail) {
-    const recipientsWithEmail = resolvedRecipients.filter(
-      (u) => typeof u.email === 'string' && u.email.includes('@')
-    );
-
     if (recipientsWithEmail.length === 0) {
       notificationRecord.emailDispatchStatus = 'failed';
+      notificationRecord.emailDispatchedCount = 0;
       emailError = 'No selected recipients have valid email addresses.';
     } else {
       const BATCH_SIZE = 5;
@@ -1152,29 +1274,34 @@ export async function sendNotification(
           ? 'partial'
           : 'failed';
     }
+
+    // Persist final email dispatch outcome back to Firestore and update local state
+    try {
+      await updateDoc(doc(db, NOTIFICATIONS_COLLECTION, id), {
+        emailDispatchStatus: notificationRecord.emailDispatchStatus,
+        emailDispatchedCount: notificationRecord.emailDispatchedCount,
+      });
+    } catch (updateErr) {
+      console.warn('Could not update notification email dispatch status:', docPath, updateErr);
+    }
+
+    if (pendingCreates.has(id)) {
+      pendingCreates.set(id, {
+        record: notificationRecord,
+        expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
+      });
+    }
+    const updatedList = sharedNotificationsList.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            emailDispatchStatus: notificationRecord.emailDispatchStatus,
+            emailDispatchedCount: notificationRecord.emailDispatchedCount,
+          }
+        : item
+    );
+    broadcastSharedNotifications(updatedList, []);
   }
-
-  pendingCreates.set(id, {
-    record: notificationRecord,
-    expiresAt: Date.now() + OPTIMISTIC_CREATE_TTL_MS,
-  });
-
-  const docPath = `${NOTIFICATIONS_COLLECTION}/${id}`;
-  try {
-    await setDoc(doc(db, NOTIFICATIONS_COLLECTION, id), sanitizeFirestoreData(notificationRecord));
-  } catch (error) {
-    pendingCreates.delete(id);
-    handleFirestoreError(error, OperationType.WRITE, docPath);
-  }
-
-  // Broadcast immediately to local shared subscribers so UI reflects the new notification without waiting
-  const baseList =
-    sharedNotificationsList.length > 0 ? sharedNotificationsList : readCachedNotifications();
-  const nextList = reconcileWithPending(
-    [notificationRecord, ...baseList.filter((item) => item.id !== notificationRecord.id)],
-    false
-  );
-  broadcastSharedNotifications(nextList, [notificationRecord]);
 
   await recordAuditLog({
     action: 'NOTIFICATION_SEND',
@@ -1274,6 +1401,17 @@ export async function markNotificationAsRead(
     return;
   }
 
+  if (!auth.currentUser) {
+    const existingPendingReads = readPendingReadWrites().filter(
+      (r) => r.notificationId !== notificationId
+    );
+    writePendingReadWrites([
+      ...existingPendingReads,
+      { notificationId, userIds: allUserIds, primaryUserId, receipt },
+    ]);
+    return;
+  }
+
   const persisted = await persistReadReceiptToFirestore(
     notificationId,
     allUserIds,
@@ -1282,7 +1420,7 @@ export async function markNotificationAsRead(
     existingReceipts
   );
 
-  if (!persisted) {
+  if (!persisted.ok && !persisted.permanent) {
     const existingPendingReads = readPendingReadWrites().filter(
       (r) => r.notificationId !== notificationId
     );

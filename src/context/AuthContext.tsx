@@ -52,6 +52,7 @@ import {
 import { getCallingName } from '../utils/userNameHelper';
 import {
   generateSystemNotificationId,
+  resetNotificationState,
   sendSystemNotification,
 } from '../services/notificationService';
 import { notifyLoginFailed, notifyLoginSuccess } from '../utils/appNotifications';
@@ -1510,6 +1511,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       await fbSignOut(auth).catch(() => {});
+      resetNotificationState();
       clearActiveSession();
       setCachedGoogleToken(null);
       setCurrentUser(null);

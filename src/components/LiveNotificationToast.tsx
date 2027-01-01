@@ -285,9 +285,18 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
       candidates.forEach((n) => {
         if (hasShownIsland(ids, n.id)) return;
 
-        // Defer branch-scoped notices until profile branch metadata hydrates
-        if (n.targetScope === 'branch' && !profileSnapshot) {
-          return;
+        // Defer branch-scoped and unmatched user-scoped notices until profile hydrates
+        // (avoids permanently suppressing popups when userProfile.id differs from Auth UID)
+        if (!profileSnapshot) {
+          if (n.targetScope === 'branch') {
+            return;
+          }
+          if (
+            n.targetScope === 'users' &&
+            !(Array.isArray(n.targetUserIds) && ids.some((id) => n.targetUserIds.includes(id)))
+          ) {
+            return;
+          }
         }
 
         if (!isAppVisibleNotification(n)) {
@@ -513,7 +522,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
     setQueue((prev) => prev.filter((item) => item.id !== notif.id));
     setFallbackSelectedNotification(notif);
     setSelectedNotificationId(notif.id);
-    if (primaryUid) {
+    if (primaryUid && isNotificationUnreadForUser(notif, primaryUid, extraUserIds)) {
       await markNotificationAsRead(notif.id, primaryUid, userProfileRef.current, extraUserIds);
     }
   };
@@ -627,10 +636,10 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
 
     const handleBusClick = () => {
       if (linkedNotification) {
-        dismissCurrent(activeEntry);
+        setQueue((prev) => prev.filter((entry) => entry.id !== activeEntry.id));
         void openDetails(linkedNotification);
       } else if (item.notificationId && onOpenNotifications) {
-        dismissCurrent(activeEntry);
+        setQueue((prev) => prev.filter((entry) => entry.id !== activeEntry.id));
         onOpenNotifications();
       } else if (item.onClick) {
         item.onClick();
@@ -816,6 +825,7 @@ export const LiveNotificationToast: React.FC<LiveNotificationToastProps> = ({
         extraUserIds={extraUserIds}
         currentUserProfile={userProfile}
         isAdminView={isAdmin}
+        isSuperAdmin={isSuperAdmin}
         canDelete={canUserDeleteNotification(
           selectedNotification,
           userProfile,
