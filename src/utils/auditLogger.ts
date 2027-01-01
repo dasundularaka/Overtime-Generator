@@ -38,6 +38,7 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   assignedTemplateIds: 'Assigned Claim Templates',
   leaveBalanceResetDate: 'Leave Balance Reset Date',
   leaveBalanceResetAt: 'Leave Balance Reset Timestamp',
+  noAnnualLeaveReset: 'Carry Over Leave Across Years (No Jan 1 Reset)',
   telephone: 'Telephone Number',
   address: 'Physical Address',
   notes: 'Internal Notes',

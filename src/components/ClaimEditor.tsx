@@ -136,6 +136,7 @@ import {
   subscribeToLeaveCategories,
   subscribeToUserClaims,
   computeUserLeaveBalances,
+  isCarryOverRole,
 } from '../services/leaveService';
 import {
   computeMonthlyLateEarlyUsage,
@@ -4002,15 +4003,26 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }).length;
   }, [rows, holidayMap, isOpClaim]);
 
-  const targetLeaveResetOptions = useMemo(
+  const isTargetCarryOverLeaveRole = useMemo(
     () =>
-      targetProfile?.leaveBalanceResetDate
+      isCarryOverRole(
+        userRelevantRole,
+        targetProfile?.roleName || targetProfile?.designation || designation
+      ),
+    [userRelevantRole, targetProfile?.roleName, targetProfile?.designation, designation]
+  );
+
+  const targetLeaveResetOptions = useMemo(
+    () => ({
+      ...(targetProfile?.leaveBalanceResetDate
         ? {
             resetDate: targetProfile.leaveBalanceResetDate,
             resetAt: targetProfile.leaveBalanceResetAt,
           }
-        : null,
-    [targetProfile?.leaveBalanceResetDate, targetProfile?.leaveBalanceResetAt]
+        : {}),
+      carryOverAcrossYears: isTargetCarryOverLeaveRole,
+    }),
+    [targetProfile?.leaveBalanceResetDate, targetProfile?.leaveBalanceResetAt, isTargetCarryOverLeaveRole]
   );
 
   const userLeaveBalances = useMemo(() => {

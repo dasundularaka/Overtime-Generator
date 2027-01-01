@@ -37,6 +37,7 @@ import {
   buildAuthoritativeDateMap,
   computeUserLeaveBalances,
   getUserUsedLeaveEntries,
+  isCarryOverRole,
   subscribeToLeaveCategories,
   subscribeToUserClaims,
   UsedLeaveDetailEntry,
@@ -347,20 +348,29 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
     return s;
   }, [calendarHolidays]);
 
+  const isCarryOverLeaveRole = useMemo(
+    () => isCarryOverRole(matchedRole, userProfile?.roleName || userProfile?.designation),
+    [matchedRole, userProfile?.roleName, userProfile?.designation]
+  );
+
   const leaveResetOptions = useMemo(
-    () =>
-      userProfile?.leaveBalanceResetDate
+    () => ({
+      ...(userProfile?.leaveBalanceResetDate
         ? {
             resetDate: userProfile.leaveBalanceResetDate,
             resetAt: userProfile.leaveBalanceResetAt,
           }
-        : null,
-    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt]
+        : {}),
+      carryOverAcrossYears: isCarryOverLeaveRole,
+    }),
+    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt, isCarryOverLeaveRole]
   );
 
   const isLeaveResetActiveForSelectedYear = Boolean(
-    leaveResetOptions?.resetDate &&
-      Number(leaveResetOptions.resetDate.slice(0, 4)) === selectedLeaveYear
+    leaveResetOptions.resetDate &&
+      (isCarryOverLeaveRole
+        ? selectedLeaveYear >= Number(leaveResetOptions.resetDate.slice(0, 4))
+        : Number(leaveResetOptions.resetDate.slice(0, 4)) === selectedLeaveYear)
   );
 
   // Annual Leave Balances for Current Year (working-day-only, clamped >= 0, A-Z)
@@ -1230,7 +1240,16 @@ export const MyProfilePage: React.FC<MyProfilePageProps> = ({ onNavigate }) => {
                   </h2>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Working days only &bull; Select any category card to view used leave dates &amp; details
-                    {isLeaveResetActiveForSelectedYear && leaveResetOptions?.resetDate && (
+                    {isCarryOverLeaveRole && (
+                      <>
+                        {' '}
+                        &bull;{' '}
+                        <span className="font-semibold text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-300">
+                          No Jan 1 reset (carries over across years until role changes)
+                        </span>
+                      </>
+                    )}
+                    {isLeaveResetActiveForSelectedYear && leaveResetOptions.resetDate && (
                       <>
                         {' '}
                         &bull; Balance reset on{' '}

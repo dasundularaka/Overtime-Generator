@@ -88,6 +88,7 @@ import {
   deleteLeaveCategory,
   subscribeToUserClaims,
   computeUserLeaveBalances,
+  isCarryOverRole,
 } from '../services/leaveService';
 import {
   DEFAULT_ATTENDANCE_POLICY_SETTINGS,
@@ -740,20 +741,29 @@ export const SettingsPage: React.FC = () => {
     [userProfile, roleRates]
   );
 
+  const isCarryOverLeaveRole = useMemo(
+    () => isCarryOverRole(matchedUserRole, userProfile?.roleName || userProfile?.designation),
+    [matchedUserRole, userProfile?.roleName, userProfile?.designation]
+  );
+
   const leaveResetOptions = useMemo(
-    () =>
-      userProfile?.leaveBalanceResetDate
+    () => ({
+      ...(userProfile?.leaveBalanceResetDate
         ? {
             resetDate: userProfile.leaveBalanceResetDate,
             resetAt: userProfile.leaveBalanceResetAt,
           }
-        : null,
-    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt]
+        : {}),
+      carryOverAcrossYears: isCarryOverLeaveRole,
+    }),
+    [userProfile?.leaveBalanceResetDate, userProfile?.leaveBalanceResetAt, isCarryOverLeaveRole]
   );
 
   const isLeaveResetActiveForYear = Boolean(
-    leaveResetOptions?.resetDate &&
-      Number(leaveResetOptions.resetDate.slice(0, 4)) === leaveBalanceYear
+    leaveResetOptions.resetDate &&
+      (isCarryOverLeaveRole
+        ? leaveBalanceYear >= Number(leaveResetOptions.resetDate.slice(0, 4))
+        : Number(leaveResetOptions.resetDate.slice(0, 4)) === leaveBalanceYear)
   );
 
   const myLeaveBalances = useMemo(
@@ -3042,7 +3052,15 @@ export const SettingsPage: React.FC = () => {
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 hc-dark:text-zinc-200 hc-light:text-black mt-0.5">
                       Calculated live from your submitted and saved timesheet claims for {leaveBalanceYear}.
-                      {isLeaveResetActiveForYear && leaveResetOptions?.resetDate && (
+                      {isCarryOverLeaveRole && (
+                        <>
+                          {' '}
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-300 hc-dark:text-amber-300 hc-light:text-black">
+                            No Jan 1 reset — balance carries over across years until role changes.
+                          </span>
+                        </>
+                      )}
+                      {isLeaveResetActiveForYear && leaveResetOptions.resetDate && (
                         <>
                           {' '}
                           Balance reset on{' '}

@@ -68,6 +68,7 @@ export interface LeaveBalanceItem {
   balance: number | null;
   year: number;
   isRoleCustom?: boolean;
+  isCarryOver?: boolean; // True when role carries over leave balance across Jan 1 until role changes
 }
 
 export interface RoleLeaveOverride {
@@ -143,6 +144,7 @@ export interface RoleRate {
   isRatesLocked?: boolean; // When true, OT rates are locked for users with this role in New Claim tab
   isLeaveOverrideEnabled?: boolean; // "Different than Usual" — allows Super Admins to override system leave counts for this role
   leaveOverrides?: Record<string, RoleLeaveOverride>; // Per-leave-category limits keyed by LeaveCategory.id
+  noAnnualLeaveReset?: boolean; // When true, leave balance does not reset on Jan 1 and carries over across years until role changes
   createdAt: string;
   updatedAt?: string;
 }

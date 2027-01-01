@@ -1022,6 +1022,10 @@
         "leaveOverrides": {
           "type": "object"
         },
+        "noAnnualLeaveReset": {
+          "type": "boolean",
+          "description": "When true, leave balances do not reset on Jan 1 and carry over across years until the employee's role changes"
+        },
         "createdAt": {
           "type": "string",
           "maxLength": 64

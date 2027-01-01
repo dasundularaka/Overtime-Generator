@@ -493,6 +493,7 @@ service cloud.firestore {
         && isOptionalBool(data, 'isRatesLocked')
         && isOptionalBool(data, 'isLeaveOverrideEnabled')
         && (!('leaveOverrides' in data) || (data.leaveOverrides is map && data.leaveOverrides.size() <= 50))
+        && isOptionalBool(data, 'noAnnualLeaveReset')
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64) || data.createdAt is timestamp)
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp);
     }
@@ -503,7 +504,7 @@ service cloud.firestore {
           'id', 'name', 'variantLabel', 'description', 'department', 'claimType',
           'hourlyRateWorkingDays', 'daysPaymentNonWorkingDays', 'hourlyRateNonWorkingDays',
           'opRate', 'specialHourlyRate', 'isRatesLocked',
-          'isLeaveOverrideEnabled', 'leaveOverrides', 'createdAt', 'updatedAt'
+          'isLeaveOverrideEnabled', 'leaveOverrides', 'noAnnualLeaveReset', 'createdAt', 'updatedAt'
         ])
         && isValidRoleRateFields(data);
     }

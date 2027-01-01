@@ -27,7 +27,7 @@ import {
   findDuplicateRolesByName,
   normalizeRoleVariantLabel,
 } from '../utils/branchRoleManager';
-import { subscribeToLeaveCategories } from '../services/leaveService';
+import { isCarryOverRole, subscribeToLeaveCategories } from '../services/leaveService';
 import { useAuth } from '../context/AuthContext';
 import { recordAuditLog } from '../utils/auditLogger';
 import { ConfirmationModal } from './ConfirmationModal';
@@ -55,6 +55,7 @@ export const RoleManagement: React.FC = () => {
   const [daysPaymentNonWorkingDays, setDaysPaymentNonWorkingDays] = useState<number | ''>(0);
   const [opRate, setOpRate] = useState<number | ''>(0);
   const [isLeaveOverrideEnabled, setIsLeaveOverrideEnabled] = useState<boolean>(false);
+  const [noAnnualLeaveReset, setNoAnnualLeaveReset] = useState<boolean>(false);
   const [leaveOverrides, setLeaveOverrides] = useState<Record<string, RoleLeaveOverride>>({});
 
   // Duplicate role name caution state
@@ -122,6 +123,7 @@ export const RoleManagement: React.FC = () => {
     setDaysPaymentNonWorkingDays(0);
     setOpRate(0);
     setIsLeaveOverrideEnabled(false);
+    setNoAnnualLeaveReset(false);
     setLeaveOverrides(buildMergedOverrides());
     setDuplicateConfirmedKey('');
     setIsDuplicateCautionOpen(false);
@@ -140,6 +142,7 @@ export const RoleManagement: React.FC = () => {
     setDaysPaymentNonWorkingDays(r.daysPaymentNonWorkingDays ?? 0);
     setOpRate(r.opRate ?? 0);
     setIsLeaveOverrideEnabled(Boolean(r.isLeaveOverrideEnabled));
+    setNoAnnualLeaveReset(isCarryOverRole(r));
     setLeaveOverrides(buildMergedOverrides(r.leaveOverrides));
     setDuplicateConfirmedKey((r.name || '').trim().toLowerCase());
     setIsDuplicateCautionOpen(false);
@@ -257,9 +260,14 @@ export const RoleManagement: React.FC = () => {
 
     let effectiveLeaveOverrideEnabled = Boolean(editingRole?.isLeaveOverrideEnabled);
     let effectiveLeaveOverrides = editingRole?.leaveOverrides;
+    let effectiveNoAnnualLeaveReset =
+      editingRole?.noAnnualLeaveReset !== undefined
+        ? Boolean(editingRole.noAnnualLeaveReset)
+        : isCarryOverRole(null, cleanName);
 
     if (isSuperAdmin) {
       effectiveLeaveOverrideEnabled = isLeaveOverrideEnabled;
+      effectiveNoAnnualLeaveReset = noAnnualLeaveReset;
       if (isLeaveOverrideEnabled) {
         const cleanedOverrides: Record<string, RoleLeaveOverride> = {};
         leaveCategories.forEach(cat => {
@@ -313,6 +321,7 @@ export const RoleManagement: React.FC = () => {
         ...(editingRole?.specialHourlyRate !== undefined ? { specialHourlyRate: editingRole.specialHourlyRate } : {}),
         isRatesLocked: claimType === 'OT' ? isRatesLocked : false,
         isLeaveOverrideEnabled: effectiveLeaveOverrideEnabled,
+        noAnnualLeaveReset: effectiveNoAnnualLeaveReset,
         ...(effectiveLeaveOverrides ? { leaveOverrides: effectiveLeaveOverrides } : {}),
         createdAt: editingRole?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -610,11 +619,16 @@ export const RoleManagement: React.FC = () => {
                   <span>Leave Policy</span>
                 </span>
                 <span className={`font-bold ${
-                  role.isLeaveOverrideEnabled
+                  role.isLeaveOverrideEnabled || isCarryOverRole(role)
                     ? 'text-indigo-700 dark:text-indigo-300 hc-amber:text-amber-200'
                     : 'text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/70'
                 }`}>
-                  {role.isLeaveOverrideEnabled ? 'Different than Usual (Custom)' : 'Standard Leave Quotas'}
+                  {[
+                    role.isLeaveOverrideEnabled ? 'Custom Quotas' : 'Standard Quotas',
+                    isCarryOverRole(role) ? 'No Jan 1 Reset' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </div>
             </div>
@@ -1039,6 +1053,35 @@ export const RoleManagement: React.FC = () => {
                     <span>Super Admin Only — Only Super Admins can enable or edit role-level leave counts.</span>
                   </div>
                 )}
+
+                <label
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border transition ${
+                    isSuperAdmin
+                      ? noAnnualLeaveReset
+                        ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 cursor-pointer'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 cursor-pointer hover:border-indigo-300'
+                      : 'bg-slate-100/80 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800 cursor-not-allowed opacity-75'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={noAnnualLeaveReset}
+                    disabled={!isSuperAdmin}
+                    onChange={e => {
+                      if (!isSuperAdmin) return;
+                      setNoAnnualLeaveReset(e.target.checked);
+                    }}
+                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-slate-900 dark:text-white hc-amber:text-amber-100">
+                      Do not reset leave balance on Jan 1 (Carry over across years)
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 hc-amber:text-amber-200/80 mt-0.5 leading-relaxed">
+                      Leave balance carries over into the next year until the employee&apos;s role changes. Enabled automatically for Trainee Staff Assistant roles.
+                    </p>
+                  </div>
+                </label>
 
                 {leaveCategories.length > 0 && (
                   <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">

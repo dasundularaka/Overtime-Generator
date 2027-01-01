@@ -442,7 +442,8 @@ const CLAIM_STATUS_WEIGHT: Record<ClaimRecord['status'], number> = {
  */
 export function buildAuthoritativeDateMap(
   claims: ClaimRecord[],
-  yearFilter?: number
+  yearFilter?: number,
+  includePriorYears: boolean = false
 ): Map<string, { claim: ClaimRecord; row: OvertimeRow; isClaimedRow: boolean }> {
   const dateMap = new Map<
     string,
@@ -495,7 +496,10 @@ export function buildAuthoritativeDateMap(
     for (const row of combinedRows) {
       const dateStr = (row?.date || '').trim();
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
-      if (yearFilter !== undefined && Number(dateStr.slice(0, 4)) !== yearFilter) continue;
+      if (yearFilter !== undefined) {
+        const rowYear = Number(dateStr.slice(0, 4));
+        if (includePriorYears ? rowYear > yearFilter : rowYear !== yearFilter) continue;
+      }
 
       const rowIsClaimed =
         !row.isLeave && (claimedDateSet.has(dateStr) || isRowClaimable(row));
@@ -591,6 +595,22 @@ export function isWorkingDayForLeave(
 export interface LeaveResetOptions {
   resetDate?: string;
   resetAt?: string;
+  carryOverAcrossYears?: boolean;
+}
+
+/**
+ * Returns true when a role carries over its leave balance across Jan 1 without resetting
+ * until the employee's role changes. Explicitly honors RoleRate.noAnnualLeaveReset and
+ * enables carry-over by default for Trainee Staff Assistant roles.
+ */
+export function isCarryOverRole(
+  roleRate?: RoleRate | null,
+  fallbackDesignation?: string | null
+): boolean {
+  if (roleRate?.noAnnualLeaveReset === true) return true;
+  if (roleRate?.noAnnualLeaveReset === false) return false;
+  const title = (roleRate?.name || fallbackDesignation || '').trim().toLowerCase();
+  return title.includes('trainee staff assistant');
 }
 
 /**
@@ -623,8 +643,10 @@ export function hasJobRoleChanged(
 }
 
 /**
- * Returns true when a leave entry occurred before a role-change leave balance reset
- * within the same calendar year. Previous and future years are never altered.
+ * Returns true when a leave entry occurred before a role-change leave balance reset.
+ * For standard roles, applies only within the reset year.
+ * For carry-over roles (no Jan 1 reset), continues excluding pre-reset leaves in
+ * subsequent years (year >= resetYear) while preserving earlier years' historical views.
  */
 export function isEntryBeforeLeaveReset(
   dateStr: string,
@@ -634,7 +656,8 @@ export function isEntryBeforeLeaveReset(
 ): boolean {
   const resetDate = (reset?.resetDate || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(resetDate)) return false;
-  if (Number(resetDate.slice(0, 4)) !== year) return false;
+  const resetYear = Number(resetDate.slice(0, 4));
+  if (reset?.carryOverAcrossYears ? year < resetYear : year !== resetYear) return false;
   if (dateStr < resetDate) return true;
   if (dateStr === resetDate && reset?.resetAt) {
     const resetAtMs = new Date(reset.resetAt).getTime();
@@ -648,10 +671,12 @@ export function isEntryBeforeLeaveReset(
 /**
  * Computes Total, Used, and Balance leaves per category for a user in a given year.
  * Accepts optional liveRowsOverlay (from an open ClaimEditor draft), matched RoleRate
- * ("Different than Usual" overrides), holidayDates Set, and role-change resetOptions.
+ * ("Different than Usual" overrides), holidayDates Set, and role-change/carry-over resetOptions.
  * Leaves on weekends or holidays are ignored (never deducted).
  * Leaves taken before a role-change reset stay saved in history but are not deducted
  * from the new role's reset balance.
+ * For carry-over roles (e.g. Trainee Staff Assistant), balances do not reset on Jan 1
+ * and prior years' leaves continue to be deducted until the role changes.
  * Deducts 1.0 for full leaves and 0.5 for Half Day sessions, clamped to >= 0.
  */
 export function computeUserLeaveBalances(
@@ -663,13 +688,26 @@ export function computeUserLeaveBalances(
   holidayDates?: Set<string>,
   resetOptions?: LeaveResetOptions | null
 ): LeaveBalanceItem[] {
-  const dateMap = buildAuthoritativeDateMap(claims, year);
+  const isCarryOver = Boolean(
+    resetOptions?.carryOverAcrossYears !== undefined
+      ? resetOptions.carryOverAcrossYears
+      : isCarryOverRole(roleRate)
+  );
+  const effectiveResetOptions: LeaveResetOptions | null = resetOptions
+    ? { ...resetOptions, carryOverAcrossYears: isCarryOver }
+    : isCarryOver
+    ? { carryOverAcrossYears: true }
+    : null;
 
-  // If currently editing rows for the same year, reflect latest in-progress edits on top
+  const dateMap = buildAuthoritativeDateMap(claims, year, isCarryOver);
+
+  // If currently editing rows for the same year (or earlier for carry-over roles), reflect latest in-progress edits on top
   if (Array.isArray(liveRowsOverlay)) {
     for (const row of liveRowsOverlay) {
       const dateStr = (row?.date || '').trim();
-      if (!dateStr || Number(dateStr.slice(0, 4)) !== year) continue;
+      if (!dateStr) continue;
+      const rowYear = Number(dateStr.slice(0, 4));
+      if (isCarryOver ? rowYear > year : rowYear !== year) continue;
       const existing = dateMap.get(dateStr);
       if (existing) {
         const isSameLeaveAsSaved =
@@ -720,7 +758,7 @@ export function computeUserLeaveBalances(
     if (!isWorkingDayForLeave(dateStr, row, holidayDates)) return;
     // Pre-role-change leaves stay preserved in history but do not deduct from the reset balance
     const claimTs = new Date(claim?.updatedAt || claim?.createdAt || 0).getTime() || 0;
-    if (isEntryBeforeLeaveReset(dateStr, claimTs, year, resetOptions)) return;
+    if (isEntryBeforeLeaveReset(dateStr, claimTs, year, effectiveResetOptions)) return;
 
     if (row.isLeave) {
       if (!(row.leaveType || '').trim()) return;
@@ -754,6 +792,7 @@ export function computeUserLeaveBalances(
       balance,
       year,
       isRoleCustom,
+      isCarryOver,
     };
   });
 }
@@ -793,7 +832,8 @@ export function getUserUsedLeaveEntries(
   holidayDates?: Set<string>,
   resetOptions?: LeaveResetOptions | null
 ): UsedLeaveDetailEntry[] {
-  const dateMap = buildAuthoritativeDateMap(claims, year);
+  const includePriorYears = Boolean(resetOptions?.carryOverAcrossYears);
+  const dateMap = buildAuthoritativeDateMap(claims, year, includePriorYears);
   const entries: UsedLeaveDetailEntry[] = [];
 
   dateMap.forEach(({ claim, row }, dateStr) => {
