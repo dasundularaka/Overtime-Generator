@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Holiday, HolidayType } from '../types';
@@ -17,7 +18,7 @@ const HOLIDAYS_COLLECTION = 'holidays';
 /**
  * Standard default holidays for seed / import
  */
-export const DEFAULT_ANNUAL_HOLIDAYS: Array<{ date: string; name: string; type: HolidayType; description?: string }> = [
+export const HOLIDAYS_2026: Array<{ date: string; name: string; type: HolidayType; description?: string }> = [
   // 2026 Public & Bank Holidays
   { date: '2026-01-03', name: 'Duruthu Full Moon Poya Day', type: 'public', description: 'Public, Bank & Mercantile' },
   { date: '2026-01-14', name: 'Tamil Thai Pongal Day', type: 'public', description: 'Public & Bank Holiday' },
@@ -44,6 +45,51 @@ export const DEFAULT_ANNUAL_HOLIDAYS: Array<{ date: string; name: string; type: 
   { date: '2026-12-25', name: 'Christmas Day', type: 'public', description: 'Public, Bank & Mercantile' },
 ];
 
+export const HOLIDAYS_2027: Array<{ date: string; name: string; type: HolidayType; description?: string }> = [
+  // 2027 Official Public, Bank & Mercantile Holidays (Extraordinary Gazette No. 2493/05)
+  { date: '2027-01-15', name: 'Tamil Thai Pongal Day', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-01-22', name: 'Duruthu Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-02-04', name: 'National Day (Independence Day)', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-02-20', name: 'Navam Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-03-06', name: 'Mahasivarathri Day', type: 'bank', description: 'Public & Bank Holiday' },
+  { date: '2027-03-10', name: 'Id-Ul-Fitr (Ramazan Festival Day)', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-03-22', name: 'Medin Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-03-26', name: 'Good Friday', type: 'bank', description: 'Public & Bank Holiday' },
+  { date: '2027-04-13', name: 'Day prior to Sinhala & Tamil New Year Day', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-04-14', name: 'Sinhala & Tamil New Year Day', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-04-20', name: 'Bak Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-05-01', name: 'May Day (International Workers\' Day)', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-05-17', name: 'Id-Ul-Alha (Hadji Festival Day)', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-05-19', name: 'Vesak Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-05-20', name: 'Day following Vesak Full Moon Poya Day', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-06-18', name: 'Poson Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-07-18', name: 'Esala Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-08-15', name: 'Milad-Un-Nabi (Holy Prophet\'s Birthday)', type: 'public', description: 'Public, Bank & Mercantile' },
+  { date: '2027-08-16', name: 'Nikini Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-09-15', name: 'Binara Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-10-15', name: 'Vap Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-10-28', name: 'Deepavali Festival Day', type: 'bank', description: 'Public & Bank Holiday' },
+  { date: '2027-11-13', name: 'Il Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-12-13', name: 'Unduvap Full Moon Poya Day', type: 'public', description: 'Public & Bank Holiday' },
+  { date: '2027-12-25', name: 'Christmas Day', type: 'public', description: 'Public, Bank & Mercantile' },
+];
+
+export const DEFAULT_ANNUAL_HOLIDAYS: Array<{ date: string; name: string; type: HolidayType; description?: string }> = [
+  ...HOLIDAYS_2026,
+  ...HOLIDAYS_2027,
+];
+
+function mergeDefault2027IfUnseeded(firestoreHolidays: Holiday[]): Holiday[] {
+  const hasAny2027 = firestoreHolidays.some((h) => (h.date || '').startsWith('2027-'));
+  if (hasAny2027) return firestoreHolidays;
+  const fallback2027: Holiday[] = HOLIDAYS_2027.map((h) => ({
+    ...h,
+    id: h.date,
+    createdAt: '2027-01-01T00:00:00.000Z',
+  }));
+  return [...firestoreHolidays, ...fallback2027].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /**
  * Subscribes to real-time holiday updates from Firestore.
  */
@@ -57,7 +103,7 @@ export function subscribeToHolidays(onUpdate: (holidays: Holiday[]) => void): ()
         snapshot.forEach((docSnap) => {
           list.push({ ...docSnap.data(), id: docSnap.id } as Holiday);
         });
-        onUpdate(list);
+        onUpdate(mergeDefault2027IfUnseeded(list));
       },
       (error) => {
         console.warn('Could not subscribe to holidays collection, using local defaults', error);
@@ -88,7 +134,7 @@ export async function getHolidays(): Promise<Holiday[]> {
     snapshot.forEach((docSnap) => {
       list.push({ ...docSnap.data(), id: docSnap.id } as Holiday);
     });
-    return list;
+    return mergeDefault2027IfUnseeded(list);
   } catch (err) {
     console.warn('Error fetching holidays from Firestore', err);
     return DEFAULT_ANNUAL_HOLIDAYS.map((h, i) => ({
@@ -126,9 +172,11 @@ export async function deleteHoliday(id: string): Promise<void> {
 }
 
 /**
- * Seeds or imports an array of holidays into Firestore.
+ * Seeds or imports an array of holidays into Firestore in a single batch.
  */
 export async function seedStandardHolidays(holidaysToSeed = DEFAULT_ANNUAL_HOLIDAYS): Promise<number> {
+  const batch = writeBatch(db);
+  const nowIso = new Date().toISOString();
   let count = 0;
   for (const h of holidaysToSeed) {
     const id = h.date;
@@ -138,11 +186,12 @@ export async function seedStandardHolidays(holidaysToSeed = DEFAULT_ANNUAL_HOLID
       name: h.name,
       type: h.type,
       description: h.description || '',
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
-    await setDoc(doc(db, HOLIDAYS_COLLECTION, id), sanitizeFirestoreData(fullHoliday));
+    batch.set(doc(db, HOLIDAYS_COLLECTION, id), sanitizeFirestoreData(fullHoliday));
     count++;
   }
+  await batch.commit();
   return count;
 }
 

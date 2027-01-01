@@ -136,6 +136,7 @@ import {
   subscribeToLeaveCategories,
   subscribeToUserClaims,
   computeUserLeaveBalances,
+  getLocalDateKey,
   isCarryOverRole,
 } from '../services/leaveService';
 import {
@@ -364,9 +365,14 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
     }
     return years;
   }, [claimYear]);
-  const [claimDate, setClaimDate] = useState<string>(
-    toSafeStr(initialClaim?.claimDate) || new Date().toISOString().split('T')[0]
-  );
+  const resolveClaimDateKey = (claim?: Partial<ClaimRecord> | null): string => {
+    if (claim?.updatedAt) {
+      const d = new Date(claim.updatedAt);
+      if (!isNaN(d.getTime())) return getLocalDateKey(d);
+    }
+    return toSafeStr(claim?.claimDate) || getLocalDateKey();
+  };
+  const [claimDate, setClaimDate] = useState<string>(resolveClaimDateKey(initialClaim));
 
   // Rates & Payment State
   const [totalRemuneration, setTotalRemuneration] = useState<number | ''>(
@@ -1902,7 +1908,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setClaimType(initialClaim.claimType || 'OT');
       setClaimMonth(safeMonth);
       setClaimYear(safeYear);
-      setClaimDate(toSafeStr(initialClaim.claimDate, new Date().toISOString().split('T')[0]));
+      setClaimDate(resolveClaimDateKey(initialClaim));
       setRows(
         isInitSubmitted
           ? mergeSavedClaimIntoMonthRows(initialClaim)
@@ -2004,7 +2010,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       const lastPeriod = getPreviousCalendarMonth();
       setClaimMonth(lastPeriod.month);
       setClaimYear(lastPeriod.year);
-      setClaimDate(new Date().toISOString().split('T')[0]);
+      setClaimDate(getLocalDateKey());
       setRows(generateFullMonthRows(lastPeriod.month, lastPeriod.year, nextClaimType === 'OP' ? false : isSpecialAssignedOt, nextClaimType));
     }
   }, [initialClaim, userProfile, selectedUserId, allUsers, roleRates]);
@@ -4346,6 +4352,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
         : targetProfile?.branchCode || userProfile?.branchCode
     ).trim();
 
+    const saveNow = new Date();
+    const saveNowIso = saveNow.toISOString();
+    const effectiveClaimDate = getLocalDateKey(saveNow);
+
     const commonBase = {
       id: claimId,
       userId: resolvedUserId,
@@ -4362,10 +4372,10 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       claimType: effectiveClaimType,
       month: claimMonth,
       year: claimYear,
-      claimDate,
+      claimDate: effectiveClaimDate,
       status,
-      createdAt: lastSubmittedSnapshot?.createdAt || initialClaim?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: lastSubmittedSnapshot?.createdAt || initialClaim?.createdAt || saveNowIso,
+      updatedAt: saveNowIso,
     };
 
     // Preserve leaves, Half Day deductions, and attended-but-not-claimed entries for Integrated Calendar, Leave Balance & full-month reload
@@ -5034,6 +5044,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setLoadedClaimStatus('submitted');
       setIsEditUnlocked(false);
       setLastSubmittedSnapshot(claim);
+      if (claim.claimDate) setClaimDate(claim.claimDate);
       hasUserModifiedRef.current = false;
       setHasUserModified(false);
       setHasUnsavedChanges(false);
@@ -5318,6 +5329,7 @@ export const ClaimEditor: React.FC<ClaimEditorProps> = ({
       setLoadedClaimStatus('submitted');
       setIsEditUnlocked(false);
       setLastSubmittedSnapshot(claim);
+      if (claim.claimDate) setClaimDate(claim.claimDate);
       hasUserModifiedRef.current = false;
       setHasUserModified(false);
       setHasUnsavedChanges(false);

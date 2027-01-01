@@ -109,7 +109,7 @@ import {
   saveCalendarSettings,
   getFirstDayOfWeekLabel,
 } from '../services/calendarSettingsService';
-import { DEFAULT_ANNUAL_HOLIDAYS, saveHoliday, seedStandardHolidays, subscribeToHolidays } from '../services/holidayService';
+import { DEFAULT_ANNUAL_HOLIDAYS, HOLIDAYS_2026, HOLIDAYS_2027, saveHoliday, seedStandardHolidays, subscribeToHolidays } from '../services/holidayService';
 import {
   getSettings,
   saveSettings,
@@ -343,6 +343,7 @@ export const SettingsPage: React.FC = () => {
   const [categoryToDelete, setCategoryToDelete] = useState<HolidayCategory | null>(null);
   const [isDeletingCategory, setIsDeletingCategory] = useState(false);
   const [isSeedHolidaysModalOpen, setIsSeedHolidaysModalOpen] = useState(false);
+  const [seedHolidaysYear, setSeedHolidaysYear] = useState<2026 | 2027>(2027);
   const [isSeedingHolidays, setIsSeedingHolidays] = useState(false);
   const [quickHolidayDate, setQuickHolidayDate] = useState('');
   const [quickHolidayName, setQuickHolidayName] = useState('');
@@ -1327,16 +1328,17 @@ export const SettingsPage: React.FC = () => {
     if (!isSuperAdmin || isSeedingHolidays) return;
     setIsSeedingHolidays(true);
     try {
-      const count = await seedStandardHolidays();
+      const targetList = seedHolidaysYear === 2027 ? HOLIDAYS_2027 : HOLIDAYS_2026;
+      const count = await seedStandardHolidays(targetList);
       recordAuditLog({
         action: 'HOLIDAY_IMPORT',
-        actionLabel: 'Imported Sri Lanka Standard 2026 Holidays',
+        actionLabel: `Imported Sri Lanka Standard ${seedHolidaysYear} Holidays`,
         targetType: 'holiday',
-        targetDescription: `Imported ${count} public & bank holidays`,
-        details: { count },
+        targetDescription: `Imported ${count} ${seedHolidaysYear} public & bank holidays`,
+        details: { year: seedHolidaysYear, count },
       });
       setIsSeedHolidaysModalOpen(false);
-      showCategoryFeedback('success', `Imported ${count} standard holidays into Integrated Calendar.`);
+      showCategoryFeedback('success', `Imported ${count} standard ${seedHolidaysYear} holidays into Integrated Calendar.`);
     } catch (err: any) {
       showCategoryFeedback('error', err.message || 'Failed to import standard holidays.');
     } finally {
@@ -4671,14 +4673,29 @@ export const SettingsPage: React.FC = () => {
                       Integrated Calendar.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsSeedHolidaysModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                    <span>Import 2026 Holidays</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeedHolidaysYear(2027);
+                        setIsSeedHolidaysModalOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>Import 2027 Holidays</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeedHolidaysYear(2026);
+                        setIsSeedHolidaysModalOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <span>Import 2026</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -6539,9 +6556,9 @@ export const SettingsPage: React.FC = () => {
           isOpen={isSeedHolidaysModalOpen}
           onClose={() => setIsSeedHolidaysModalOpen(false)}
           onConfirm={handleConfirmSeedHolidays}
-          title="Import Standard 2026 Holidays"
-          message="This will import the standard 2026 Sri Lankan Public, Poya, and Bank holidays into the Integrated Calendar."
-          confirmText="Import Holidays"
+          title={`Import Standard ${seedHolidaysYear} Holidays`}
+          message={`This will import the official ${seedHolidaysYear} Sri Lankan Public, Poya, and Bank holidays into the Integrated Calendar.`}
+          confirmText={`Import ${seedHolidaysYear} Holidays`}
           cancelText="Cancel"
           variant="info"
           isLoading={isSeedingHolidays}

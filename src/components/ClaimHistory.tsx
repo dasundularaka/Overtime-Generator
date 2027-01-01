@@ -1354,7 +1354,14 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
                     </td>
 
                     <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-[11px]">
-                      {claim.claimDate}
+                      {(() => {
+                        const raw = claim.updatedAt || claim.claimDate || '';
+                        if (!raw) return '—';
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
+                        const d = new Date(raw);
+                        if (isNaN(d.getTime())) return claim.claimDate || '—';
+                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                      })()}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
@@ -1644,7 +1651,16 @@ export const ClaimHistory: React.FC<ClaimHistoryProps> = ({
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 hc-dark:border-white hc-amber:border-amber-400 p-3 bg-white dark:bg-slate-800/60 hc-dark:bg-black hc-amber:bg-black space-y-1 text-slate-500 dark:text-slate-400 text-[11px]">
                 <div className="flex justify-between items-center">
                   <span>Claim Submission Date:</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">{selectedMobileClaim.claimDate || 'N/A'}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200 hc-amber:text-amber-100">
+                    {(() => {
+                      const raw = selectedMobileClaim.updatedAt || selectedMobileClaim.claimDate || '';
+                      if (!raw) return 'N/A';
+                      if (/^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
+                      const d = new Date(raw);
+                      if (isNaN(d.getTime())) return selectedMobileClaim.claimDate || 'N/A';
+                      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    })()}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>A4 Print Template:</span>

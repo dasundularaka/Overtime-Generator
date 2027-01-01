@@ -241,6 +241,18 @@ export async function generateOvertimePdf(
   const isRatesLockedClaim = !isOutOfPocket && Boolean(claim.isRatesLocked || claim.isRatesUnlocked === false);
   const opTotalAmount = isOutOfPocket ? Number(claim.totalOtPayment || 0) : 0;
 
+  const formatLocalDateKey = (value?: string): string => {
+    if (!value) return '';
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
+    if (isNaN(d.getTime())) return trimmed;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
   const claimDataMap: Record<string, string> = {
     employeeName: claim.employeeName || '',
     employeeNumber: claim.employeeNumber || '',
@@ -250,7 +262,7 @@ export async function generateOvertimePdf(
     month: claim.month || '',
     year: String(claim.year || ''),
     monthYear: `${claim.month} ${claim.year}`,
-    claimDate: claim.claimDate || '',
+    claimDate: formatLocalDateKey(claim.updatedAt) || claim.claimDate || '',
     totalDaysCount: `${claim.otDaysCount || 0} Days`,
     totalHoursFormatted: claim.totalHoursFormatted
       ? isOutOfPocket
